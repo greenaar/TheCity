@@ -66,6 +66,8 @@ const PRICE: Record<string, number> = {
 };
 const GOOD_DE = T.goods;
 /** good with a count; countable goods take their singular for 1 */
+/** a good in the plural, for other modules */
+export const goodName = (g: string) => GOOD_DE[g] ?? g;
 const goodN = (g: string, n: number) => (n === 1 && T.goodsOne[g]) || GOOD_DE[g] || g;
 const ORIGINS = T.origins;
 const BAU_JOBS: Job[] = ["farmer", "woodcutter", "carpenter", "brickmaker", "limeburner", "miner", "charcoaler", "hunter", "weaver", "watchman"];
@@ -305,7 +307,7 @@ export class Entwicklung {
   }
   private zollStep(dir: number) { const st = TUNING.zollStufen; let i = st.findIndex((v) => Math.abs(v - this.zoll) < 1e-6); if (i < 0) i = 2; return st[clamp(i + dir, 0, st.length - 1)]!; }
   private yearVal(k: string, back = 0) { return this.years[String(this.s.year() - back)]?.[k] ?? 0; }
-  private pop() { return this.s.living().filter((a) => !this.isVisitor(a)).length; }
+  private pop() { let n = 0; for (const a of this.s.agents.values()) if (a.alive && !this.isVisitor(a)) n++; return n; }
 
   projectLean(a: Agent, p?: ProjectDef): number {
     if (!p) return -0.3;
@@ -611,7 +613,7 @@ export class Entwicklung {
     if (p.id === "brauhaus") extra = s.kueche.appoint(); // [Table]
     if (p.id === "kloster" && b) s.kloster.open(b); // [Monastery]
     if (p.id === "saegewerk" && b) for (const a of s.living()) if (a.info.job === "carpenter") a.workId = b.id;
-    if (p.id === "steinwege" || p.id === "marktplatz" || p.id === "stadtmauer") s.outbox.push(s.initMsg()); // clients redraw roads/plaza/wall
+    if (p.id === "steinwege" || p.id === "marktplatz" || p.id === "stadtmauer") s.renew(); // clients redraw roads/plaza/wall
     for (const a of this.r.shuffle(s.living()).slice(0, 20)) s.setEmotion(a, "joy", 0.5);
     this.chron("festival", T.projectFinished(def.the, def.id === "felder", def.benefit, extra), [], true);
     this.addLog("bauten", T.finishLog(def.name, def.benefit), "neu", 4);
@@ -723,7 +725,7 @@ export class Entwicklung {
     const names = T.hofNames;
     const b: Building = { id: `bEntw_hof${n}`, kind: "farm", name: names[(n - 1) % names.length]!, x: site.x, y: site.y, w: 3, h: 3, door, construction: 0 };
     tr.addBuilding(b); tr.carveTrack(b); s.indexWorld(); tr.revealSites([b]);
-    s.outbox.push(s.initMsg());
+    s.renew();
     return b;
   }
   /** plough up to n field tiles around a farmstead (growing outward from it, never next to houses); move nearby farmers there */
@@ -756,7 +758,7 @@ export class Entwicklung {
       cnt.set(k, (cnt.get(k) ?? 0) - 1); byDist.push(x);
     }
     for (const { a } of byDist) a.workId = b.id;
-    s.outbox.push(s.initMsg());
+    s.renew();
     this.ycnt("neue_felder", tiles.length);
     return T.hofFields(b.name, tiles.length, byDist.length);
   }
@@ -813,7 +815,7 @@ export class Entwicklung {
     const onT = new Set(tiles.map((t) => t.y * W + t.x));
     s.map.props = s.map.props.filter((p) => !onT.has(Math.floor(p.y) * W + Math.floor(p.x)));
     s.indexWorld();
-    s.outbox.push(s.initMsg());
+    s.renew();
     this.ycnt("neue_felder", tiles.length);
     return T.newFields(tiles.length);
   }
@@ -845,7 +847,7 @@ export class Entwicklung {
     const s = this.s, bd = p.bld!, tr = s.transport as unknown as { addBuilding(b: Building): void; carveTrack(b: Building): void; revealSites(b: Building[]): void }, at = this.spot(bd, p.id); if (!at) return undefined;
     const b: Building = { id: `bEntw_${p.id}`, kind: bd.kind as Building["kind"], name: p.name.replace(/^(.)/, (m) => m.toUpperCase()), x: at.x, y: at.y, w: bd.w, h: bd.h, door: at.door, construction: 0 };
     tr.addBuilding(b); tr.carveTrack(b); s.indexWorld(); tr.revealSites([b]);
-    s.outbox.push(s.initMsg());
+    s.renew();
     return b;
   }
   /** the best place for a building of this kind and size; `v`: the lower, the better ([Rebuilding] compares it with where something stands now) */
@@ -1095,7 +1097,8 @@ export class Entwicklung {
     const lead = traders[0];
     if (!lead) return;
     // villagers who produce something come to sell
-    const sellers = r.shuffle(this.adults(16).filter((a) => (PRODUCES[a.info.job] ?? []).some((g) => this.surplus(g) >= 1))).slice(0, 10);
+    const spare = new Map<string, boolean>(), has = (g: string) => { let v = spare.get(g); if (v === undefined) spare.set(g, v = this.surplus(g) >= 1); return v; }; // [Performance] asked once per good, not once per seller
+    const sellers = r.shuffle(this.adults(16).filter((a) => (PRODUCES[a.info.job] ?? []).some(has))).slice(0, 10);
     let asked = 0;
     for (const a of sellers) {
       const goods = (PRODUCES[a.info.job] ?? []).filter((g) => this.surplus(g) >= 1);

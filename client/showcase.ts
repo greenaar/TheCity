@@ -3,7 +3,8 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { AgentInfo, AgentState, Building, BuildingKind, Job, Prop, Season } from "../shared/protocol.ts";
 import type { ModelCtx, TexName } from "./three/api.ts";
-import { createBuilding } from "./three/buildings.ts";
+import { createBuilding, giveModels } from "./three/buildings.ts"; import * as later from "./three/models/entw.ts";
+giveModels(later); // everything at once here
 import { KIT } from "./three/animals.ts";
 import { createPerson } from "./three/people.ts";
 import { createProps } from "./three/props.ts";

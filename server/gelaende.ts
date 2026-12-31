@@ -69,7 +69,7 @@ export class Gelaende {
   }
 
   daily() {
-    const s = this.s; s.zaun.index(); if (s.zaun.dirty) s.outbox.push(s.initMsg()); /* [Fences] a fence has moved */ if (this.job) { if (this.job.work >= this.need()) this.finish(); return; } const M = s.map.terrain; for (const i of this.cuts) if (M[i] !== "rock" || s.blocked[i]) this.cuts.delete(i);
+    const s = this.s; s.zaun.index(); if (s.zaun.dirty) s.renew(); /* [Fences] a fence has moved */ if (this.job) { if (this.job.work >= this.need()) this.finish(); return; } const M = s.map.terrain; for (const i of this.cuts) if (M[i] !== "rock" || s.blocked[i]) this.cuts.delete(i);
     if (this.cuts.size) { const f = this.cuts.values().next().value!; this.begin("cut", this.patch(f, (i) => this.cuts.has(i), BODEN.most.cut)); return; }
     if (s.dayAbs() - this.last < BODEN.pause || s.living().length < BODEN.people || s.land.ration > 0 || s.season() === "winter" || !this.r.chance(BODEN.chance)) return; this.plan();
   }
@@ -93,7 +93,7 @@ export class Gelaende {
     let at = -1, worst = BODEN.steep; for (const i of way) if (M[i] === "road" && good(i)) for (const j of around(i, W, H, false)) if (M[j] === "road") { const d = Math.abs(m.elevation[i]! - m.elevation[j]!); if (d > worst) { worst = d; at = i; } } if (at >= 0) this.begin("slope", this.patch(at, (i) => M[i] === "road", BODEN.most.slope));
   }
   private finish(who?: Agent) {
-    const s = this.s, m = s.map, W = m.width, H = m.height, M = m.terrain, J = this.job!, k = J.kind; this.job = undefined; this.last = s.dayAbs(); if (CROSS.has(k)) { const a = who ?? s.living().find((x) => CREW.has(x.info.job)); s.stege.done(k as StegWork, J.tiles, a, Math.max(1, s.dayAbs() - J.since)); s.indexWorld(); s.outbox.push(s.initMsg()); return; } const set = new Set(J.tiles); let n = J.tiles.length;
+    const s = this.s, m = s.map, W = m.width, H = m.height, M = m.terrain, J = this.job!, k = J.kind; this.job = undefined; this.last = s.dayAbs(); if (CROSS.has(k)) { const a = who ?? s.living().find((x) => CREW.has(x.info.job)); s.stege.done(k as StegWork, J.tiles, a, Math.max(1, s.dayAbs() - J.since)); s.indexWorld(); s.renew(); return; } const set = new Set(J.tiles); let n = J.tiles.length;
     if (k === "cut" || k === "rock") {
       const to = k === "cut" ? "road" as const : "grass" as const, edge = new Set<number>(); n = 0; for (const i of J.tiles) { this.cuts.delete(i); if (M[i] === "rock") { M[i] = to; n++; } }
       // the edges of a cut, and single crumbs of rock that are left over
@@ -101,7 +101,7 @@ export class Gelaende {
       this.rock += n; s.economy.add("stein", n * BODEN.yield, "steinbruch");
     } else if (k === "stone") { this.stones += n; s.economy.add("stein", n, "steinbruch"); } else this.slopes++;
     m.props = m.props.filter((p) => { const i = Math.floor(p.y) * W + Math.floor(p.x); return !(set.has(i) && (p.kind === "stone" || M[i] === "road")); }); if (k !== "stone") level(m, k === "rock" ? set : J.tiles);
-    s.indexWorld(); s.outbox.push(s.initMsg()); // clients rebuild the world
+    s.indexWorld(); s.renew(); // clients rebuild the world
     const a = who ?? s.living().find((x) => CREW.has(x.info.job)) ?? s.living()[0]; if (!a) return; const txt = s.chronist.say(`ground_${k}`, T[k as Exclude<Works, StegWork>].map((f) => f(a.info.name, n, Math.max(1, s.dayAbs() - J.since)))); if (k === "cut") s.addChron("event", txt, [a.info.id], 0); else s.story(`boden_${k}`, k === "slope" ? 60 : 12, "misc", txt, [a.info.id], 0);
   }
   /** sim.workTask: a few hours with pickaxe, crowbar or shovel */

@@ -38,6 +38,7 @@ server/            simulation and server (Bun, TypeScript)
   reife.ts         the gates: which hardship a village can already bear
   ausdehnung.ts, straucher.ts   everything moves when the map grows north and west; bushes
   wueste.ts, rast.ts      oasis, buried city, sandstorms; caravanserai, camels, far trade
+  hausbuch.ts             building book: age, use, goods and achievements of the shared buildings
   natur.ts, verbund.ts    map-maker, nature reserve, botanical garden; tea house, relay race, regional express
   kueste.ts, gebirge.ts   tides, pearls, whales; eagles, ice cave, aqueduct, falling rocks
   weite.ts, tiefwald.ts   windmill, wild horses, shepherd's wagon, grass fires; baskets, syrup, truffles

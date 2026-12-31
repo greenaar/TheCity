@@ -11,14 +11,14 @@
 //    spin, preach, read, gather, count …), talking with hand gestures, leisure (dance, clap, music, skittles, children's
 //    games, fishing), sitting on a bench, kneeling in prayer, faces from the shown emotion.
 import * as THREE from "three";
-import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { AgentInfo, AgentState, Emotion, Job } from "../../shared/protocol.ts";
 import type { ModelCtx, PersonModel } from "./api.ts";
 import { strSeed } from "./models/kit.ts";
 import { HAND_CART } from "./models/sites.ts"; // [Transport] pushing a hand cart: load rides in the cart
 import { attachSeelenFx, type SeelenFx } from "./seelen3d.ts"; // [Angel/Demon] faint halo / embers
-import { BONES, buildFigure, cap, cyl, lathe, lookKey, M, merge, sph, GLOSS, type BoneName, type Part } from "./people-look.ts"; // [Visuals]
+import { BONES, buildFigure, cap, classOf, cyl, lathe, lookKey, M, merge, sph, GLOSS, type BoneName, type Part } from "./people-look.ts"; // [Visuals]
 import { quality } from "./quality.ts";
+import { row, weld } from "./weld.ts"; // [Performance]
 import { T } from "../text/three.ts";
 export { PEOPLE_ENV } from "./people-look.ts"; // [Visuals]
 
@@ -379,19 +379,8 @@ function batchFor(parent: THREE.Object3D): Batch {
 
 /** bake the figure's parts per bone into one indexed geometry in turn space (rest pose) with local bone indices */
 function bake(parts: Record<BoneName, Part[]>, rel: THREE.Matrix4[]): THREE.BufferGeometry {
-  const geos: THREE.BufferGeometry[] = [];
-  BONES.forEach((n, bi) => {
-    const p = parts[n];
-    if (!p.length) return;
-    const g = merge(p);
-    g.applyMatrix4(rel[bi]!);
-    g.setAttribute("skinIndex", new THREE.BufferAttribute(new Uint16Array(g.getAttribute("position").count).fill(bi), 1));
-    geos.push(g);
-  });
-  const all = mergeGeometries(geos, false)!;
-  for (const g of geos) g.dispose();
-  const ix = mergeVertices(all, 1e-5);
-  all.dispose();
+  const all: Part[] = [], on: number[] = []; BONES.forEach((n, bi) => { for (const p of parts[n]) { all.push(p); on.push(bi); } });
+  const ix = weld(row(all, on, rel, classOf), 1e-5); for (const [g] of all) g.dispose();
   ix.setAttribute("skinWeight", new THREE.BufferAttribute(new Uint8Array(ix.getAttribute("position").count * 4).map((_, i) => (i % 4 ? 0 : 255)), 4, true));
   return ix;
 }
@@ -509,7 +498,7 @@ export function createPerson(info: AgentInfo, ctx: ModelCtx): PersonModel {
   let fx: SeelenFx | null = null; // [Angel/Demon]
 
   function setInfo(i: AgentInfo) {
-    curInfo = i;
+    curInfo = i; if (curKey && lookKey(i, ctx.season) === curKey) return; // [Performance] the message was about something one cannot see
     fx?.dispose(); fx = attachSeelenFx(i.job, root, headP, 0.15); // [Angel/Demon]
     F = buildFigure(i, ctx.season);
     const FL = buildFigure(i, ctx.season, true);

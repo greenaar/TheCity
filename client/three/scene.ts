@@ -7,7 +7,8 @@ import { DAYS_PER_YEAR, type AgentInfo, type Building, type Season, type WorldMa
 import type { AgentView } from "../state.ts";
 import type { BuildingModel, ModelCtx, PersonModel, PropsModel, TexName } from "./api.ts";
 import { INSIDE_SCALE, Interior, type HouseInside } from "./innen.ts"; // [Inside]
-import { createBuilding } from "./buildings.ts";
+import { createBuilding, giveModels } from "./buildings.ts";
+import { isEntwKind } from "./models/arten.ts";
 import { CamCtl } from "./camera.ts";
 import { Overlay, type BuildingBadgeInput, type OverlayInput } from "./overlay.ts";
 import { createPerson } from "./people.ts";
@@ -208,6 +209,8 @@ export class World3D {
     const box = new THREE.Box3().setFromObject(m.root), cx = b.x + b.w / 2, cz = b.y + b.h / 2; this.bInfo.get(b.id)?.frame?.dispose(); this.bInfo.set(b.id, { b, top: new THREE.Vector3(cx, isFinite(box.max.y) ? box.max.y + 0.15 : (this.terrain?.heightAt(cx, cz) ?? 0) + 2, cz) });
   }
   private dropBuilding(id: string) { const m = this.buildings.get(id); if (m) { if (this.house?.b.id === id) this.openHouse(null); this.worldGroup.remove(m.root); m.dispose(); this.buildings.delete(id); } this.bInfo.get(id)?.frame?.dispose(); this.bInfo.delete(id); }
+  /** [Smaller download] the models of later buildings are here: whatever stood without a body gets one */
+  modelsHere(m: Parameters<typeof giveModels>[0]) { giveModels(m); for (const { b } of [...this.bInfo.values()]) if (isEntwKind(b.kind)) try { this.dropBuilding(b.id); this.addBuilding(b); } catch (e) { console.error("createBuilding failed", b.kind, e); } this.fineDirty = true; }
   /** the map or the buildings have changed in places */
   change(map: WorldMap, buildings: Building[], d: { redo: Building[]; gone: string[]; ground: boolean; props: boolean; rest: string[] }) {
     const rest = d.rest.filter((k) => k !== "known" && k !== "trodden"), ground = d.ground || rest.length > 0, old = this.terrain; if (!old) return; this.fineDirty = true; this.lands = map;

@@ -103,12 +103,12 @@ export class Erdbau {
     if (!this.small && d >= ERDE.day && P >= ERDE.people && d - this.last > ERDE.pause && r.chance(ERDE.chance)) this.idea();
     if (this.big || this.order || P < ERDE.big.people || d - this.lastBig < ERDE.big.pause || !r.chance(ERDE.big.chance * (this.fast() > 1 ? 1.8 : 1)) || s.drama.hasMotion("erdbau")) return; this.propose();
   }
-  private idea(): boolean { const s = this.s, r = this.r; for (const k of r.shuffle<EarthKind>(["garden", "mound", "plot", "bank"])) { if (!this.knows(k)) continue; const q = this.find(k); if (!q || !this.fits(k, q.tiles.length)) continue; const a = q.who ?? r.pick(s.living().filter((x) => CREW.has(x.info.job) && s.age(x) >= 17)); if (!a) continue; this.small = { kind: k, tiles: q.tiles, ...(q.to ? { to: q.to } : {}), done: 0, need: q.tiles.length * ERDE.work[k], part: 0, since: s.dayAbs(), who: a.info.id, ...(q.home ? { home: q.home } : {}) }; s.outbox.push(s.initMsg()); s.addChron("misc", s.chronist.say(`erde_${k}`, T.start[k].map((f) => f(a.info.name))), [a.info.id], 0); return true; } return false; }
+  private idea(): boolean { const s = this.s, r = this.r; for (const k of r.shuffle<EarthKind>(["garden", "mound", "plot", "bank"])) { if (!this.knows(k)) continue; const q = this.find(k); if (!q || !this.fits(k, q.tiles.length)) continue; const a = q.who ?? r.pick(s.living().filter((x) => CREW.has(x.info.job) && s.age(x) >= 17)); if (!a) continue; this.small = { kind: k, tiles: q.tiles, ...(q.to ? { to: q.to } : {}), done: 0, need: q.tiles.length * ERDE.work[k], part: 0, since: s.dayAbs(), who: a.info.id, ...(q.home ? { home: q.home } : {}) }; s.renew(); s.addChron("misc", s.chronist.say(`erde_${k}`, T.start[k].map((f) => f(a.info.name))), [a.info.id], 0); return true; } return false; }
   private propose(now = false): boolean {
     const s = this.s, d = s.dayAbs(), K = this.r.shuffle<EarthKind>(["pond", "widen", "narrow", "flatten", "raise"]).sort((p, q) => (this.n[p] ?? 0) - (this.n[q] ?? 0)); for (const k of K) { if (!now && (!this.knows(k) || d - (this.no[k] ?? -999) < 360)) continue; const q = this.find(k); if (!q || !this.fits(k, q.tiles.length)) continue; const cost = Math.round((ERDE.cost[k]! + q.tiles.length * ERDE.tile) * (s.vermesser.on() ? 0.85 : 1)); if (!now && s.treasury < cost + 150) continue;
       this.order = { kind: k, tiles: q.tiles, ...(q.to ? { to: q.to } : {}), cost }; if (now) { this.begin(this.order); this.order = undefined; } else { this.lastBig = d; s.drama.motion({ kind: "ext", ext: "erdbau", prio: 3 }); } return true; } return false;
   }
-  private begin(o: Order) { this.big = { kind: o.kind, tiles: o.tiles, ...(o.to ? { to: o.to } : {}), done: 0, need: o.tiles.length * ERDE.work[o.kind], part: 0, since: this.s.dayAbs() }; this.s.outbox.push(this.s.initMsg()); }
+  private begin(o: Order) { this.big = { kind: o.kind, tiles: o.tiles, ...(o.to ? { to: o.to } : {}), done: 0, need: o.tiles.length * ERDE.work[o.kind], part: 0, since: this.s.dayAbs() }; this.s.renew(); }
 
   // ------------------------------------------------------------ the work
   /** sim.workTask: spades, baskets and carts */
@@ -125,7 +125,7 @@ export class Erdbau {
   }
   /** bagger.ts: the large job has moved on without anybody with a spade */
   push() { if (this.big) this.advance("big"); }
-  private changed() { const s = this.s; s.indexWorld(); s.outbox.push(s.initMsg()); }
+  private changed() { const s = this.s; s.indexWorld(); s.renew(); }
   private bare(L: number[]) { const S = new Set(L), m = this.s.map; m.props = m.props.filter((p) => !S.has(Math.floor(p.y) * this.W + Math.floor(p.x))); }
   /** water becomes a meadow again, as high as the land around it */
   private fill(L: number[]) { const m = this.s.map, S = new Set(L); for (const i of L) { if (m.terrain[i] !== "water" && m.terrain[i] !== "sand") continue; const N = this.round(i, 2.9).filter((j) => !S.has(j) && !this.wet(j) && m.elevation[j] !== undefined); m.terrain[i] = "meadow"; if (N.length) m.elevation[i] = Math.round(N.reduce((a, j) => a + m.elevation[j]!, 0) / N.length * 1000) / 1000; } }

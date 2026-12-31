@@ -32,7 +32,7 @@ export class Seilbahn {
   }
 
   /** trees and bushes on the hill make room for the station */
-  private clear([x, y]: [number, number]) { const s = this.s, m = s.map; for (const i of [0, 1, m.width, m.width + 1]) { const j = y * m.width + x + i; if (m.terrain[j] === "forest" || m.terrain[j] === "rock") m.terrain[j] = "grass"; } m.props = m.props.filter((p) => p.x < x - 1.2 || p.x > x + 3.2 || p.y < y - 1.2 || p.y > y + 3.2); s.indexWorld(); s.outbox.push(s.initMsg()); }
+  private clear([x, y]: [number, number]) { const s = this.s, m = s.map; for (const i of [0, 1, m.width, m.width + 1]) { const j = y * m.width + x + i; if (m.terrain[j] === "forest" || m.terrain[j] === "rock") m.terrain[j] = "grass"; } m.props = m.props.filter((p) => p.x < x - 1.2 || p.x > x + 3.2 || p.y < y - 1.2 || p.y > y + 3.2); s.indexWorld(); s.renew(); }
   daily() {
     this.register(); const s = this.s, r = this.r, d = s.dayAbs(); if (!this.house()) return; if (!this.top) { this.top = this.summit(); if (this.top) this.clear(this.top); } let a = alive(s, this.who); if (a && s.age(a) > 70) a = undefined;
     if (!a) { a = choose(s, r, (x) => x.info.conscience * 0.3 + x.info.temperament.curiosity * 0.2 - x.info.temperament.anxiety * 0.4, ["smith", "carpenter"], [20, 58]); if (!a) return; const was = this.who; this.who = a.info.id; s.life.addJoy(a, 0.1); s.addChron("event", (was ? T.heir : T.first)(a.info.name), [a.info.id], 0); }

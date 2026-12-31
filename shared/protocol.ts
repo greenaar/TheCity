@@ -141,6 +141,19 @@ export interface Building {
   altar?: { stufe: 1 | 2 | 3 | 4; ruine?: boolean };
 }
 
+/** [Building book] GET /building?id=…: what a shared building has to tell (server/hausbuch.ts), in the language of the village */
+export interface BuildingStory {
+  /** [label, value] */ facts: [string, string][];
+  /** people a day (today, on average), hours a day with somebody there, everybody so far, the last days, busiest hour, most people at once; from = the book begins later than the building */
+  use: { today: number; avg: number; hours: number; total: number; days: number[]; busy?: number; peak?: number; peakDay?: string; from?: string };
+  regulars: { id: string; name: string; n: number }[];
+  /** have = in stock, made = so far, day = yesterday (village as a whole) */
+  goods: { name: string; have: number; made?: number; day?: number }[];
+  feats: [string, string][];
+  told: { when: string; text: string }[];
+  words: { history: string; use: string; today: string; avg: string; hours: string; total: string; busy: string; peak: string; from: string; regulars: string; goods: string; have: string; made: string; day: string; feats: string; told: string; chart: string };
+}
+
 /** [Housing] construction site shown in the building panel */
 export interface WohnSiteView {
   art: "neubau" | "ausbau" | "renovierung";

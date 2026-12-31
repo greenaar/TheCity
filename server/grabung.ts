@@ -45,7 +45,7 @@ export class Grabung {
     const s = this.s, r = this.r, c = s.entw.center(), old = s.land.places.filter((p) => p.kind === "ruins" && p.found !== undefined && !p.hazard && Math.hypot(p.x - c.x, p.y - c.y) < 60)[0], q = (old && freeSpot(s, GRABUNG.w, GRABUNG.h, old, 0, 9)) || freeSpot(s, GRABUNG.w, GRABUNG.h, c, 11, 34, () => r.range(0, 3)); if (!q) return false;
     const L = s.living().filter((a) => s.age(a) >= 12 && !a.inside?.startsWith("@") && !s.entw.isVisitor(a)), J = L.filter((a) => ["farmer", "explorer", "shepherd", "forester"].includes(a.info.job)), a = r.pick(J.length ? J : L); if (!a) return false;
     this.site = { x: q.x, y: q.y, since: s.dayAbs(), by: a.info.name, done: GRABUNG.work * 0.02, found: 0, name: r.int(0, T.places.length - 1), fate: r.int(0, FATES.length - 1), read: 0, told: 0, robbed: 0, dread: 0 };
-    s.map.props = s.map.props.filter((p) => !this.at(Math.floor(p.x), Math.floor(p.y))); s.outbox.push(s.initMsg()); s.setEmotion(a, "curious", 0.9); s.drama.addRep(a, 0.08); s.remember(a, T.foundMem); s.addChron("discovery", T.found(a.info.name, T.places[this.site.name]!), [a.info.id], 0); return true;
+    s.map.props = s.map.props.filter((p) => !this.at(Math.floor(p.x), Math.floor(p.y))); s.renew(); s.setEmotion(a, "curious", 0.9); s.drama.addRep(a, 0.08); s.remember(a, T.foundMem); s.addChron("discovery", T.found(a.info.name, T.places[this.site.name]!), [a.info.id], 0); return true;
   }
   /** sim.decide, free time: off to the dig */
   freeTime(a: Agent): boolean {

@@ -47,6 +47,6 @@ export class Muehlgraben {
     const s = this.s, m = s.map, d = s.dayAbs(), had = m.races?.length ?? 0; let news = false;
     if (had) { m.races = m.races!.filter((r) => s.bById.get(r.b)); news = m.races.length !== had; if (!m.races.length) delete m.races; }
     for (const b of s.buildings) if (wheelOf(b) && !m.races?.some((r) => r.b === b.id) && d >= (this.tried.get(b.id) ?? -1)) { this.index(); if (this.dig(b)) news = true; else this.tried.set(b.id, d + GRABEN.again); }
-    if (!news) { this.index(); return; } s.indexWorld(); this.index(); if (!quiet) s.outbox.push(s.initMsg());
+    if (!news) { this.index(); return; } s.indexWorld(); this.index(); if (!quiet) s.renew();
   }
 }

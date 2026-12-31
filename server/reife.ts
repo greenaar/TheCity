@@ -320,7 +320,7 @@ const NEAR = 5;
 export class Reife {
   private cache?: { day: number; n: number; tiles: number };
   constructor(private s: Sim) {}
-  people() { return this.s.living().filter((a) => !this.s.entw?.isVisitor(a)).length; }
+  people() { const e = this.s.entw; let n = 0; for (const a of this.s.agents.values()) if (a.alive && !e?.isVisitor(a)) n++; return n; }
   /** land people live on: no water or rock, at most NEAR tiles from a building */
   settled(): number {
     const s = this.s, day = s.dayAbs(), n = s.buildings.length;

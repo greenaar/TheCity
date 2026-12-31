@@ -19,7 +19,7 @@ import {
   initNext, loadLand, showNext, // [What comes next]
   onGodAuth, sendSpeed, // [Password hardening]
 } from "./ui3d.ts";
-import { scenes as fetchScenes } from "./spaeter.ts"; // [Smaller download]
+import { models as fetchModels, scenes as fetchScenes } from "./spaeter.ts"; import { isEntwKind } from "./three/models/arten.ts"; // [Smaller download]
 import type { Scenes } from "./three/szenen.ts";
 import { clamp } from "./util.ts";
 import { addZeitung, initZeitung, setZeitung } from "./zeitung.ts"; // [Knowledge & Chronicle] Dorfzeitung
@@ -62,6 +62,7 @@ const animals = new Animals(world.scene, (x, z) => world.terrain?.heightAt(x, z)
 /** [Smaller download] everything the first picture does not need; it is on its way while the ground is being built */
 let scenes: Scenes | undefined, goal: typeof import("./three/szenen.ts").entwTarget | undefined;
 void fetchScenes().then((m) => { if (m) { goal = m.entwTarget; scenes = new m.Scenes(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0, (x, z) => world.terrain?.waterLevelAt(x, z) ?? 0); } void loadLand(); });
+const modelsHere = fetchModels().then((m) => { if (m) world.modelsHere(m); });
 const cc = world.camCtl;
 setCamAdapter({
   centerOn: (x, y) => cc.jumpTo(x, y),
@@ -174,6 +175,7 @@ let initialised = false, drawable = false;
 /** [Loading] the graphics card prepares its programs in the background, then the first picture is drawn and the loading screen goes */
 async function firstPicture() {
   loadText("loadPicture"); progress(60, 78); await new Promise((r) => setTimeout(r, 0));
+  if (S.buildings.some((b) => isEntwKind(b.kind))) await modelsHere; // a grown town waits for its models, a village does not
 await ready(world.renderer, world.scene, cc.cam);
   drawable = true;
 }

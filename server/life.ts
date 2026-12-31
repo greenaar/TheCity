@@ -237,6 +237,9 @@ export class Life {
   }
 
   /** contentment from the life situation; recomputed daily */
+  /** [Performance] living children per person, counted once a moment for everybody */
+  private broodCache?: { T: number; heads: number; n: Map<string, number> };
+  private brood() { const s = this.sim, heads = s.heads(), c = this.broodCache; if (c && c.T === s.T && c.heads === heads) return c.n; const n = new Map<string, number>(); for (const k of s.living()) for (const p of new Set(k.info.parents)) n.set(p, (n.get(p) ?? 0) + 1); this.broodCache = { T: s.T, heads, n }; return n; }
   private contentment(a: Agent): number {
     const s = this.sim, l = this.ensure(a);
     const age = s.age(a);
@@ -251,8 +254,7 @@ export class Life {
     let c = 0;
     const sp = a.spouse ? s.agents.get(a.spouse) : undefined;
     if (sp?.alive) c += clamp(0.06 + s.mutual(a, sp) * 0.1, -0.05, 0.15);
-    const kids = s.living().filter((k) => k.info.parents.includes(a.info.id)).length;
-    c += Math.min(0.12, kids * 0.045);
+    c += Math.min(0.12, (this.brood().get(a.info.id) ?? 0) * 0.045);
     c += Math.min(0.12, friends * 0.03);
     if (!home || home.kind !== "house") c -= 0.05;           // lodging in the tavern
     else if (residents > 6) c -= 0.03;                     // crowded
@@ -411,13 +413,13 @@ export class Life {
   }
 
   /** healers (and true healing knowledge) lower the death hazard */
+  private healCache?: { T: number; L: { h: Agent; lore: number; skill: number }[] };
   hazardMult(a: Agent): number {
     const s = this.sim;
-    const healers = s.living().filter((x) => x.info.job === "healer" && x !== a);
-    if (!healers.length) return 1;
-    let lore = 0;
-    for (const h of healers) for (const [id, i] of Object.entries(h.ideas)) if (HYP.get(id)?.truth && HYP.get(id)?.effect === "health" && convinced(i)) lore++;
-    const skill = Math.max(...healers.map((h) => this.ensure(h).skill));
+    // [Performance] asked for everybody at midnight: who heals, and what they know, is looked up once a moment
+    if (this.healCache?.T !== s.T) this.healCache = { T: s.T, L: s.living().filter((x) => x.info.job === "healer").map((h) => { let lore = 0; for (const id in h.ideas) { const H = HYP.get(id); if (H?.truth && H.effect === "health" && convinced(h.ideas[id])) lore++; } return { h, lore, skill: this.ensure(h).skill }; }) };
+    let lore = 0, skill = -Infinity; for (const q of this.healCache.L) if (q.h !== a && q.h.alive) { lore += q.lore; skill = Math.max(skill, q.skill); }
+    if (skill === -Infinity) return 1;
     let m = 0.85 - 0.1 * skill - 0.06 * Math.min(3, lore);
     if (s.plagueUntil > s.T) m *= 0.85;
     return clamp(m, 0.5, 1);
@@ -1056,7 +1058,7 @@ export class Life {
     this.endGoal(a, g, "erreicht");
     this.cnt("houseBuilt");
     // clients rebuild the world (new building + road)
-    s.outbox.push(s.initMsg());
+    s.renew();
   }
 
   // ------------------------------------------------------------ leaving the village

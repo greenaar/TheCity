@@ -4,7 +4,7 @@ import { oneLanguage } from "./einsprachig.ts";
 import type { Lang } from "../shared/lang.ts";
 
 export interface Part { js: string; map?: string }
-export interface Bundle { entry: Part; parts: Map<string, Part>; /** names of the parts the entry cannot start without */ first: string[] }
+export interface Bundle { entry: Part; parts: Map<string, Part>; /** names of the parts the entry cannot start without */ first: string[]; /** the parts with the models of later buildings (client/three/models/entw.ts): a grown town needs them for its first picture */ models: string[] }
 const base = (p: string) => p.slice(Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\")) + 1);
 /** the parts a file imports at once; `import("./x.js")` does not count */
 export const needs = (js: string) => [...js.matchAll(/(?:\bfrom|\bimport)\s*"\.\/(chunk-[\w-]+\.js)"/g)].map((m) => m[1]!);
@@ -15,7 +15,8 @@ export async function bundle(entry: string, lang: Lang, o: { minify?: boolean; s
     const text = new Map<string, string>(); for (const f of out.outputs) text.set(base(f.path), await f.text());
     const main = out.outputs.find((f) => f.kind === "entry-point"); if (!main) return { error: "Bun.build produced no JavaScript output" };
     const part = (name: string): Part => ({ js: text.get(name)!, map: text.get(`${name}.map`) }), me = base(main.path), parts = new Map<string, Part>(); for (const name of text.keys()) if (name !== me && name.endsWith(".js")) parts.set(name, part(name));
-    const first = new Set<string>(), walk = (js: string) => { for (const n of needs(js)) if (parts.has(n) && !first.has(n)) { first.add(n); walk(parts.get(n)!.js); } }; walk(text.get(me)!);
-    return { entry: part(me), parts, first: [...first] };
+    const reach = (js: string, not: Set<string>) => { const S = new Set<string>(), walk = (js: string) => { for (const n of needs(js)) if (parts.has(n) && !S.has(n) && !not.has(n)) { S.add(n); walk(parts.get(n)!.js); } }; walk(js); return S; };
+    const first = reach(text.get(me)!, new Set()), door = [...parts].filter(([n, p]) => !first.has(n) && /\bas buildEntw\b|\bbuildEntw\s*[,}]/.test(p.js.slice(p.js.lastIndexOf("export")))).map(([n]) => n), models = new Set(door); for (const n of door) for (const m of reach(parts.get(n)!.js, first)) models.add(m);
+    return { entry: part(me), parts, first: [...first], models: [...models] };
   } catch (e) { return { error: e instanceof AggregateError ? e.errors.map(String).join("\n") : String(e) }; }
 }

@@ -259,7 +259,7 @@ export class Wesen {
     tr.revealSites([b]);
     this.altar = { stufe: 0, since: this.day(), tierDay: this.day() };
     this.startBau(1);
-    s.outbox.push(s.initMsg());
+    s.renew();
     this.c("placed");
     return true;
   }
