@@ -19,5 +19,5 @@ __pycache__/
 *.safetensors
 *.bin
 *.pt
-desktop/
 proxy/
+desktop/dist/

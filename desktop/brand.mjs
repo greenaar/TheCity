@@ -1,0 +1,18 @@
+// Gives the Windows program our icon and name, without any Windows tool: Electron's own entries are overwritten in place, nothing in the file moves.
+// Usage: node desktop/brand.mjs <TheCity.exe> <icon.ico> <version>   (bun works too)
+import { readFileSync, writeFileSync } from "node:fs";
+const [exe, ico, version] = process.argv.slice(2); if (!exe || !ico || !/^\d+\.\d+\.\d+$/.test(version ?? "")) { console.error("usage: brand.mjs <exe> <ico> <version>"); process.exit(2); }
+const b = readFileSync(exe), icon = readFileSync(ico), u16 = (o) => b.readUInt16LE(o), u32 = (o) => b.readUInt32LE(o), need = (x, what) => { if (!x) { console.error(`brand.mjs: ${what}; has Electron changed its program?`); process.exit(1); } };
+const pe = u32(60); need(b.toString("latin1", pe, pe + 4) === "PE\0\0", "not a Windows program"); const opt = pe + 24, dirs = opt + 112, rva = u32(dirs + 16); need(u16(opt) === 0x20b, "not a 64-bit program"); need(u32(dirs + 32) === 0, "the program is signed, a change would break the signature");
+let move; for (let i = 0; i < u16(pe + 6); i++) { const s = opt + u16(pe + 20) + 40 * i, va = u32(s + 12); if (rva >= va && rva < va + u32(s + 16)) move = u32(s + 20) - va; } need(move !== undefined, "no resources");
+const base = rva + move, found = []; // every resource: type, id, where its size stands, where it is
+(function walk(o, way) { for (let i = 0, n = u16(base + o + 12) + u16(base + o + 14); i < n; i++) { const id = u32(base + o + 16 + 8 * i), to = u32(base + o + 20 + 8 * i); if (to >= 0x80000000) walk(to - 0x80000000, [...way, id]); else found.push({ type: way[0], id: way[1], entry: base + to, at: u32(base + to) + move, size: u32(base + to + 4) }); } })(0, []);
+// icon: one picture per size, each into the place of Electron's
+const ours = new Map(); for (let i = 0; i < icon.readUInt16LE(4); i++) { const e = 6 + 16 * i, o = icon.readUInt32LE(e + 12); ours.set(icon[e], icon.subarray(o, o + icon.readUInt32LE(e + 8))); }
+const groups = found.filter((r) => r.type === 14); need(groups.length === 1, "not exactly one icon");
+for (let i = 0; i < u16(groups[0].at + 4); i++) { const e = groups[0].at + 6 + 14 * i, pic = ours.get(b[e]), r = found.find((x) => x.type === 3 && x.id === u16(e + 12)); need(pic && r && pic.length <= r.size, `no room for the icon of size ${b[e] || 256}`); b.fill(0, r.at, r.at + r.size); pic.copy(b, r.at); b.writeUInt32LE(pic.length, e + 8); b.writeUInt32LE(pic.length, r.entry + 4); }
+// name and version, as the properties and the task manager show them
+const v = found.find((r) => r.type === 16); need(v, "no version"); const names = { CompanyName: "TheCity", FileDescription: "TheCity", ProductName: "TheCity", InternalName: "TheCity.exe", OriginalFilename: "TheCity.exe", FileVersion: version, ProductVersion: version };
+for (const [k, text] of Object.entries(names)) { const key = Buffer.from(`${k}\0`, "utf16le"), at = b.subarray(v.at, v.at + v.size).indexOf(key); need(at >= 6, `no ${k}`); const o = v.at + at, room = u16(o - 4); let val = o + key.length; val += (4 - ((val - v.at) % 4)) % 4; need(text.length + 1 <= room, `no room for ${k}`); b.fill(0, val, val + 2 * room); b.write(text, val, "utf16le"); b.writeUInt16LE(text.length + 1, o - 4); }
+const fixed = b.subarray(v.at, v.at + v.size).indexOf(Buffer.from([0xbd, 4, 0xef, 0xfe])); need(fixed > 0, "no version number"); const [x, y, z] = version.split(".").map(Number); for (const o of [8, 16]) { b.writeUInt32LE(x * 65536 + y, v.at + fixed + o); b.writeUInt32LE(z * 65536, v.at + fixed + o + 4); }
+writeFileSync(exe, b); console.log(`TheCity ${version}: icon and name are in`);

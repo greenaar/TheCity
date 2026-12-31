@@ -28,6 +28,7 @@ FROM base AS test
 RUN bun install --frozen-lockfile
 COPY tsconfig.json ./
 COPY tools ./tools
+COPY desktop ./desktop
 ARG JOBS=
 RUN JOBS=$JOBS bun run test
 
