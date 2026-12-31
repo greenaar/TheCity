@@ -1,5 +1,7 @@
 // TheCity 3D client entry: WebSocket + state (same protocol as the 2D client), input, main loop.
-import { REAL_SECONDS_PER_VILLAGE_MINUTE, WS_PATH, type AgentInfo, type AgentState, type ClientMsg, type Season, type ServerMsg } from "../shared/protocol.ts";
+import { progress, ready } from "./three/laden.ts"; // [Loading]
+import { whole } from "../shared/takt.ts";
+import { REAL_SECONDS_PER_VILLAGE_MINUTE, WS_SLIM, type AgentInfo, type AgentState, type ClientMsg, type Season, type ServerMsg } from "../shared/protocol.ts";
 import { LANG } from "../shared/i18n.ts";
 import { S, type AgentView } from "./state.ts";
 import { World3D } from "./three/scene.ts";
@@ -15,11 +17,27 @@ import {
   updatePanel, updateTopbar,
   onGodAuth, sendSpeed, // [Password hardening]
 } from "./ui3d.ts";
+import { initNext, showNext } from "./land.ts"; // [What comes next]
 import { clamp } from "./util.ts";
 import { addZeitung, initZeitung, setZeitung } from "./zeitung.ts"; // [Knowledge & Chronicle] Dorfzeitung
 import { initBerichte, onBericht } from "./berichte.ts"; // [Monthly report] Berichte panel
+import { drawPetitions, initPetitions, petitionsRefused } from "./bitten.ts"; // [Petitions]
+import { CALM, weatherAt, weatherOn, type Weather } from "./wetter.ts"; // [Weather]
+import { drawDay, eyesOf, initDay } from "./alltag.ts"; // [A day in a life]
+import { closeAnimal, initAnimals, openAnimal } from "./tiere.ts"; // [Animals]
+import { initInside } from "./innen.ts"; // [Inside]
 import { initGameMenu, onGameAuthFailed, onGameMsg, reloadOnInit } from "./menu.ts"; // [Saves] save / load / new village
 import { setPortraitRenderer } from "./three/portrait.ts"; // [UI]
+import { HafenFx } from "./three/hafen3d.ts"; // [Harbour]
+import { initVisit, passes, tellBuilding, tellPerson, visitClock, visitStep, visiting } from "./tochter.ts"; // [Daughter village]
+import { FlussFx } from "./three/fluss3d.ts"; // [River] boats, ferry
+import { BuehneFx } from "./three/buehne3d.ts"; // [Stage]
+import { WerkFx } from "./three/werk3d.ts"; // [Beneath] [Great fair] [Inventors] [Saints] [Water works]
+import { GassenFx } from "./three/gassen3d.ts"; // [Newcomers] [Rival town] [School of thought] [Medicine] [After dark]
+import { WildFx } from "./three/wild3d.ts"; // [Wild]
+import { initKlang, updateKlang } from "./klang.ts"; // [Sound]
+import { initZeitraffer } from "./zeitraffer.ts"; // [Time-lapse]
+import { initBuch } from "./buch.ts"; // [Book]
 import { FreizeitFx } from "./three/freizeit3d.ts"; // [Leisure] Kegel, Tanzbaum, Murmeln at gatherings
 import { initSuche } from "./suche.ts"; // [Search]
 import { ico } from "./icons.ts"; // [Search]
@@ -30,7 +48,11 @@ import { WissenFx } from "./three/wissen3d.ts"; // [Look2] discovered laws visib
 import { GeldFx } from "./three/geld3d.ts"; // [Money] decay, endowments, festival decorations, tents of the bondsmen
 import { EntwFx } from "./three/entw3d.ts"; // [Development] stone paths, lanterns, town wall, market stalls, stone bridge, covered wagons
 import { applyStaticText } from "./i18n-dom.ts";
+import { HTML } from "./text/html.ts";
 
+let shown = false;
+function loadText(key: string) { const el = document.getElementById("loadText"); if (el) el.textContent = HTML[key] ?? ""; }
+function loadDone() { progress(100, 100); const el = document.getElementById("loading"); if (!el) return; el.classList.add("done"); setTimeout(() => el.remove(), 700); }
 applyStaticText(); // static HTML text in the language of the world, before anything renders
 const params = new URLSearchParams(location.search);
 const world = new World3D(document.getElementById("stage")!, document.getElementById("overlay")!, {
@@ -41,6 +63,13 @@ const dramaFx = new DramaFx(world.scene, (x, z) => world.terrain?.heightAt(x, z)
 const smithyFx = new SmithyFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0); // [Smithy]
 const transportFx = new TransportFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0, document.getElementById("overlay")!); // [Transport]
 const freizeitFx = new FreizeitFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0); // [Leisure]
+const flussFx = new FlussFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0, (x, z) => world.terrain?.waterLevelAt(x, z) ?? 0); // [River]
+world.deckAt = flussFx.deckAt;
+const hafenFx = new HafenFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0, (x, z) => world.terrain?.waterLevelAt(x, z) ?? 0); // [Harbour]
+const buehneFx = new BuehneFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0); // [Stage]
+const werkFx = new WerkFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0, (x, z) => world.terrain?.waterLevelAt(x, z) ?? 0); // [Beneath] and what else the newest expansions leave on the map
+const gassenFx = new GassenFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0); // [After dark] and other scenes in the lanes
+const wildFx = new WildFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0); // [Wild] deer, boar, foxes, hares
 const wesenFx = new WesenFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0); // [Being]
 const gildenFx = new GildenFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0); // [Guilds]
 const entwFx = new EntwFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0); // [Development]
@@ -58,6 +87,7 @@ setPortraitRenderer(world.renderer); // [UI] villager portraits use the scene re
 initUI();
 initZeitung(); // [Knowledge & Chronicle]
 initBerichte(); // [Monthly report]
+initZeitraffer(); initBuch(); initKlang(); // [Time-lapse] [Sound]
 initDashboard();
 world.overlay.onBuildingClick = (id) => selectBuilding(id);
 initSuche({ // [Search] find a person or building: select it, fly there, follow the person
@@ -97,30 +127,47 @@ const ov = {
   season: (params.get("season") as Season | null),
   day: params.has("day") ? Number(params.get("day")) : null as number | null,
   storm: params.get("storm") === "1",
+  weather: (params.has("weather") ? { ...CALM, ...Object.fromEntries(params.get("weather")!.split(",").map((k) => [k, 1])) } : null) as Weather | null, // [Weather] ?weather=hail,wind for screenshots
 };
 
 // ---------------------------------------------------------------- network
 let ws: WebSocket | null = null;
-let retry = 1000;
+let retry = 1000, everConnected = false;
+/** the connection index3d.html opened before this program was loaded, with what has arrived so far */
+let early = (window as unknown as { __early?: { ws: WebSocket; q: string[] } }).__early;
 function connect() {
-  ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${WS_PATH}`);
-  ws.onopen = () => { S.connected = true; retry = 1000; setConnected(true); };
+  const pre = early && early.ws.readyState <= WebSocket.OPEN ? early : undefined; early = undefined;
+  ws = pre?.ws ?? new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${WS_SLIM}`);
+  ws.onopen = () => { S.connected = everConnected = true; retry = 1000; setConnected(true); };
   ws.onclose = () => {
-    S.connected = false; setConnected(false);
+    S.connected = false; if (everConnected) setConnected(false); else loadText("loadRetry"); // a first visit has not lost anything yet
     setTimeout(connect, retry);
     retry = Math.min(retry * 1.6, 8000);
   };
   ws.onerror = () => ws?.close();
-  ws.onmessage = (ev) => {
-    let m: ServerMsg;
-    try { m = JSON.parse(ev.data as string); } catch { return; }
-    handle(m);
-  };
+  const read = (data: string) => { let m: ServerMsg; try { m = JSON.parse(data); } catch { return; } handle(m); };
+  ws.onmessage = (ev) => read(ev.data as string);
+  if (pre) { // everything in order: first what came before
+    const cur = ws, q = pre.q; ws.onmessage = (ev) => { q.push(ev.data as string); }; if (cur.readyState === WebSocket.OPEN) { S.connected = everConnected = true; }
+    setTimeout(() => { for (const d of q) read(d); if (ws === cur) cur.onmessage = (ev) => read(ev.data as string); }, 0);
+  }
 }
 const send = (m: ClientMsg) => { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); };
+initNext(() => send({ type: "next" }));
 setSender(send);
 initGameMenu(send); // [Saves]
-setConnected(false);
+initPetitions(send); // [Petitions]
+initAnimals(send); // [Animals]
+initDay(() => { cc.dist = 6; cc.tiltOff = -0.25; }); // [A day in a life]
+initInside(world); // [Inside]
+let homeView: [number, number, number] | null = null; // [Daughter village] where the camera was before the journey
+initVisit({
+  enter: (w) => {
+    homeView = [cc.tx, cc.tz, cc.dist]; select(null); closeBuilding(); closeAnimal(); S.follow = false; S.map = w.map; S.buildings = w.buildings; S.buildingById = new Map(w.buildings.map((b) => [b.id, b])); S.agents.clear(); S.stats = null; S.rainUntil = 0;
+    world.initWorld(w.map, w.buildings, ov.season ?? S.time?.season ?? "spring"); for (const p of w.people) addAgent(p.info, false); const p = world.terrain!.plaza; cc.dist = 15; cc.jumpTo(p.x, p.z + 0.5, true);
+  },
+  leave: () => { const old = ws; if (old) { old.onclose = old.onmessage = old.onerror = null; old.close(); } connect(); }, // a new connection: the server sends everything afresh
+});
 connect();
 
 function addAgent(info: AgentInfo, fresh: boolean) {
@@ -138,12 +185,20 @@ function addAgent(info: AgentInfo, fresh: boolean) {
   world.addPerson(info, fresh);
 }
 
-let initialised = false;
+let initialised = false, drawable = false;
+/** [Loading] the graphics card prepares its programs in the background, then the first picture is drawn and the loading screen goes */
+async function firstPicture() {
+  loadText("loadPicture"); progress(60, 78); await new Promise((r) => setTimeout(r, 0));
+await ready(world.renderer, world.scene, cc.cam);
+  drawable = true;
+}
 let clockBase = { minute: 0, at: 0, speed: 1 };
 function handle(m: ServerMsg) {
+  if (!passes(m)) { if (m.type === "tick") { S.time = m.time; clockBase = { minute: m.time.minute, at: performance.now(), speed: m.time.fast ?? m.time.speed }; } return; } // [Daughter village] away from home
   switch (m.type) {
     case "init": {
       if (reloadOnInit || m.lang !== LANG) { location.reload(); return; } // [Saves] the server came back with another world (or language)
+      if (!initialised) progress(50, 60);
       S.map = m.map;
       S.buildings = m.buildings;
       S.buildingById = new Map(m.buildings.map((b) => [b.id, b]));
@@ -158,6 +213,7 @@ function handle(m: ServerMsg) {
       S.hist = [{ t: performance.now(), s: m.stats }];
       renderChronicle();
       setZeitung(m.zeitung ?? []); // [Knowledge & Chronicle]
+      if (homeView) { [cc.tx, cc.tz, cc.dist] = homeView; cc.jumpTo(cc.tx, cc.tz, true); homeView = null; } // [Daughter village] back home
       if (!initialised) {
         const p = world.terrain!.plaza;
         cc.dist = 14;
@@ -168,26 +224,28 @@ function handle(m: ServerMsg) {
           cc.tx = x!; cc.tz = z!; if (d) cc.dist = d; if (yaw !== undefined && !isNaN(yaw)) cc.yaw = (yaw * Math.PI) / 180;
           cc.jumpTo(cc.tx, cc.tz, true);
         }
-        initialised = true;
+        initialised = true; void firstPicture();
       }
       updateTopbar();
       break;
     }
     case "tick": {
       const now = performance.now();
-      S.time = m.time; S.stats = m.stats;
+      S.time = m.time; { const st = { ...S.stats, ...m.stats } as Record<string, unknown>; for (const k of m.gone ?? []) delete st[k]; S.stats = st as unknown as NonNullable<typeof S.stats>; }
       clockBase = { minute: m.time.minute, at: now, speed: m.time.fast ?? m.time.speed }; // [Night fast-forward]
       PEOPLE_ENV.year = m.time.year; // [Look]
       S.tickInterval = clamp(now - S.lastTick, 80, 600);
       S.lastTick = now;
-      for (const st of m.agents) {
-        let v = S.agents.get(st.id);
+      const states: AgentState[] = [];
+      for (const part of m.agents) {
+        let v = S.agents.get(part.id);
         if (!v) {
-          const info = S.infos.get(st.id);
+          const info = S.infos.get(part.id);
           if (!info) continue;
           addAgent(info, false);
-          v = S.agents.get(st.id)!;
+          v = S.agents.get(part.id)!;
         }
+        const st = whole(v.seen ? v.st : undefined, part); if (!st) continue; states.push(st); // [Performance] only what changed arrives
         const jump = !v.seen || Math.hypot(st.x - v.x, st.y - v.y) > 4;
         v.fx = jump ? st.x : v.x; v.fy = jump ? st.y : v.y;
         v.tx = st.x; v.ty = st.y; v.t0 = now;
@@ -196,11 +254,11 @@ function handle(m: ServerMsg) {
       }
       const last = S.hist[S.hist.length - 1];
       if (!last || now - last.t > 1000) {
-        S.hist.push({ t: now, s: m.stats });
+        S.hist.push({ t: now, s: S.stats! });
         if (S.hist.length > 900) S.hist.shift();
       }
       updateTopbar();
-      recordInsideTalk(m.agents);
+      recordInsideTalk(states);
       if (S.selected) updatePanel();
       updateBuildingPanel();
       break;
@@ -229,7 +287,7 @@ function handle(m: ServerMsg) {
         const i = S.buildings.indexOf(old);
         if (i >= 0) S.buildings[i] = m.building;
         S.buildingById.set(m.building.id, m.building);
-        const vis = old.kind !== m.building.kind || old.construction !== m.building.construction || old.stufe !== m.building.stufe || old.look?.tier !== m.building.look?.tier || old.look?.floors !== m.building.look?.floors
+        const vis = old.kind !== m.building.kind || old.construction !== m.building.construction || old.stufe !== m.building.stufe || old.ausbau !== m.building.ausbau || old.umbau !== m.building.umbau || (old.abandoned === undefined) !== (m.building.abandoned === undefined) || old.look?.tier !== m.building.look?.tier || old.look?.floors !== m.building.look?.floors
           || old.altar?.stufe !== m.building.altar?.stufe || old.altar?.ruine !== m.building.altar?.ruine; // [Being]
         if (vis) world.rebuildBuilding(m.building);
         updateBuildingPanel(true);
@@ -237,8 +295,10 @@ function handle(m: ServerMsg) {
       break;
     }
     case "fog": if (S.map) { S.map.known = m.known; world.setKnown(m.known); } break; // [Land] exploration
-    case "godAuth": if (m.ctx === "game") onGameAuthFailed(); else onGodAuth(m.ok, m.ctx); break; // [Password hardening]
+    case "paths": if (S.map) { S.map.trodden = m.trodden; world.terrain?.setTrodden(S.map); } break; // [Paths]
+    case "godAuth": if (!m.ok) petitionsRefused(); if (m.ctx === "game") onGameAuthFailed(); else onGodAuth(m.ok, m.ctx); break; // [Password hardening]
     case "saves": case "gameOp": case "restarting": onGameMsg(m); break; // [Saves]
+    case "next": showNext(m.all); break; // [What comes next]
     case "agentDetail": if (m.detail.id === S.selected) { S.detail = m.detail; updateDetail(); updatePanel(); } break;
   }
 }
@@ -293,8 +353,10 @@ const pointerEnd = (e: PointerEvent) => {
   pts.delete(e.pointerId);
   if (!had) return;
   if (e.type === "pointerup" && drag && !drag.moved && drag.btn === 0 && !multiTouched) {
-    const a = world.pick(e.clientX, e.clientY, S.agents);
+    const a = world.pick(e.clientX, e.clientY, S.agents); closeAnimal();
+    if (visiting()) { const b = a ? null : world.pickBuilding(e.clientX, e.clientY); if (a) tellPerson(a); else if (b) tellBuilding(b); drag = null; return; } // [Daughter village]
     if (a) select(a);
+    else if (openAnimal([...(world.detail?.beasts() ?? []), ...animals.beasts(), ...wildFx.beasts()], (x, z) => world.toScreen(x, z), e.clientX, e.clientY)) { /* [Animals] the menu is open */ }
     else {
       const b = world.pickBuilding(e.clientX, e.clientY);
       if (b) selectBuilding(b); else { select(null); closeBuilding(); }
@@ -323,13 +385,20 @@ window.addEventListener("keydown", (e: KeyboardEvent) => {
   if (e.key === "-") cc.zoom(1.25);
   if (e.key === "Escape") { select(null); closeBuilding(); }
   if (e.key === "Home") cc.resetView(); // [Camera]
-  if (e.key === " ") { sendSpeed(S.time?.speed ? 0 : 1); e.preventDefault(); } // [Password hardening]
+  if (e.key === " ") { document.getElementById("pauseBtn")?.click(); e.preventDefault(); } // [Password hardening]
 });
 window.addEventListener("keyup", (e: KeyboardEvent) => keys.delete(e.key.toLowerCase()));
 
 // ---------------------------------------------------------------- loop
 let lastFrame = performance.now();
 let lastUi = 0, lastHover = 0;
+/** [Sound] tiles to the nearest forest, coarse; looked up again only when the view moves */
+let forestAt = { x: -99, z: -99, d: 99 };
+function forestNear(x: number, z: number): number {
+  const m = S.map; if (!m || Math.hypot(x - forestAt.x, z - forestAt.z) < 2) return forestAt.d; let d = 99;
+  for (let dy = -14; dy <= 14; dy += 2) for (let dx = -14; dx <= 14; dx += 2) { const X = Math.floor(x + dx), Y = Math.floor(z + dy); if (X >= 0 && Y >= 0 && X < m.width && Y < m.height && m.terrain[Y * m.width + X] === "forest") d = Math.min(d, Math.hypot(dx, dy)); }
+  forestAt = { x, z, d }; return d;
+}
 function frame(now: number) {
   const dt = Math.min(0.1, (now - lastFrame) / 1000);
   lastFrame = now;
@@ -365,27 +434,50 @@ function frame(now: number) {
   let minute = ov.minute ?? (t ? clockBase.minute + ((now - clockBase.at) / 1000) * clockBase.speed / REAL_SECONDS_PER_VILLAGE_MINUTE : 600);
   if (t && ov.minute === null) minute = Math.min(minute, clockBase.minute + 30);
   minute = ((minute % 1440) + 1440) % 1440;
+  if (visiting()) { visitStep(minute, now); visitClock(minute); } // [Daughter village]
+  const sky = ov.weather ?? (weatherOn() && t ? weatherAt(t.year * 360 + (ov.day ?? t.day), minute, ov.season ?? t.season, ov.storm || S.rainUntil > now) : CALM); // [Weather] off by default
   dramaFx.update(S.stats?.village, now / 1000); // [Drama]
   if (world.terrain) smithyFx.update(S.stats?.smithy, S.buildings, now / 1000, dt); // [Smithy]
   if (world.terrain && S.map) world.setFields(S.stats?.economy?.fields, S.map); // [Economy] crops per field tile
-  if (world.terrain) freizeitFx.update(S.stats?.freizeit, now / 1000); // [Leisure]
+  if (world.terrain) freizeitFx.update(S.stats?.freizeit, world.clock /* the ball leaves with the gesture */, S.agents, S.map?.play); // [Leisure]
+  if (world.terrain && t) { // [River] [Stage]
+    flussFx.update(S.stats?.river, S.map ?? undefined, ((t.year - 1) * 360 + t.day - 1) * 1440 + minute, world.clock, dt, S.agents);
+    hafenFx.update(S.stats?.harbour, S.map ?? undefined, S.buildings, ((t.year - 1) * 360 + t.day - 1) * 1440 + minute, world.clock, world.sky?.state.night ?? 0); // [Harbour]
+    buehneFx.update(S.stats?.stage, world.clock, dt, world.sky?.state.night ?? 0);
+    gassenFx.update(S.stats, S.buildings, world.terrain?.plaza ?? { x: 0, z: 0 }, world.clock, world.sky?.state.night ?? 0);
+    werkFx.update(S.stats, S.map, S.agents, S.buildings, world.terrain?.plaza ?? { x: 0, z: 0 }, minute, world.clock, world.sky?.state.night ?? 0);
+    wildFx.update(dt, { map: S.map, wild: S.stats?.wild, agents: S.agents, cam: cc.target, night: world.sky?.state.night ?? 0 });
+  }
+  if (t && S.map) updateKlang({ x: cc.cx, z: cc.cz, dist: cc.cdist, minute, season: ov.season ?? t.season, rain: sky.rain + sky.hail + sky.snow > 0.15, wind: sky.wind, perHour: 60 * REAL_SECONDS_PER_VILLAGE_MINUTE / Math.max(0.01, clockBase.speed), buildings: S.buildings, agents: S.agents, river: S.stats?.river, stage: S.stats?.stage, band: S.stats?.band, forest: forestNear(cc.cx, cc.cz), mapW: S.map.width }); // [Sound]
   if (world.terrain) wesenFx.update(S.stats?.wesen, S.buildings, now / 1000, dt, world.sky?.state.night ?? 0); // [Being]
   if (world.terrain) gildenFx.update(S.agents, S.buildings, S.stats?.gilden, world.sky?.state.night ?? 0, now / 1000); // [Guilds]
-  if (world.terrain) entwFx.update(S.map ?? undefined, world.terrain.bridges, S.buildings, S.stats?.entw, world.sky?.state.night ?? 0, now / 1000); // [Development]
+  if (world.terrain) entwFx.update(S.map ?? undefined, S.buildings, S.stats?.entw, world.sky?.state.night ?? 0, now / 1000, S.stats?.gas?.on ? S.stats.gas.lamps / S.stats.gas.most : 0); // [Development] [Gas light]
+  if (world.terrain && S.stats?.entw?.fx) { // [World] roads dirt→gravel→stone, bridge art by level
+    const fx = S.stats.entw.fx;
+    world.terrain.setRoadGrade(fx.road ?? 0, fx.cx, fx.cy, fx.R);
+    world.terrain.setBridgeGrade(fx.bridge ?? 1);
+  }
   if (world.terrain) { einweihungFx.update(S.buildings, S.stats?.entw, now / 1000); wissenFx.update(S.map ?? undefined, S.buildings, S.stats?.entw, now / 1000, S.stats?.economy?.fields); } // [Look2]
   if (world.terrain) geldFx.update(S.map ?? undefined, S.buildings, S.stats?.entw, S.stats?.geld, world.sky?.state.night ?? 0, now / 1000); // [Money]
   if (world.terrain) transportFx.update(dt, now, { agents: S.agents, buildings: S.buildings, smithy: S.stats?.smithy, time: S.time, camDist: cc.cdist, camTarget: cc.target, cam: cc.cam, w: canvas.clientWidth, h: canvas.clientHeight, night: world.sky?.state.night ?? 0 }); // [Transport]
-  if (world.terrain) animals.update(dt, { agents: S.agents, buildings: S.buildings, minute, season: ov.season ?? t?.season ?? "spring", night: world.sky?.state.night ?? 0, camTarget: cc.target }); // [Villagers]
-  world.frame(dt, now, {
+  if (world.terrain) animals.update(dt, {
+    pets: S.stats?.companions?.list,
+    agents: S.agents, buildings: S.buildings, minute, season: ov.season ?? t?.season ?? "spring", night: world.sky?.state.night ?? 0, camTarget: cc.target,
+    nav: world.detail?.nav, bodies: world.detail?.bodies(), land: world.detail?.land,
+  }); // [Villagers]
+  if (world.sky) world.sky.omen = S.stats?.sky?.now; // [Sky]
+  if (drawable) world.frame(dt, now, {
     agents: S.agents,
     minute,
     day: ov.day ?? t?.day ?? 1,
     season: ov.season ?? t?.season ?? "spring",
-    storm: ov.storm || S.rainUntil > now,
-    selected: S.selected, hover: S.hover, follow: S.follow,
+    storm: ov.storm || S.rainUntil > now, weather: sky,
+    selected: S.selected, hover: S.hover, follow: S.follow, eyes: eyesOf(),
     selectedBuilding: selectedBuilding(), hoverBuilding,
+    animalBodies: animals.bodies(),
   });
-  if (now - lastUi > 250) { lastUi = now; drawMinimap(); drawDashboard(); }
+  if (drawable && !shown) { shown = true; loadDone(); }
+  if (now - lastUi > 250) { lastUi = now; drawMinimap(); drawDashboard(); drawPetitions(); drawDay(now); }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -393,6 +485,8 @@ requestAnimationFrame(frame);
 // debug hook for automated tests
 (window as unknown as { __city: unknown }).__city = {
   S, world, cc, select, selectBuilding, ov,
+  animals, // [Villagers] live animals for automated verification
+  get detail() { return world.detail; }, // [Visuals] current village detail + nav/bodies
   transportFx, // [Transport] for screenshot scripts
   wissenFx, einweihungFx, // [Look2] for screenshot scripts
   frames: () => world.renderer.info.render.frame,

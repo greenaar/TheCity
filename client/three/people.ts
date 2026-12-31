@@ -263,6 +263,8 @@ class Chunk {
     this.shadow.bind(this.skel, new THREE.Matrix4());
     this.shadow.frustumCulled = false; this.shadow.castShadow = true; this.shadow.receiveShadow = false;
     this.shadow.boundingSphere = this.mesh.boundingSphere; this.shadow.name = "bewohner-shadow"; this.shadow.renderOrder = -1;
+    // [Performance] nothing at all in the colour pass, where nobody would see it
+    this.shadow.onBeforeRender = () => { this.shadow.geometry.setDrawRange(0, 0); }; this.shadow.onBeforeShadow = () => { this.shadow.geometry.setDrawRange(0, Infinity); };
     batch.parent.add(this.shadow);
     this.mesh.onBeforeRender = (_r, _s2, cam) => {
       if (!(cam as THREE.PerspectiveCamera).isPerspectiveCamera) return;
@@ -397,12 +399,12 @@ function bake(parts: Record<BoneName, Part[]>, rel: THREE.Matrix4[]): THREE.Buff
 // ---------------------------------------------------------------- gestures
 type Gest = "idle" | "walk" | "hoe" | "sow" | "reap" | "chop" | "saw" | "hammer" | "tinker" | "knead" | "dig" | "pick" | "spin" | "preach" | "read"
   | "gather" | "milk" | "count" | "wipe" | "bow" | "lantern" | "talk" | "trade" | "drink" | "eat" | "pray" | "mourn" | "sleep" | "lookout"
-  | "dance" | "clap" | "fiddle" | "flute" | "drum" | "bowl" | "setpins" | "play" | "skip" | "marbles" | "hide" | "fish" | "sit" | "juggle"
+  | "dance" | "clap" | "fiddle" | "flute" | "drum" | "bowl" | "setpins" | "play" | "skip" | "swing" | "marbles" | "hide" | "fish" | "sit" | "juggle"
   | "stargaze" | "chalk" | "sing" | "water";
 const KEYS: [RegExp, Gest][] = T.gestKeys.map(([src, g]) => [new RegExp(src), g as Gest]);
 const ADULT_PLAY_RE = new RegExp(T.adultPlayRe), RUN_RE = new RegExp(T.runRe, "i"), STROLL_RE = new RegExp(T.strollRe), PLAY_WORD_RE = new RegExp(T.playWordRe);
 const JOB_WORK: Partial<Record<Job, Gest>> = {
-  farmer: "hoe", woodcutter: "chop", smith: "hammer", baker: "knead", miller: "dig", carpenter: "saw", miner: "pick", charcoaler: "dig",
+  farmer: "hoe", woodcutter: "chop", smith: "hammer", baker: "knead", miller: "dig", carpenter: "saw", forester: "dig", explorer: "gather", shepherd: "gather", potter: "knead", monk: "read", brewer: "knead", bather: "knead", miner: "pick", charcoaler: "dig",
   brickmaker: "dig", limeburner: "dig", glassmaker: "flute", weaver: "spin", healer: "gather", hunter: "bow", watchman: "lantern",
   priest: "preach", teacher: "read", scholar: "read", merchant: "count", innkeeper: "wipe", elder: "tinker", child: "play",
   juggler: "juggle", philosopher: "preach", mathematician: "chalk", mystic: "stargaze", pilgrim: "gather", peddler: "trade",
@@ -416,6 +418,19 @@ const GEST_ITEM: Partial<Record<Gest, [ItemKind | null, ItemKind | null]>> = { /
 };
 const SEATED = new Set<Gest>(["sit", "fish", "milk", "drum"]);
 /** gesture from activity, intent text and job */
+/** one throw at the skittles: length of the whole cycle, of the swing, and when the ball leaves the hand (s) */
+export const BOWL = { cycle: 6, swing: 3.2, release: 1.95 };
+/** does this person stand there and throw? */
+export function isBowling(st: AgentState) { return !st.moving && !st.inside && gestureOf(st, "farmer", false) === "bowl"; }
+
+/** the skipping rope: rounds per second; the feet leave the ground when it passes below (half way) */
+export const ROPE = { rate: 1.4 };
+export function isSkipping(st: AgentState) { return !st.moving && !st.inside && gestureOf(st, "child", true) === "skip"; }
+/** the swings: height of the bar, of the seat, widest angle and speed; the seat (0 = west, 1 = east) decides the beat */
+export const SWING = { bar: 0.62, seat: 0.13, amp: 0.62, w: 3.1 };
+export const swingAngle = (t: number, seat: number) => SWING.amp * Math.sin(t * SWING.w + seat * 1.9);
+export function isSwinging(st: AgentState) { return !st.moving && !st.inside && gestureOf(st, "child", true) === "swing"; }
+
 function gestureOf(st: AgentState, job: Job, kid: boolean): Gest {
   const it = st.intent ? st.intent.toLowerCase() : "";
   if (st.moving) return "walk";
@@ -441,7 +456,7 @@ function gestureOf(st: AgentState, job: Job, kid: boolean): Gest {
 
 const JOB_TOOL: Partial<Record<Job, ItemKind>> = { // walking with the tool of the trade
   woodcutter: "axe", farmer: "hoe", priest: "book", teacher: "book", scholar: "book", hunter: "bow", watchman: "lantern",
-  philosopher: "staff", pilgrim: "staff", miner: "pick", charcoaler: "shovel", juggler: "balls", mystic: "pendulum",
+  philosopher: "staff", pilgrim: "staff", miner: "pick", charcoaler: "shovel", forester: "shovel", explorer: "staff", shepherd: "staff", monk: "book", juggler: "balls", mystic: "pendulum",
 };
 
 // ---------------------------------------------------------------- person
@@ -759,7 +774,7 @@ export function createPerson(info: AgentInfo, ctx: ModelCtx): PersonModel {
         case "flute": { tgt.aLx = tgt.aRx = -1.25; tgt.eL = tgt.eR = 2.05; tgt.aLz = 0.35; tgt.aRz = -0.55; tgt.hX = -0.05; tgt.bodyRz = 0.04 * Math.sin(u * 2.2); tgt.spX = -0.04 * Math.sin(u * 1.1); break; }
         case "drum": { sitPose(); const k = Math.sin(u * 9); tgt.aLx = -0.75 - 0.3 * k; tgt.aRx = -0.75 + 0.3 * k; tgt.eL = tgt.eR = 1.2; tgt.aLz = 0.25; tgt.aRz = -0.25; tgt.hX = 0.25; tgt.hY = 0.2 * Math.sin(u * 1.3); break; }
         case "bowl": {
-          const f2 = fract(u / 3.2);
+          const f2 = Math.min(1, (t % BOWL.cycle) / BOWL.swing); // the alley (freizeit3d.ts) rolls the ball on the same clock
           const back = ss(0.3, 0.5, f2) * (1 - ss(0.5, 0.62, f2)), fwd = ss(0.5, 0.62, f2) * (1 - ss(0.8, 1, f2)), lunge = ss(0.45, 0.6, f2) * (1 - ss(0.82, 1, f2));
           tgt.aRx = -0.65 + 1.4 * back - 1.0 * fwd; tgt.eR = 1.2 * (1 - back - fwd) + 0.1; tgt.aRz = -0.05;
           tgt.aLx = -0.4 - 0.5 * lunge; tgt.aLz = -0.35 * lunge; tgt.eL = 0.5;
@@ -775,9 +790,14 @@ export function createPerson(info: AgentInfo, ctx: ModelCtx): PersonModel {
           break;
         }
         case "skip": {
-          const f2 = fract(u * 1.4), air = Math.sin(Math.PI * f2);
+          const f2 = fract(t * ROPE.rate), air = Math.sin(Math.PI * f2);
           tgt.bodyY = 0.04 * air; tgt.kL = tgt.kR = 0.15 + 0.5 * (1 - air) * (1 - air); tgt.lLx = tgt.lRx = -0.2 * air;
           tgt.aLz = -0.55; tgt.aRz = 0.55; tgt.aLx = tgt.aRx = -0.3 + 0.5 * Math.cos(f2 * Math.PI * 2); tgt.eL = tgt.eR = 0.7; tgt.smile = Math.max(tgt.smile, 0.9);
+          break;
+        }
+        case "swing": { // sits on the board and holds the ropes; the body follows the seat below
+          tgt.lLx = tgt.lRx = -1.45; tgt.kL = tgt.kR = 1.1 - 0.7 * Math.cos(t * SWING.w); tgt.aLx = tgt.aRx = -1.0; tgt.eL = tgt.eR = 1.5; tgt.aLz = -0.3; tgt.aRz = 0.3;
+          tgt.spX = -0.1; tgt.smile = 1; tgt.mouthO = 0.35; tgt.eyes = Math.min(tgt.eyes, 0.75);
           break;
         }
         case "marbles": { crouch(0.95); tgt.spX = 0.6; tgt.aRx = -0.85; tgt.eR = 0.3 + 0.5 * strike(u * 0.8); tgt.aLx = -0.5; tgt.eL = 0.6; tgt.hX = 0.45; break; }
@@ -844,6 +864,11 @@ export function createPerson(info: AgentInfo, ctx: ModelCtx): PersonModel {
       // ---------------- apply
       turn.rotation.y = yaw + pose.bodyRy;
       body.position.y = (pose.bodyY + bob) * F.scale;
+      if (g === "swing") { // on the clock of the swings (freizeit3d.ts): the hip sits on the board, the body leans with the ropes
+        const a = swingAngle(t, Math.floor(st.x) & 1), L = SWING.bar - SWING.seat, rs = Math.max(0.2, root.scale.x), fz = Math.cos(yaw) < 0 ? -1 : 1, hip = F.hip * F.scale, tilt = -a * fz;
+        const y = (SWING.bar - L * Math.cos(a) + 0.02) / rs, z = L * Math.sin(a) * fz / rs;
+        body.position.set(0, y - hip * Math.cos(tilt), z - hip * Math.sin(tilt)); pose.bodyRx = tilt;
+      } else body.position.z = 0;
       body.rotation.set(pose.bodyRx, w * 0.09 * A * s, pose.bodyRz - w * 0.035 * c);
       upper.rotation.set(pose.spX + w * (run ? 0.2 : 0.05), pose.spY - w * 0.13 * A * s, pose.spZ);
       const breathe = Math.sin(t * 2.2 + seed * 6) * 0.008 * (1 - w);

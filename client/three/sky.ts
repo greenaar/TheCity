@@ -3,7 +3,10 @@
 // moonlit nights. [World] quality-scaled shadow map, shadow frustum fitted to the view.
 import * as THREE from "three";
 import type { Season } from "../../shared/protocol.ts";
-import { quality } from "./quality.ts";
+import { quality, shadows } from "./quality.ts";
+import { CALM, type Weather } from "../wetter.ts"; // [Weather]
+/** [Weather] 0..1 strong wind: trees, bushes and grass bend with it */
+export const GUST = { value: 0 };
 
 export interface LightState {
   sunDir: THREE.Vector3;      // towards the sun (or moon at night)
@@ -86,7 +89,7 @@ export const SEASON_TINT: Record<Season, THREE.Color> = {
 };
 
 /** shadowed ground radius around the focus, in camera distances */
-const SHADOW_REACH = quality === "hoch" ? 2.4 : quality === "mittel" ? 1.25 : 0.9;
+const SHADOW_REACH = shadows === "limited" ? 0.9 : quality === "hoch" ? 2.4 : quality === "mittel" ? 1.25 : 0.9;
 const hash1 = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 
 export class Sky {
@@ -97,28 +100,31 @@ export class Sky {
     sunDir: new THREE.Vector3(0, 1, 0), sunColor: new THREE.Color(), sky: new THREE.Color(), zenith: new THREE.Color(),
     ambient: new THREE.Color(), night: 0, dayness: 1, golden: 0, clouds: 0.4, snowing: 0, raining: 0,
   };
+  /** [Sky] what is happening up there today (server/himmel.ts) */ omen?: "eclipse" | "comet" | "stars";
   readonly bgTex: THREE.CanvasTexture;
   private bg = document.createElement("canvas");
   private stars: [number, number, number][] = [];
   private lastBgKey = "";
   private storm = 0;
-  private snowA = 0;
-  private _c1 = new THREE.Color();
+  private snowA = 0; private drift = 0; private lastSec = 0;
+  private _c1 = new THREE.Color(); private _c2 = new THREE.Color();
   private _v1 = new THREE.Vector3();
   private _v2 = new THREE.Vector3();
   private _v3 = new THREE.Vector3();
   private _v4 = new THREE.Vector3();
   private _pts: THREE.Vector3[] = Array.from({ length: 10 }, () => new THREE.Vector3());
   private mapSize: number;
-  private rain: THREE.LineSegments;
-  private rainUni = { uTime: { value: 0 }, uCenter: { value: new THREE.Vector3() }, uAlpha: { value: 0 } };
-  private snow: THREE.Points;
-  private snowUni = { uTime: { value: 0 }, uCenter: { value: new THREE.Vector3() }, uAlpha: { value: 0 }, uSize: { value: 1 } };
+  private rain?: THREE.LineSegments; private hail?: THREE.Points; private leaves?: THREE.Points;
+  private grainUni = { hail: { uTime: { value: 0 }, uCenter: { value: new THREE.Vector3() }, uAlpha: { value: 0 } }, leaves: { uTime: { value: 0 }, uCenter: { value: new THREE.Vector3() }, uAlpha: { value: 0 } } };
+  private w: Weather = { ...CALM };
+  private rainUni = { uTime: { value: 0 }, uCenter: { value: new THREE.Vector3() }, uAlpha: { value: 0 }, uWind: GUST };
+  private snow?: THREE.Points;
+  private snowUni = { uTime: { value: 0 }, uCenter: { value: new THREE.Vector3() }, uAlpha: { value: 0 }, uSize: { value: 1 }, uWind: GUST };
 
   constructor(private scene: THREE.Scene, private mapW: number, private mapH: number) {
     const s = this.sun;
-    s.castShadow = true;
-    this.mapSize = quality === "hoch" ? 4096 : quality === "mittel" ? 2048 : 1024;
+    s.castShadow = shadows !== "off";
+    this.mapSize = (quality === "hoch" ? 4096 : quality === "mittel" ? 2048 : 1024) / (shadows === "limited" && quality !== "niedrig" ? 2 : 1);
     s.shadow.mapSize.set(this.mapSize, this.mapSize);
     const r = Math.hypot(mapW, mapH) / 2 + 4;
     const cam = s.shadow.camera;
@@ -136,7 +142,10 @@ export class Sky {
     this.bgTex = new THREE.CanvasTexture(this.bg);
     this.bgTex.colorSpace = THREE.SRGBColorSpace;
     scene.background = this.bgTex;
+  }
 
+  // [Weather] made when it is needed for the first time: whoever has the weather switched off pays nothing for it
+  private makeRain(): THREE.LineSegments {
     // rain: slanted streaks around the view centre, animated in the vertex shader
     const N = quality === "niedrig" ? 1200 : 2600;
     const pos = new Float32Array(N * 2 * 3);
@@ -152,16 +161,17 @@ export class Sky {
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
     const m = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, uniforms: this.rainUni,
-      vertexShader: `attribute float tip; uniform float uTime; uniform vec3 uCenter; varying float vA;
-        void main(){ vec3 p = position; float h = fract(p.y - uTime * 0.9) * 14.0; vec3 w = vec3(p.x + uCenter.x + h*0.12, uCenter.y + h - tip*0.45, p.z + uCenter.z + h*0.05);
+      vertexShader: `attribute float tip; uniform float uTime; uniform vec3 uCenter; uniform float uWind; varying float vA;
+        void main(){ vec3 p = position; float h = fract(p.y - uTime * 0.9) * 14.0; vec3 w = vec3(p.x + uCenter.x + h*(0.12 + uWind*0.55), uCenter.y + h - tip*0.45*(1.0 - uWind*0.35), p.z + uCenter.z + h*0.05);
         vA = 1.0 - tip*0.6; gl_Position = projectionMatrix * viewMatrix * vec4(w,1.0);} `,
       fragmentShader: `uniform float uAlpha; varying float vA; void main(){ gl_FragColor = vec4(0.75,0.8,0.9, uAlpha*vA*0.45); }`,
     });
     this.rain = new THREE.LineSegments(g, m);
     this.rain.frustumCulled = false;
-    this.rain.visible = false;
-    scene.add(this.rain);
-
+    this.scene.add(this.rain);
+    return this.rain;
+  }
+  private makeSnow(): THREE.Points {
     // snow: soft round flakes drifting down and sideways
     const SN = quality === "niedrig" ? 1500 : quality === "mittel" ? 3000 : 5000;
     const sp = new Float32Array(SN * 3);
@@ -171,10 +181,10 @@ export class Sky {
     sg.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
     const smat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, uniforms: this.snowUni,
-      vertexShader: `uniform float uTime; uniform vec3 uCenter; uniform float uSize; varying float vA;
+      vertexShader: `uniform float uTime; uniform vec3 uCenter; uniform float uSize; uniform float uWind; varying float vA;
         void main(){ vec3 p = position; float ph = fract(p.x * 7.13 + p.z * 3.7);
           float h = fract(p.y - uTime * (0.035 + ph * 0.02)) * 16.0;
-          vec3 w = vec3(p.x + uCenter.x + sin(uTime * 0.7 + ph * 6.28 + h) * 0.35 + h * 0.15, uCenter.y + h, p.z + uCenter.z + cos(uTime * 0.5 + ph * 9.0) * 0.3);
+          vec3 w = vec3(p.x + uCenter.x + sin(uTime * 0.7 + ph * 6.28 + h) * 0.35 + h * (0.15 + uWind * 1.1), uCenter.y + h, p.z + uCenter.z + cos(uTime * 0.5 + ph * 9.0) * 0.3);
           vec4 mv = viewMatrix * vec4(w, 1.0);
           vA = smoothstep(0.0, 1.5, h) * smoothstep(16.0, 12.0, h);
           gl_PointSize = uSize * (0.6 + ph * 0.8) * 90.0 / -mv.z;
@@ -184,20 +194,31 @@ export class Sky {
     });
     this.snow = new THREE.Points(sg, smat);
     this.snow.frustumCulled = false;
-    this.snow.visible = false;
-    scene.add(this.snow);
+    this.scene.add(this.snow);
+    return this.snow;
+  }
+  /** hail: white grains that fall fast and jump once; leaves: brown specks that a gale carries along just above the roofs */
+  private makeGrains(kind: "hail" | "leaves"): THREE.Points {
+    const N = Math.round((kind === "hail" ? 3600 : 260) * (quality === "niedrig" ? 0.5 : 1)), pos = new Float32Array(N * 3), g = new THREE.BufferGeometry();
+    for (let i = 0; i < N; i++) pos.set([(Math.random() - 0.5) * 40, Math.random(), (Math.random() - 0.5) * 40], i * 3);
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
+    const fall = `float c = fract(p.y - uTime * 1.35); float h = c * 12.0; if (c < 0.12) h = 0.35 * sin(c / 0.12 * 3.14159); vec3 w = vec3(p.x + uCenter.x + h * 0.2, uCenter.y + 2.0 + h, p.z + uCenter.z); float s = 0.075;`;
+    const fly = `float ph = fract(p.x * 3.7 + p.z * 1.9); vec3 w = vec3(mod(p.x + uTime * (5.0 + ph * 4.0), 40.0) - 20.0 + uCenter.x, uCenter.y + 2.2 + p.y * 2.6 + sin(uTime * 3.0 + ph * 40.0) * 0.35, p.z + uCenter.z + sin(uTime * 1.3 + ph * 20.0) * 0.8); float s = 0.06 + 0.04 * abs(sin(uTime * 9.0 + ph * 30.0));`;
+    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.grainUni[kind],
+      vertexShader: `uniform float uTime; uniform vec3 uCenter; varying float vK; void main(){ vec3 p = position; vK = fract(p.x * 5.1); ${kind === "hail" ? fall : fly} vec4 mv = viewMatrix * vec4(w, 1.0); gl_PointSize = clamp(s * 900.0 / -mv.z, 1.5, 12.0); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform float uAlpha; varying float vK; void main(){ vec2 q = gl_PointCoord - 0.5; if (dot(q, q) > 0.25) discard; gl_FragColor = vec4(${kind === "hail" ? "vec3(0.95, 0.97, 1.0)" : "mix(vec3(0.45, 0.28, 0.1), vec3(0.62, 0.5, 0.16), vK)"}, uAlpha); }` });
+    const o = this[kind] = new THREE.Points(g, m); o.frustumCulled = false; o.name = kind; this.scene.add(o); return o;
   }
 
   dispose() {
-    this.scene.remove(this.sun, this.sun.target, this.hemi, this.rain, this.snow);
+    this.scene.remove(this.sun, this.sun.target, this.hemi); GUST.value = 0;
     this.sun.shadow.map?.dispose();
-    this.rain.geometry.dispose(); (this.rain.material as THREE.Material).dispose();
-    this.snow.geometry.dispose(); (this.snow.material as THREE.Material).dispose();
+    for (const o of [this.rain, this.snow, this.hail, this.leaves]) if (o) { this.scene.remove(o); o.geometry.dispose(); (o.material as THREE.Material).dispose(); }
     this.bgTex.dispose();
   }
 
   /** minute 0..1439 (fractional ok), season, storm 0..1, camera target + distance for fog/rain; camera for the shadow fit. */
-  update(minute: number, season: Season, storm: number, target: THREE.Vector3, camDist: number, timeSec: number, cam?: THREE.PerspectiveCamera, day = 1) {
+  update(minute: number, season: Season, storm: number, target: THREE.Vector3, camDist: number, timeSec: number, cam?: THREE.PerspectiveCamera, day = 1, weather: Readonly<Weather> = CALM) {
     const st = this.state;
     const d = DAY[season];
     const sunrise = 12.6 - d.len / 2;
@@ -231,12 +252,11 @@ export class Sky {
     const dirMix = Math.max(0, Math.min(1, (elevN + 0.03) / 0.12));
     st.sunDir.copy(MOON).lerp(sunDir, dirMix).normalize();
 
-    // weather: storm (god event) darkens and cools everything; some winter days have gentle snowfall
-    this.storm += (storm - this.storm) * 0.02;
+    // weather: a storm darkens and cools everything; what falls from the sky only when the player wants to see it (client/wetter.ts)
+    const w = this.w, ease = 1 - Math.exp(-Math.max(0.004, Math.min(0.5, timeSec - this.lastSec)) * 1.2); /* the same pace on slow and fast screens */ for (const k of ["rain", "snow", "hail", "wind"] as const) w[k] += (weather[k] - w[k]) * ease; GUST.value = w.wind;
+    this.storm += (Math.max(storm, weather.rain * 0.6, weather.hail * 0.7) - this.storm) * ease;
     const sd = this.storm;
-    const snowDay = season === "winter" && hash1(day) < 0.35 ? 0.55 + hash1(day + 9) * 0.45 : 0;
-    const wantSnow = season === "winter" ? Math.max(snowDay, sd) : 0;
-    this.snowA += (wantSnow - this.snowA) * 0.02;
+    this.snowA = w.snow;
     const overcast = Math.max(sd, this.snowA * 0.6);
     sunI *= 1 - sd * 0.75 - this.snowA * 0.3;
     hemiI *= 1 - sd * 0.25;
@@ -244,6 +264,8 @@ export class Sky {
     st.zenith.lerp(GREY2, overcast * 0.7);
     sunCol.lerp(GREY, overcast * 0.5);
 
+    // [Sky] an eclipse of the sun, from a quarter to twelve until half past one
+    const ecl = this.omen === "eclipse" ? Math.max(0, Math.min(1, (minute - 700) / 22, (818 - minute) / 22)) : 0; if (ecl > 0) { sunI *= 1 - ecl * 0.9; hemiI *= 1 - ecl * 0.55; st.sky.lerp(this._c2.setHex(0x3a3550), ecl * 0.85); st.zenith.lerp(this._c2.setHex(0x14162c), ecl * 0.9); sunCol.lerp(this._c2.setHex(0x9a8fc0), ecl * 0.7); this.hemi.color.lerp(this._c2.setHex(0x5a5a8a), ecl * 0.8); st.night = Math.max(st.night, ecl * 0.75); }
     this.sun.color.copy(sunCol);
     this.sun.intensity = sunI;
     this.hemi.intensity = hemiI;
@@ -251,7 +273,7 @@ export class Sky {
     // drifting cloud shadows (daylight only, more when overcast)
     const cover = 0.36 + 0.12 * Math.sin(timeSec * 0.013 + day * 1.7) + overcast * 0.4;
     st.clouds = Math.min(1, cover);
-    CLOUD.x = timeSec * 0.006 + day * 3.1; CLOUD.y = timeSec * 0.0035 + day * 1.3;
+    CLOUD.x = (this.drift += Math.max(0, Math.min(0.2, timeSec - this.lastSec)) * (0.006 + w.wind * 0.05)) + day * 3.1; this.lastSec = timeSec; CLOUD.y = timeSec * 0.0035 + day * 1.3;
     CLOUD.z = Math.min(0.95, cover);
     CLOUD.w = (0.34 + overcast * 0.2) * st.dayness * (1 - sd * 0.6);
 
@@ -265,14 +287,16 @@ export class Sky {
     this.fog.far = camDist * (3.8 - sd * 1.3 - this.snowA * 0.8);
 
     // rain / snow
-    const rainA = season === "winter" ? 0 : Math.max(0, sd - 0.05);
+    const rainA = w.rain;
     st.raining = rainA;
     st.snowing = this.snowA;
-    this.rain.visible = rainA > 0.01;
+    const seen = (o: THREE.Object3D | undefined, a: number, make: () => THREE.Object3D) => { if (a > 0.02) (o ?? make()).visible = true; else if (o) o.visible = false; };
+    seen(this.rain, rainA, () => this.makeRain()); seen(this.snow, this.snowA, () => this.makeSnow()); seen(this.hail, w.hail, () => this.makeGrains("hail"));
+    const loose = season === "winter" ? 0 : Math.max(0, w.wind - 0.35) * 1.4; seen(this.leaves, loose, () => this.makeGrains("leaves"));
+    for (const [k, a] of [["hail", w.hail], ["leaves", loose]] as const) { const u = this.grainUni[k]; u.uTime.value = timeSec; u.uAlpha.value = Math.min(1, a * 1.3); u.uCenter.value.set(target.x, target.y - 2, target.z); }
     this.rainUni.uAlpha.value = rainA;
     this.rainUni.uTime.value = timeSec;
     this.rainUni.uCenter.value.set(target.x, target.y - 2, target.z);
-    this.snow.visible = this.snowA > 0.02;
     this.snowUni.uAlpha.value = Math.min(1, this.snowA * 1.2);
     this.snowUni.uTime.value = timeSec;
     this.snowUni.uSize.value = Math.max(0.6, Math.min(1.4, 20 / Math.max(8, camDist)));
@@ -360,6 +384,10 @@ export class Sky {
     glow.addColorStop(1, gc + "0)");
     c.fillStyle = glow;
     c.fillRect(0, 0, W, H);
+    // [Sky] a comet, falling stars, the black sun
+    if (st.night > 0.4 && this.omen === "comet") { const x = W * 0.3, y = H * 0.14, L = W * 0.3, g = c.createLinearGradient(x, y, x + L, y - H * 0.08); g.addColorStop(0, "rgba(225,240,255,0.95)"); g.addColorStop(1, "rgba(190,215,255,0)"); c.fillStyle = g; c.beginPath(); c.moveTo(x, y - 2.4); c.lineTo(x + L, y - H * 0.13); c.lineTo(x + L * 0.95, y - H * 0.035); c.lineTo(x, y + 2.4); c.fill(); c.fillStyle = "#fff"; c.beginPath(); c.arc(x, y, 2.8, 0, 7); c.fill(); }
+    if (st.night > 0.4 && this.omen === "stars") for (let i = 0; i < 4; i++) { const n = Math.floor(timeSec / 2) + i * 31, x = W * hash1(n), y = H * 0.32 * hash1(n + 9), g = c.createLinearGradient(x, y, x - 26, y - 12); g.addColorStop(0, "rgba(255,255,255,0.9)"); g.addColorStop(1, "rgba(255,255,255,0)"); c.strokeStyle = g; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 26, y - 12); c.stroke(); }
+    if (this.omen === "eclipse" && st.night > 0.5 && st.dayness > 0.5) { c.fillStyle = "rgba(255,240,210,0.9)"; c.beginPath(); c.arc(gx, H * 0.12, 11, 0, 7); c.fill(); c.fillStyle = "#0a0a16"; c.beginPath(); c.arc(gx, H * 0.12, 9.6, 0, 7); c.fill(); }
     // painterly cloud wisps drifting by day
     if (st.night < 0.8) {
       const a = (1 - st.night) * (0.12 + st.clouds * 0.2);

@@ -6,10 +6,10 @@ import { T } from "./text/economy.ts";
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const GROUPS: [string, string[]][] = [
-  ["food", ["korn", "mehl", "brot", "fleisch", "fisch", "gemuese", "kaese"]],
+  ["food", ["korn", "mehl", "brot", "fleisch", "fisch", "gemuese", "kaese", "obst", "mus", "honig", "bier"]],
   ["building", ["holz", "bretter", "stein", "lehm", "sand", "ziegel", "kalk", "glas"]],
   ["cloth", ["wolle", "flachs", "tuch"]],
-  ["smithy", ["holzkohle", "erz", "eisen", "werkzeug", "naegel", "spiesse"]],
+  ["smithy", ["holzkohle", "erz", "eisen", "werkzeug", "naegel", "spiesse", "keramik"]],
 ];
 const FIELD: [string, string][] = [
   ["b", "#9a9468"], ["p", "#6a4a2e"], ["s", "#a6d870"], ["g", "#7cb848"], ["h", "#b4c456"],

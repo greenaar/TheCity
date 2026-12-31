@@ -1,7 +1,8 @@
 // Texture library for the 3D client.
 // - Every TexName has a procedural fallback (painted-looking noise texture) so the scene always renders.
-// - If client/assets/tex/<name>.jpg exists (made by the texture pipeline), it replaces the fallback when loaded.
+// - If client/assets/tex/<name>.webp exists (tools/webp.sh), it replaces the fallback when loaded.
 // - Terrain layers are packed into one DataArrayTexture (one sampler in the splat shader).
+import { counted } from "./laden.ts"; // [Loading]
 import * as THREE from "three";
 import type { TexName } from "./api.ts";
 import { fbm, hash2, vnoise } from "../util.ts";
@@ -234,7 +235,7 @@ const PAINTERS: Record<TexName, () => HTMLCanvasElement> = {
 const BASE = "/assets/tex/";
 function loadImage(url: string): Promise<HTMLImageElement | null> {
   return new Promise((res) => {
-    const img = new Image();
+    const img = counted(new Image());
     img.onload = () => res(img);
     img.onerror = () => res(null);
     img.src = url;
@@ -249,7 +250,7 @@ function fallback(name: TexName): HTMLCanvasElement {
   return c;
 }
 
-/** Texture for model use: starts as procedural fallback, swaps to the jpg if present. Never null. */
+/** Texture for model use: starts as procedural fallback, swaps to the file if present. Never null. */
 export function getTexture(name: TexName, maxAniso = 8): THREE.Texture {
   let t = cache.get(name);
   if (t) return t;
@@ -259,7 +260,7 @@ export function getTexture(name: TexName, maxAniso = 8): THREE.Texture {
   t.anisotropy = maxAniso;
   cache.set(name, t);
   const tt = t;
-  void loadImage(BASE + name + ".jpg").then((img) => {
+  void loadImage(BASE + name + ".webp").then((img) => {
     if (!img) return;
     tt.dispose();            // storage size changes (canvas → jpg): reallocate on next upload
     tt.image = img;
@@ -325,7 +326,7 @@ export function terrainArrays(maxAniso = 8): { albedo: THREE.DataArrayTexture; n
   TERRAIN_LAYERS.forEach((name, i) => { const f = fallback(name as TexName); put(i, f); putNormal(i, name, f); });
   A.tex.needsUpdate = true; Nn.tex.needsUpdate = true;
   // patch the jpgs in as they arrive, but upload the (large) arrays once, after all of them
-  void Promise.all(TERRAIN_LAYERS.map((name, i) => loadImage(BASE + name + ".jpg").then((img) => {
+  void Promise.all(TERRAIN_LAYERS.map((name, i) => loadImage(BASE + (N <= 512 ? "s/" : "") + name + ".webp").then((img) => {
     if (img) { put(i, img); putNormal(i, name, img); }
   }))).then(() => { A.tex.needsUpdate = true; Nn.tex.needsUpdate = true; });
   return { albedo: A.tex, normal: Nn.tex, dispose() { A.tex.dispose(); Nn.tex.dispose(); } };

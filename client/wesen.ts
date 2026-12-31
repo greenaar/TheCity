@@ -3,7 +3,7 @@
 import type { Building, GodEvent, WesenView } from "../shared/protocol.ts";
 import { T } from "./text/wesen.ts";
 
-export const GOD_WESEN: { ev: GodEvent; label: string; tip: string }[] = (["wesen_erwecken", "wesen_staerken", "wesen_schwaechen"] as const).map((ev) => ({ ev, ...T.god[ev] }));
+export const GOD_WESEN: { ev: GodEvent; label: string; tip: string }[] = (["wesen_staerken", "wesen_schwaechen", "wesen_erwecken"] as const).map((ev) => ({ ev, ...T.god[ev] }));
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const GOLD = "#f2dc8a", RED = "#d0605a";

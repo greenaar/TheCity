@@ -14,6 +14,8 @@ export interface RoadMask {
   /** tiles covered by the masks (road/plaza tiles), for base-type replacement */
   isPathTile(x: number, y: number): boolean;
   chains: Pt[][];
+  /** [Paths] redraw the bare earth (alpha channel): trodden paths and the playground */
+  setTrodden(map: WorldMap): void;
 }
 
 export function buildRoadMask(map: WorldMap, isBridgeTile: (x: number, y: number) => boolean): RoadMask {
@@ -138,13 +140,39 @@ export function buildRoadMask(map: WorldMap, isBridgeTile: (x: number, y: number
   };
   const r = blurred(roadC, 0.16 * MASK_PX);
   const p = blurred(plazaC, 0.45 * MASK_PX);
+  // [Village life] gravelled roads to the villages: blue channel, soft edges so it blends along the ribbon
+  const gravel = map.gravel?.length ? (() => { const c = mk(), g = c.getContext("2d")!; g.fillStyle = "#000"; g.fillRect(0, 0, CW, CH); g.fillStyle = "#fff"; for (const i of map.gravel!) g.fillRect((i % W - 0.25) * MASK_PX, (Math.floor(i / W) - 0.25) * MASK_PX, 1.5 * MASK_PX, 1.5 * MASK_PX); return blurred(c, 0.3 * MASK_PX); })() : undefined;
   const data = new Uint8Array(CW * CH * 4);
-  for (let i = 0; i < CW * CH; i++) { data[i * 4] = r[i * 4]!; data[i * 4 + 1] = p[i * 4]!; data[i * 4 + 3] = 255; }
+  for (let i = 0; i < CW * CH; i++) { data[i * 4] = r[i * 4]!; data[i * 4 + 1] = p[i * 4]!; if (gravel) data[i * 4 + 2] = gravel[i * 4]!; }
   const tex = new THREE.DataTexture(data, CW, CH, THREE.RGBAFormat);
   tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.generateMipmaps = true;
-  tex.needsUpdate = true;
+  // [Paths] bare earth: ribbons between neighbouring trodden tiles (the fainter end decides), the playground as one worn patch
+  const setTrodden = (m: WorldMap) => {
+    const c = mk(), g = c.getContext("2d")!, lv = new Map((m.trodden ?? []).map((k) => [k >> 2, k & 3]));
+    g.fillStyle = "#000"; g.fillRect(0, 0, CW, CH); g.lineCap = "round";
+    const at = (i: number): Pt => { const h = Math.imul(i + 7, 2654435761) >>> 0; return [(i % W + 0.5 + ((h & 255) / 255 - 0.5) * 0.34) * MASK_PX, (Math.floor(i / W) + 0.5 + (((h >> 8) & 255) / 255 - 0.5) * 0.34) * MASK_PX]; };
+    const pathlike = (x: number, y: number) => isRoad(x, y) || isPlaza(x, y);
+    for (const want of [1, 2, 3]) { // the clearest last, so it lies on top
+      const v = [0, 125, 185, 255][want]!; g.strokeStyle = g.fillStyle = `rgb(${v},${v},${v})`; g.lineWidth = [0, 0.3, 0.36, 0.44][want]! * MASK_PX;
+      for (const [i, l] of lv) {
+        const x = i % W, y = Math.floor(i / W), p = at(i); let joined = false;
+        for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [-1, 1], [-1, 0], [0, -1], [-1, -1], [1, -1]] as const) {
+          const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const j = Y * W + X, o = lv.get(j), road = o === undefined && pathlike(X, Y);
+          if (o === undefined && !road) continue;
+          if (dx && dy && (lv.has(y * W + X) || lv.has(Y * W + x) || pathlike(X, y) || pathlike(x, Y))) continue; // a diagonal only where there is no corner to go round
+          joined = true; if (Math.min(l, o ?? 3) !== want || (o !== undefined && j < i)) continue;
+          const q: Pt = road ? [(X + 0.5) * MASK_PX, (Y + 0.5) * MASK_PX] : at(j); g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke();
+        }
+        if (!joined && l === want) { g.beginPath(); g.arc(p[0], p[1], 0.26 * MASK_PX, 0, Math.PI * 2); g.fill(); }
+      }
+    }
+    if (m.play) { g.fillStyle = "#fff"; g.beginPath(); g.ellipse((m.play.x + 0.5) * MASK_PX, (m.play.y + 0.5) * MASK_PX, 2.75 * MASK_PX, 1.6 * MASK_PX, 0, 0, Math.PI * 2); g.fill(); }
+    const a = blurred(c, 0.09 * MASK_PX); for (let i = 0; i < CW * CH; i++) data[i * 4 + 3] = a[i * 4]!;
+    tex.needsUpdate = true;
+  };
+  setTrodden(map);
 
-  return { tex, isPathTile: (x, y) => isRoad(x, y) || isPlaza(x, y), chains: smoothed };
+  return { tex, setTrodden, isPathTile: (x, y) => isRoad(x, y) || isPlaza(x, y), chains: smoothed };
 }

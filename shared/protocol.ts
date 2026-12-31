@@ -2,10 +2,13 @@
 // Coordinates are in TILES (floats allowed for agents). Tile (0,0) is top-left; x → east, y → south.
 // The server is authoritative; the client only renders and sends user commands.
 
+import type { Landscape, Start, StartGoal, Story } from "./landscape.ts"; // [Beginnings]
 import type { Lang } from "./lang.ts"; // type-only: server/config.ts imports this file before the language is known
 
 export const PORT = 8420;
 export const WS_PATH = "/ws";
+/** [Performance] address for clients that understand slim ticks (shared/takt.ts) */
+export const WS_SLIM = "/ws?slim=1";
 
 /** Real-time scale at speed 1: one village year = one real week. */
 export const REAL_SECONDS_PER_VILLAGE_YEAR = 7 * 24 * 3600;
@@ -32,6 +35,17 @@ export interface WorldMap {
   props: Prop[];
   /** [Land] explored tiles: base64 bitmask, row-major, bit (i & 7) of byte (i >> 3); absent = everything known */
   known?: string;
+  /** [Beginnings] landscape the map was made with (absent = river valley) */
+  land?: Landscape;
+  /** [Village life] tiles of the gravelled roads to the villages (row-major numbers) */
+  gravel?: number[];
+  /** [River] rope ferry: row, first and last water tile */ ferry?: { y: number; x0: number; x1: number };
+  /** [Paths] trodden paths through the grass: tile number * 4 + stage (1 faint, 2 clear, 3 bare) */
+  trodden?: number[];
+  /** [Leisure] centre tile of the children's playground (5 × 3 tiles of bare earth) */
+  play?: { x: number; y: number };
+  /** [Beneath] [Saints] [Water works] ground without trees and decoration: x, y, w, h */
+  keep?: [number, number, number, number][];
 }
 
 export interface Prop {
@@ -40,6 +54,10 @@ export interface Prop {
   y: number;
   /** 0..1 growth/variation, client chooses visual variant */
   v: number;
+  /** [Forest] young tree: growth 0..1 (absent = grown) */
+  g?: number;
+  /** [Forest] seedling on new ground: its tile does not count as forest for the woodcutters until it is grown */
+  wild?: true;
 }
 
 export type BuildingKind =
@@ -56,7 +74,20 @@ export type BuildingKind =
   // [Guilds] tower of the "Kollegium im Nebel" (the college in the mist) (server/gilden.ts)
   | "kollegium"
   // [Development] major projects of the village council (server/entwicklung.ts)
-  | "schulhaus" | "kornhaus" | "gerberei" | "wassermuehle" | "badehaus" | "steinbruecke" | "buecherei" | "spital" | "rathaus";
+  | "schulhaus" | "kornhaus" | "gerberei" | "wassermuehle" | "badehaus" | "steinbruecke" | "buecherei" | "spital" | "rathaus"
+  | "saegewerk" | "forsthaus" // [Forest]
+  | "kapelle" // [Villages] chapel of a hamlet
+  | "anleger" // [River] boathouse with a landing stage
+  | "obstgarten" | "toepferei" // [Craft]
+  | "kloster" // [Monastery]
+  | "waschhaus" | "brauhaus" // [Water] [Table]
+  | "hafen" | "leuchtturm" // [Harbour]
+  | "bankhaus" | "druckerei" // [Lending] [Printing]
+  | "dom" | "hochschule" | "kraeutergarten" // [Great works] [School of thought] [Medicine]
+  | "musikpavillon" | "faerberei" | "glashaus" | "klause" | "berghuette" | "kaffeehaus" | "akademie" | "wetterwarte" | "kutschstation" | "alchemie" | "malstube" | "maschinenhaus" | "spritzenhaus" | "taubenhaus" | "bahnhof" | "gaswerk" | "theater" | "kassenhaus" | "telegrafenamt" | "fotoatelier" | "sportplatz" | "hotel" | "imkerei" | "zoo" | "kaeserei" | "spielzeug" | "fernsprechamt" | "kino" | "remise" | "kleingarten" | "barbierstube" | "sendehaus" | "garage" | "tischlerei" | "badestelle" | "eiskeller" | "zahnstube" | "flugfeld" // [Band] [Fashion] [Gardens] [Hermit] [Coffee]
+  | "kelterei" | "weinberg" | "posthaus" | "museum" | "therme" // [Cellars] [Post] [Museum] [Hot springs]
+  | "erfinderhaus" | "fischteich" | "muehlteich" // [Inventors] [Water works]
+  | "wachstube"; // [Watch room]
 
 export interface Building {
   id: string;
@@ -79,8 +110,18 @@ export interface Building {
   nextNeeds?: string[];
   /** 0..1 construction progress (new building "baustelle" or a house being extended/renovated) */
   construction?: number;
+  /** [Abandoned] nobody has lived here for a long time: broken shutters, weeds, free to be claimed; absolute day since when */
+  abandoned?: number;
+  /** [Building time] 0..1 progress of an improvement while the building stays in use (church, sawmill, council buildings) */
+  umbau?: number;
+  /** [Forest] stage of a council building that is improved over time (absent = 1) */
+  ausbau?: 2 | 3;
+  /** [Building time] council buildings and the watch room under construction: days left at the pace so far, people who worked there within the last day, material still missing */
+  site?: { days?: number; hands: number; miss?: string };
   /** construction site details for the building panel */
   wohnen?: WohnSiteView;
+  /** [Craft] the trees of the orchard, one letter each: a apple, b pear, k cherry, p plum, q quince, w walnut */ obst?: string;
+  /** [Herds] animals of a farm, young ones included */ herd?: { cows: number; sheep: number; horses?: number };
   /** [Being] look of the altar (kind "altar"): tier 1 stone pile, 2 shrine, 3 altar, 4 temple; ruin after the being vanished */
   altar?: { stufe: 1 | 2 | 3 | 4; ruine?: boolean };
 }
@@ -133,7 +174,17 @@ export type Job =
   // [Economy] server/economy.ts: carpenter (wood → planks), brick maker, lime burner, glassmaker
   | "carpenter" | "brickmaker" | "limeburner" | "glassmaker"
   // [Development] tanner in the tannery (server/entwicklung.ts)
-  | "tanner";
+  | "tanner"
+  // [Forest] replants what the woodcutters fell (server/forst.ts)
+  | "forester"
+  // [Explorer] scouts unknown land and leads people against its dangers (server/land.ts)
+  | "explorer"
+  // [Herds] leads the sheep to pasture (server/herde.ts)
+  | "shepherd"
+  // [Craft] pots and jars (server/meister.ts); [Monastery] monks and nuns (server/kloster.ts)
+  | "potter" | "monk"
+  // [Table] beer (server/kueche.ts); [Water] keeper of the bathhouse (server/wasser.ts)
+  | "brewer" | "bather";
 
 export interface Temperament {
   curiosity: number;     // 0..1
@@ -158,7 +209,7 @@ export interface AgentInfo {
   /** 0..1 base strength of the conscience */
   conscience: number;
   /** visual identity, CSS colors */
-  look: { skin: string; hair: string; shirt: string; pants: string; hat?: string };
+  look: { skin: string; hair: string; shirt: string; pants: string; hat?: string; /** [Barber] 1–6 a haircut, 9 one that went wrong */ cut?: number; /** [Dentist] a scarf round the head */ ache?: true };
 }
 
 export interface Needs {
@@ -234,6 +285,13 @@ export interface Stats {
   hueter?: number;
   /** [Land] exploration, places, fields and the food economy (server/land.ts) */
   land?: LandView;
+  /** [Villages] hamlets and villages around the main one */ weiler?: VillageOut[];
+  /** [River] */ river?: RiverView; /** [Care] */ care?: CareView; /** [Craft] */ orchard?: OrchardView; craft?: CraftView; /** [Stage] */ stage?: StageView; /** [Monastery] */ monastery?: MonasteryView; /** [Election] */ election?: ElectionView; /** [Water] */ water?: WaterView; /** [Table] */ kitchen?: KitchenView; /** [Wild] */ wild?: WildView;
+  /** [Youth] */ youth?: YouthView; /** [Petitions] */ petitions?: PetitionView; /** [Beginnings] */ start?: StartView; /** [Town] */ townLife?: TownLifeView; /** [War] */ war?: WarView; /** [Animals] only while petitions are on */ animals?: AnimalView;
+  /** [Harbour] */ harbour?: HarbourView; /** [Deep mine] */ deepMine?: DeepMineView; /** [Lending] */ lending?: LendingView; /** [Printing] */ print?: PrintView; /** [Daughter village] */ daughter?: DaughterView;
+  /** [Newcomers] */ newcomers?: NewcomerView; /** [Rival town] */ rival?: RivalView; /** [Great works] */ greatWork?: GreatWorkView; /** [School of thought] */ thought?: ThoughtView; /** [Medicine] */ medicine?: MedicineView; /** [After dark] */ night?: NightView; /** [Companions] */ companions?: CompanionView; /** [Beneath] */ ruin?: RuinView; /** [Great fair] */ fair?: FairView; /** [Inventors] */ inventors?: InventorView; /** [Saints] */ saints?: SaintView; /** [Water works] */ canal?: CanalView; /** [Cellars] */ cellar?: CellarView; /** [Post] */ mail?: PostView; /** [Winter] */ winterFun?: WinterView; /** [Sky] */ sky?: SkyView; /** [Museum] */ museum?: MuseumView; /** [Hot springs] */ spring?: SpringView; /** [Band] */ band?: BandView; /** [Fashion] */ fashion?: FashionView; /** [Gardens] */ gardens?: GardensView; /** [Hermit] */ hermit?: HermitView; /** [Riddles] */ riddle?: RiddleView; /** [Coffee] */ coffee?: CoffeeView; /** [Academy] */ academy?: AcademyView; /** [Weather house] */ forecast?: ForecastView; /** [Coach] */ coach?: CoachView; /** [Alchemy] */ alchemy?: AlchemyView; /** [Studio] */ studio?: StudioView; /** [Steam] */ steam?: SteamView; /** [Raising] */ raising?: RaisingView; /** [Fire crew] */ crew?: CrewView; /** [Working animals] */ falconry?: FalconView; /** [Railway] */ rail?: RailView; /** [Gas light] */ gas?: GasView; /** [Theatre] */ theatre?: TheatreView; /** [Mutual fund] */ fund?: FundView; /** [Telegraph] */ wire?: WireView; /** [Photographer] */ photo?: PhotoView; /** [Ball club] */ ball?: BallView; /** [Grand hotel] */ hotel?: HotelView; /** [Circus] */ circus?: CircusView; /** [School trips] */ trips?: TripView; /** [Beekeeper] */ bees?: BeeView; /** [Night market] */ nightMarket?: NightMarketView; /** [Bicycles] */ bikes?: BikeView; /** [Little zoo] */ zoo?: ZooView; /** [Electric light] */ power?: PowerView; /** [Mushrooms] */ mushrooms?: MushroomView; /** [Dairy] */ dairy?: DairyView; /** [Toys] */ toys?: ToyView; /** [Telephone] */ phone?: PhoneView; /** [Moving pictures] */ film?: FilmView; /** [Tram] */ tram?: TramView; /** [Homes] */ repairs?: RepairView; /** [Allotments] */ plots?: PlotView; /** [Flea market] */ flea?: FleaView; /** [Barber] */ barber?: BarberView; /** [Radio] */ radio?: RadioView; /** [Motor car] */ car?: CarView; /** [Furniture] */ furniture?: FurnitureView; /** [Swimming hole] */ swim?: SwimView; /** [Ice house] */ ice?: IceView; /** [Children's camp] */ camp?: CampView; /** [Dentist] */ dentist?: DentistView; /** [Flying machine] */ plane?: PlaneView; /** [What comes next] server/naechste.ts: name of the view, what it still waits for */ upcoming?: { k: string; need: string[] }[]; /** how many more wait beyond that list */ upcomingMore?: number;
+  /** [Illness] */ health?: HealthView; /** [Herds] */ herds?: HerdView; /** [Horses] */ horses?: HorseView; /** [Seasons] */ seasons?: SeasonView; /** [Order] */ order?: OrderView; /** [Culture] */ culture?: CultureView; /** [Maturity] */ maturity?: MaturityView; /** [Generations] */ families?: { heirlooms: number; best: string[] };
+  /** [Neighbours] towns beyond the map; explored share and the share needed to find them (%) */ neighbours?: { towns: TownOut[]; explored: number; need: number };
   /** [Smithy] goods of the production chain, charcoal stack, ore mine, tool state (server/smithy.ts) */
   smithy?: SmithyView;
   /** [Angel/Demon] scales of souls: Raffael's vs. Bartimäus' influence (server/seelen.ts); absent before either arrived */
@@ -263,7 +321,7 @@ export interface GeldView {
   kasse: number; ruecklage: number;
   year: { ein: { k: string; v: number }[]; aus: { k: string; v: number }[] }; lastYear: { ein: { k: string; v: number }[]; aus: { k: string; v: number }[] };
   unterhaltJahr: number;
-  anlagen: { id: string; name: string; cond: number; jahr: number; rep: number }[];
+  anlagen: { id: string; name: string; cond: number; lvl: number; jahr: number; rep: number; bau?: number }[];
   lord: { name: string; favour: number; streak: number; refusals: number; privileges: string[]; due?: { amount: number; deadline: number; stage: number; reason: string }; nextDay: number; soldiers: number;
     history: { y: number; amount: number; paid: number; how: string }[]; envoy?: string };
   feste: { name: string; day: number; cost: number; pracht: number }[]; plan?: { name: string; day: number };
@@ -303,6 +361,9 @@ export interface EntwView {
   projects: { id: string; name: string; progress: number; missing: string[] }[];
   built: { id: string; name: string; n: number }[];
   possible: { name: string; taler: number }[];
+  /** projects that cannot be proposed yet and what they wait for */ locked?: { name: string; needs: string[] }[];
+  /** [Forest] stand in % of the first day, young trees, felled and planted so far */ forest?: { stand: number; young: number; felled: number; planted: number };
+  /** roads: grade 0 dirt / 1 gravel / 2 stone, walking speed in % against a plain dry road */ roads?: { grade: number; pct: number; muddy: boolean };
   lehrlinge: { id: string; name: string; age: number; job: string; master?: string }[];
   visit?: { kind: string; name: string; from: string; daysLeft: number; ids: string[]; taler: number; zoll: number; sold: string[]; ideas: string[]; wagons: number };
   visits: { name: string; day: number; taler: number; zoll: number; stayed?: string }[];
@@ -310,7 +371,7 @@ export interface EntwView {
   migrants: number;
   stadt?: { since: number; mayor?: string; mayorId?: string; nextElection: number; offices: { amt: string; name: string; id: string }[] };
   stadtNeed?: { pop: number; need: number; era: number };
-  fx: { paved: boolean; lanterns: boolean; wall: boolean; wallDone: boolean; market: boolean; bridge: boolean; cx: number; cy: number; R: number; wagons: number; era: number; /** [Money] share of lanterns still burning (upkeep) */ lit?: number;
+  fx: { paved: boolean; lanterns: boolean; wall: boolean; wallDone: boolean; market: boolean; /** [World] road surface & bridge art grade: 0 = dirt only, 1 = gravel, 2 = stone (roads); bridge 1..3 = timber/reinforced/stone */ road: number; bridge: number; cx: number; cy: number; R: number; wagons: number; era: number; /** [Money] share of lanterns still burning (upkeep) */ lit?: number;
     /** [Visuals2] projects finished in the last 7 days (garlands fade with `days`) and the running inauguration */
     einweihung?: { id: string; days: number }[]; fest?: { id: string; x: number; y: number; on: boolean } };
 }
@@ -415,18 +476,254 @@ export interface SmithyView {
 }
 
 /** [Land] kinds of places that exploration can discover */
-export type PlaceKind = "fertile" | "berries" | "mushrooms" | "hunting" | "fishing" | "clay" | "stone" | "ruins";
+export type PlaceKind = "fertile" | "berries" | "mushrooms" | "hunting" | "fishing" | "clay" | "stone" | "ruins"
+  /** [Finds] metal, wood, water, a pretty spot */ | "ore" | "timber" | "spring" | "scenic";
 
+/** [Illness] server/krankheit.ts */
+export type IllnessKind = "cold" | "stomach" | "fever" | "plague";
+export interface HealthView { /** sick people per illness */ by: Partial<Record<IllnessKind, number>>; /** how many of them were visited by a healer */ care: number; healers: number; quarantine: boolean; /** big and old enough for serious illness */ serious: boolean }
+/** [Herds] server/herde.ts */
+/** [Seasons] server/jahreszeiten.ts: firewood in days, days left of a frost / a drought, people in cold houses */
+export interface SeasonView { fuel: number; frost?: number; drought?: number; cold?: number; cistern?: boolean }
+/** [Order] server/ordnung.ts: open cases, solved ones, wrong verdicts set right, strength of a robber band */
+export interface OrderView { cases: number; solved: number; cleared: number; band?: number }
+/** [Culture] server/sagen.ts; `origin` = what really happened, once the story has changed */
+export interface CultureView { legends: { text: string; tells: number; origin?: string; song?: string; custom?: string; memorial?: boolean }[]; sayings: string[] }
+/** [Maturity] server/reife.ts: how far the village is and which hardships can strike by themselves (0 = spared … 1) */
+export type GateName = "storm" | "wild" | "fire" | "disaster" | "illness" | "frost" | "drought" | "poaching" | "robbers" | "banish" | "estates" | "water" | "care" | "blight" | "intrigue" | "foul" | "brew" | "vermin" | "youth" | "gravity" | "refuge" | "unrest" | "war" | "sea" | "shaft" | "ruin" | "print" | "daughter" | "friction" | "rivalry" | "scaffold" | "heresy" | "quacks" | "smuggling" | "rabid" | "curse" | "fair" | "invent" | "schism" | "dam" | "cellar" | "mail" | "ice" | "omens" | "museum" | "spring" | "music" | "fashion" | "garden" | "mountain" | "riddle" | "coffee" | "academy" | "weather" | "coach" | "alchemy" | "studio" | "steam" | "raising" | "crew" | "birds" | "rail" | "gas" | "theatre" | "fund" | "wire" | "photo" | "ball" | "hotel" | "circus" | "trip" | "bees" | "lantern" | "bike" | "zoo" | "power" | "mushroom" | "dairy" | "toys" | "phone" | "film" | "tram" | "repair" | "plot" | "flea" | "barber" | "radio" | "car" | "chair" | "swim" | "icehouse" | "camp" | "tooth" | "plane";
+/** [Harbour] server/hafen.ts */
+export interface ShipOut { id: number; name: string; state: "yard" | "home" | "sea"; /** at sea: days until it is back; in the yard: until it is launched */ days?: number; port?: string; /** absolute days */ from?: number; until?: number }
+export interface HarbourView { ships: ShipOut[]; lost: number; earned: number; light: boolean; /** days until the harbour is repaired */ shut?: number; wonders: number }
+/** [Deep mine] server/schacht.ts */
+export interface DeepMineView { depth: number; /** 0..100 */ water: number; pump: boolean; miners: number; silver: number; vein?: "iron" | "copper" | "silver"; days?: number; trapped?: number; /** % dug through to them */ dug?: number }
+/** [Lending] server/kredit.ts */
+export interface LendingView { loans: number; sum: number; late: number; broke: number; bank?: { cash: number; saved: number; savers: number; shares: number; paid: number; /** closed for so many days */ shut?: number } }
+/** [Printing] server/druck.ts */
+export interface PrintView { printer: string; who: string; sheets: number; shelf: number; banned: number; last?: "law" | "almanac" | "songs" | "satire" | "rumour" | "banned"; read?: number; pending?: true }
+/** [Daughter village] server/tochter.ts */
+export interface DaughterView { name: string; land: Landscape; people: number; houses: number; /** 0 camp, 1 hamlet, 2 village, 3 with a council of its own */ stage: number; days: number; well: number; heart: number; sent: number; hungry?: true; /** newest first; `day` = days ago */ letters: { day: number; from: string; to?: string; text: string }[] }
+/** [Daughter village] GET /daughter: the place to look at; ways are tile numbers (row-major) from door to door */
+export interface DaughterWorld { name: string; map: WorldMap; buildings: Building[]; people: { info: AgentInfo; age: number; /** came from here */ old?: true; /** works inside this building */ work?: string; /** minutes earlier or later than the others */ start: number; out: number[]; square: number[]; home: number[] }[] }
+export interface MaturityView { day: number; people: number; density: number; learned: number; gates: Record<GateName, number>; /** the next one to open and what is still missing for it */ next?: { gate: GateName; day?: number; people?: number; density?: number; learned?: number } }
+/** [Youth] server/jugend.ts: friendships and rivalries, children who dream of a trade, who is out in the world, who has come back */
+export interface YouthView { children: number; friends: number; rivals: number; dreams: number; back: number; away: { name: string; run: boolean; days: number }[] }
+/** [Petitions] server/bitten.ts: off unless switched on; trust 0..1 that somebody listens; open questions with their possible answers */
+export interface PetitionView { on: boolean; trust: number; answered: number; silent: number; open: { id: number; who: string; name: string; grave: boolean; text: string; days: number; options: { key: string; label: string }[] }[] }
+/** [Newcomers] server/fremde.ts */
+export type FolkId = "sunhar" | "veyla" | "orrin";
+export interface NewcomerView { folk: { id: FolkId; name: string; n: number }[]; /** 0..100 */ accept: number; /** 0..100 how well they speak the language of the village */ speak: number; dishes: number; words: number; feasts: number; /** house id → people */ homes: Record<string, FolkId> }
+/** [Rival town] server/rivale.ts */
+export interface RivalView { name: string; /** fame, 0..100 */ ours: number; theirs: number; won: number; lost: number; harm: number; /** the next contest */ game?: string; days?: number; champion?: string; /** road closed for so many days */ embargo?: number }
+/** [Great works] server/grosswerk.ts */
+export interface GreatWorkView { now?: { name: string; master: string; pct: number; stage: number; days: number; falls: number; /** coins without which the work stands still */ owed?: number; cheap?: true }; done: { name: string; master: string; year: number }[]; pilgrims: number }
+/** [School of thought] server/denker.ts */
+export interface ThoughtView { debates: number; trials: number; topic?: string; a?: string; b?: string; /** going on right now, at this spot */ on?: boolean; x?: number; y?: number; school?: string; founder?: string; followers?: number; students?: number; graduates?: number; accused?: string }
+/** [Medicine] server/heiler.ts */
+export type InjuryKind = "sprain" | "cut" | "break";
+export interface MedicineView { by: Partial<Record<InjuryKind, number>>; bad: number; ops: number; saved: number; births: number; doctor?: string; midwife?: string; /** jars on the shelf */ herbs?: number; quack?: { name: string; x: number; y: number; days: number } }
+/** [After dark] server/nacht.ts */
+export interface NightView { /** 0..100 */ guard: number; /** days with a stronger watch */ extra: number; circles: number; burglaries: number; caught: number; smuggled: number; circle?: string; members?: number; /** where they meet right now */ house?: string; ring?: number; /** goods come in tonight */ run?: { x: number; y: number } }
+/** [Companions] server/gefaehrten.ts */
+export type PetKind = "dog" | "cat";
+export interface CompanionPet { id: string; k: PetKind; name: string; coat: number; /** house id */ home: string; /** agent id and name */ owner?: string; by?: string; young?: true; ill?: true }
+export interface CompanionView { dogs: number; cats: number; born: number; bites: number; sheep: number; /** days on the lead */ lead?: number; list: CompanionPet[] }
+/** [Beneath] server/grabung.ts */
+export interface RuinView { name: string; x: number; y: number; w: number; h: number; by: string; /** 0..100 */ pct: number; finds: string[]; tablets: number; /** 0..100 */ read: number; chapters: string[]; robbed: number; dread: number; /** days until it opens again */ closed?: number }
+/** [Great fair] server/messe.ts */
+export interface FairView { held: number; guests?: number; /** days until it starts */ days?: number; on?: true; day?: number; of?: number; stolen?: number; champion?: string; animal?: string; animalOf?: string }
+/** [Inventors] server/erfinder.ts */
+export type InventionId = "kite" | "musicbox" | "spectacles" | "pump" | "clock" | "wings";
+export interface InventorView { who?: string; now?: string; nowId?: InventionId; pct?: number; tries?: number; fails: number; booms: number; made: { id: InventionId; name: string; by: string }[]; ban?: number; shut?: number; /** who is flying a kite right now */ kites?: string[] }
+/** [Cellars] server/keller.ts; `oldest` = year of the oldest barrel, `taste` and `vines` in % */
+export interface CellarView { barrels: number; wine: number; oldest?: number; taste?: number; vines?: number; hang?: number; sour?: number; locked?: true; king?: string }
+/** [Post] server/post.ts; `town` … `bag` while the rider is on the road */
+export interface PostView { rider: string; box: number; sent: number; came: number; parcels: number; town?: string; days?: number; bag?: number; lost?: number; opened?: number; seals?: true }
+/** [Winter] server/winter.ts; only while there is snow to play in. `sled` and `skate`: who is at it right now; `odd`: snow at the wrong time of year */
+export interface WinterView { men: { x: number; y: number; by: string; hat: number }[]; rink?: { x: number; y: number; w: number; h: number }; market?: number; sled?: string[]; skate?: string[]; champion?: string; saved?: number; stakes?: true; odd?: true }
+/** [Sky] server/himmel.ts; `next` only once the village can predict it */
+export type SkyKind = "eclipse" | "comet" | "stars";
+export interface SkyView { seen: Partial<Record<SkyKind, number>>; wise: number; now?: SkyKind; next?: "eclipse" | "comet"; days?: number; prophet?: string; followers?: number; until?: number }
+/** [Museum] server/museum.ts */
+export type ExhibitKind = "dig" | "invention" | "fair" | "sky" | "craft" | "explorer" | "heirloom";
+export interface MuseumView { pieces: { k: ExhibitKind; name: string; of?: string }[]; visits: number; guests: number; keeper?: string; gone?: string[]; locks?: true; fair?: number }
+/** [Hot springs] server/therme.ts */
+export interface SpringView { name: string; x: number; y: number; by: string; baths: number; guests: number; total: number; cured: number; house?: true; dry?: number }
+/** [Band] server/musik.ts; `now`, `x`, `y`, `on` while they are playing; `silent` and `split` in days */
+export type Instrument = "fiddle" | "flute" | "drum" | "voice";
+export interface BandView { name: string; members: number; skill: number; concerts: number; gigs: number; now?: "practice" | "wedding" | "funeral" | "feast" | "concert"; x?: number; y?: number; on?: { id: string; play: Instrument }[]; silent?: number; split?: number; chest?: true }
+/** [Fashion] server/mode.ts; `worn` = people in the colour of the moment, `dyed` = people in any new colour */
+export type DyeColor = "blue" | "red" | "yellow" | "green" | "orange" | "violet";
+export interface FashionView { color: DyeColor; hex: string; by: string; worn: number; dyed: number; plants: number; sold: number; dyer?: string; tailor?: string; eaten?: number; chests?: true }
+/** [Gardens] server/garten.ts; list: x, y, style 0..5, blossom 0..4, 1 = won the last show */
+export interface GardensView { list: number[][]; seeds: number; prize?: { name: string; what: string; year: number }; slugs?: number; hedgehogs?: true; glass?: true; bloom?: number }
+/** [Hermit] server/eremit.ts; `buried` = % dug free after an avalanche */
+export interface HermitView { name: string; x: number; y: number; since: number; visits: number; rescued: number; lodge?: true; guests?: number; total?: number; lost?: string; buried?: number; posts?: true }
+/** [Riddles] server/raetsel.ts; `out` = ruled out by the clues so far, `wrong` = blamed without proof */
+export type RiddleKind = "cakes" | "sheep" | "bell" | "boots" | "poems" | "scarecrow" | "well" | "chalk";
+export interface RiddleView { solved: number; k?: RiddleKind; title?: string; clues?: string[]; who?: { id: string; name: string; out?: true }[]; wrong?: string; by?: string; last?: string }
+/** [Academy] server/akademie.ts; `shut` = days until the quarrel is over */
+export interface AcademyView { won: number; tries: number; fails: number; topic?: string; pct?: number; on?: number; shut?: number; check?: true; fakes?: number }
+/** [Weather house] server/wetterwarte.ts; `pct` = forecasts that came true */
+export type SkyWord = "calm" | "rain" | "snow" | "hail" | "gale" | "blizzard";
+export interface ForecastView { keeper: string; now: SkyWord; next?: SkyWord; days: number; pct: number; bells: number; saved: number; bell?: true; wrong?: number; second?: true; sure?: number }
+/** [Coach] server/kutsche.ts; `town` while the coach is on the road */
+export interface CoachView { driver: string; trips: number; guests: number; kin: number; town?: string; days?: number; aboard?: string[]; late?: true; next?: number; robbed?: number; broken?: number; guard?: true; free?: number }
+/** [Alchemy] server/alchemie.ts; `on` = fireworks right now */
+export interface AlchemyView { who?: string; made: number; shows: number; brew?: "ink" | "spirit" | "powder" | "china"; pct?: number; powder?: number; china?: number; sold?: number; on?: true; shut?: number; vault?: true; booms?: number }
+/** [Studio] server/maler.ts; `scenes`: the newest first, `n` of them hang in the studio */
+export interface StudioView { who?: string; portraits: number; scenes: { text: string; by: string }[]; n: number; guests: number; easel?: { of?: string; pct: number }; forged?: number; scandals?: number; mark?: true }
+/** [Raising] server/richtfest.ts; `on` = beams are lifted, or everybody sits at the long table at (x, y) */
+export interface RaisingView { done: number; site?: string; days?: number; help?: number; x?: number; y?: number; on?: "work" | "supper"; fell?: number; master?: true }
+/** [Fire crew] server/feuerwehr.ts; `fire` = a house burns right now, (wx, wy) = the well; `sure` = days on which they cannot fail */
+export interface CrewView { n: number; skill: number; saved: number; failed: number; chief?: string; drill?: true; now?: true; fire?: { b: string; x: number; y: number; ok: boolean; wx?: number; wy?: number }; butts?: true; slept?: number; sure?: number }
+/** [Working animals] server/falken.ts; `gone` = days until the falcon may be back, `hunt` = where it flies */
+export interface FalconView { who?: string; pigeons: number; ferrets: number; caught: number; letters: number; falcon?: string; gone?: number; hunt?: { x: number; y: number }; fence?: true; lost?: number; ill?: number }
+/** [Railway] server/eisenbahn.ts; `path` = x, y, x, y … from the station; the first `laid` tiles have rails */
+export interface RailLeg { kind: "mine" | "hamlet"; name: string; path: number[]; laid: number; open?: true }
+export interface RailView { who?: string; name: string; legs: RailLeg[]; rides: number; on?: true; cold?: true; shut?: number; signals?: true; crashes?: number; cows?: number }
+/** [Gas light] server/gaslicht.ts; `up` = who is in the balloon right now, `lost` = days until they are home on foot */
+export interface GasView { who?: string; lamps: number; most: number; flights: number; seen: number; on?: true; cold?: true; shut?: number; silk?: true; next?: number; up?: string[]; lost?: number; watch?: true; leaks?: number; blown?: number }
+/** [Theatre] server/theater.ts; `pct` while they rehearse, `night` 1..3 once it is on, `on` = the curtain is up */
+export interface TheatreView { troupe: number; skill: number; plays: number; title?: string; hero?: string; pct?: number; night?: number; soon?: true; on?: true; star?: string; best?: string; shut?: number; free?: true; flops?: number; bans?: number }
+/** [Mutual fund] server/kasse.ts; `pensions` = people who got one this week, `today` = pay day */
+export interface FundView { who?: string; members: number; cash: number; paid: number; pensions: number; /** people who got an allowance */ families?: number; today?: true; bonus?: number; shut?: number; checked?: true; bad?: number }
+/** [Telegraph] server/telegraf.ts; `list` = the latest telegrams, `games` = won and lost, `cut` = percent mended of a broken wire */
+export interface WireView { who?: string; poles: number; of: number; on?: true; sent: number; list: string[]; chess?: { who: string; town: string; moves: number }; games?: [number, number]; cut?: number; twice?: true; garbled?: number }
+/** [Photographer] server/photo.ts; `who`: one short code per person: f/m, then k = child or o = old, h = with a hat */
+export interface PhotoPic { id: number; kind: "portrait" | "family" | "wedding" | "event"; title: string; who: string[]; year?: number; ghost?: true }
+export interface PhotoView { who?: string; n: number; album: PhotoPic[]; now?: string; asked?: true; ghosts?: number; scandals?: number }
+/** [Ball club] server/ballspiel.ts; `match` = today, `score` as far as it is known */
+export interface BallView { team: number; skill: number; table: { name: string; pts: number; goals: number; us?: true }[]; played: number; cups?: number; match?: { vs: string; on?: true; score?: [number, number] }; star?: string; rules?: true; brawls?: number }
+/** [Grand hotel] server/hotel.ts; `spots` = where guests stand and look, `tired` = percent */
+export interface HotelView { who?: string; name: string; stars: number; guests: number; total: number; earned: number; tired: number; spots?: { x: number; y: number; n: number }[]; book?: string; shut?: number; tax?: true; bad?: number }
+/** [School trips] server/ausflug.ts; `to`, x, y and `kids` while the class is out */
+export interface TripView { n: number; drawings: number; finds: number; to?: string; kids?: number; x?: number; y?: number; lost?: string; pairs?: true }
+/** [Beekeeper] server/imker.ts; `fly` = the bees are out, `swarm` hangs in a tree */
+export interface BeeView { who?: string; hives: number; honey: number; candles: number; fly?: true; swarm?: { x: number; y: number }; veils?: true; stings?: number }
+/** [Night market] server/nachtmarkt.ts; `wish` = lanterns rise */
+export interface NightMarketView { n: number; visits: number; on?: true; tonight?: true; wish?: true; pairs?: number; glass?: true; fires?: number }
+/** [Bicycles] server/rad.ts; `riders` = ids of those who ride when they walk, `work` = percent of the first machine */
+export interface BikeView { n: number; work?: number; riders?: string[]; race?: true; champ?: string; time?: string; bells?: true; crashes?: number }
+/** [Little zoo] server/zoo.ts; `out` takes a walk through the village */
+export interface ZooAnimal { k: "bear" | "parrot" | "monkey" | "goat" | "peacock" | "tortoise"; name: string; young?: true; gone?: true }
+export interface ZooView { who?: string; list: ZooAnimal[]; visits: number; feed?: true; out?: { k: ZooAnimal["k"]; name: string; x: number; y: number }; births?: number; locks?: true; escapes?: number }
+/** [Electric light] server/strom.ts; `streets` = won by gas and by electricity, `dark` = days without current */
+export interface PowerView { who?: string; lamps: number; of: number; on?: true; houses: string[]; streets: [number, number]; dark?: number; fest?: true; fuses?: true; outs?: number }
+/** [Mushrooms] server/pilze.ts; `on` = people are in the woods, `soup` = supper on the square, `spots` = secret places, in the season */
+export interface MushroomView { n: number; kg: number; secret: number; spots?: { x: number; y: number }[]; on?: true; soup?: true; best?: { who: string; kg: number }; school?: true; sick?: number }
+/** [Dairy] server/kaeserei.ts; `name` = what the cheese is called, `oldest` in days, `bad` = days until the cellar is clean again */
+export interface DairyView { who?: string; name: string; wheels: number; ripe: number; sold: number; skill: number; oldest?: number; orders?: number; bad?: number; vault?: true; lost?: number }
+/** [Toys] server/spielzeug.ts; `pull` = who drags which toy along, `on` = where the puppet stage stands */
+export interface ToyView { who?: string; made: number; kids: number; passed: number; shows: number; pull: [string, number][]; on?: { x: number; y: number }; hero?: string; ask?: true; upset?: number }
+/** [Telephone] server/telefon.ts; `lines` = buildings with a wire, `quiet` = days without a call */
+export interface PhoneView { who?: string; lines: string[]; calls: number; on?: true; quiet?: number; oath?: true; heard?: number }
+/** [Moving pictures] server/kino.ts; `days` until the first night, `night` = which evening it is */
+export interface FilmView { who?: string; n: number; seen: number; title?: string; days?: number; night?: number; on?: true; star?: string; best?: string; shut?: number; booth?: true; fires?: number }
+/** [Tram] server/tram.ts; `path` = x, y in turn, `stops` = indices on it; where the car is: shared/tram.ts */
+export interface TramView { who?: string; path: number[]; stops: number[]; laid: number; rides: number; open?: true; on?: true; aboard?: number; shut?: number; free?: true; bell?: true; crashes?: number }
+/** [Homes] server/handwerk.ts; `rep` in percent, `wait` = orders, `tries`/`fails` = repairs by their own hands, `gone` = strangers who took a deposit */
+export interface RepairView { masters: { who: string; trade: "holz" | "dach" | "mauer"; rep: number; wait: number }[]; done: number; tries: number; fails: number; leaks?: number; loans?: number; reg?: true; gone?: number }
+/** [Allotments] server/lauben.ts; `size` = how big each pumpkin is (percent), `days` until the scales */
+export interface PlotView { n: number; of: number; big?: number; size?: number[]; days?: number; fair?: true; best?: { who: string; kg: number }; fence?: true; raids?: number }
+/** [Flea market] server/flohmarkt.ts; `on` = stalls right now */
+export interface FleaView { n: number; sold: number; on?: number; days?: number; find?: string; lost?: number; back?: number; undo?: true }
+/** [Barber] server/barbier.ts; `told` = news passed on, `oops` = whose hair one does not mention */
+export interface BarberView { who?: string; n: number; told: number; oops?: string; mirror?: true; bad?: number }
+/** [Radio] server/radio.ts; `sets` = houses with a set, `on` = what is on the air */
+export interface RadioView { who?: string; sets: string[]; told: number; on?: "news" | "music" | "serial"; serial?: string; part?: number; of?: number; fans?: number; panic?: true; check?: true; panics?: number }
+/** [Motor car] server/auto.ts; `path` = x, y in turn and `from` = minute of the day while it is out: shared/auto.ts */
+export interface CarView { who?: string; n: number; km: number; rode: number; path?: number[]; from?: number; guest?: string; pond?: { x: number; y: number; days: number }; flag?: true; ponds?: number }
+/** [Furniture] server/tischler.ts; `made` by the joiner, `own` by their own hands, `n` = pieces in all houses, `wait` = orders */
+export type Piece = "bed" | "dresser" | "rocker" | "bench" | "cradle" | "shelf";
+export interface FurnitureView { who?: string; made: number; own: number; n: number; wait: number; test?: true; broke?: number }
+/** [Swimming hole] server/badestelle.ts; `can` = people who swim, `in` = heads in the water, x and y = the tile at the end of the jetty */
+export interface SwimView { can: number; open?: true; in?: number; x?: number; y?: number; best?: string; guard?: true; rescued?: number }
+/** [Ice house] server/eiskeller.ts; `stock` in percent, `on` = flavour of the stall that is open now */
+export interface IceView { stock: number; scoops: number; cut?: true; on?: string; straw?: true; melted?: number }
+/** [Children's camp] server/zeltlager.ts */
+export interface CampView { n: number; badges: number; on?: { x: number; y: number; day: number; of: number; kids: number; lead: string }; fire?: true; canvas?: true; storms?: number }
+/** [Dentist] server/zahn.ts; `aches` = people with a toothache, `fled` = turned round at the door */
+export interface DentistView { who?: string; aches: number; pulled: number; gold: number; fled: number; gas?: true; wrong?: number }
+/** [Flying machine] server/flieger.ts; `up` = a flight (shared/flug.ts) that began at minute `from` of the day */
+export interface PlaneView { who?: string; best: number; n: number; round?: true; up?: { x: number; y: number; cx: number; cy: number; m: number; from: number }; guest?: string; wreck?: { x: number; y: number; days: number }; pad?: true; crashes?: number }
+/** [Circus] server/zirkus.ts; x, y = top left tile of the 5 × 5 meadow while the circus is here */
+export interface CircusView { visits: number; seen: number; name?: string; x?: number; y?: number; days?: number; on?: true; bad?: true; lion?: true; gone?: number; stayed?: number; fence?: true }
+/** [Steam] server/maschine.ts; `on` = the engine is running */
+export interface SteamView { who?: string; days: number; belts: ("mill" | "saw" | "mine")[]; on?: true; cold?: true; shut?: number; strike?: number; rules?: true; bursts?: number }
+/** [Coffee] server/kaffee.ts */
+export interface CoffeeView { beans: number; cups: number; games: number; players: number; guests?: number; master?: string; best?: string; elo?: number; ban?: number; rule?: true; debts?: number }
+/** [Saints] server/heilige.ts */
+export interface SaintView { list: { name: string; patron: string; kind: string; x: number; y: number; year: number; visits: number; pilgrims: number; /** until the feast */ days: number }[]; relics: number; splits: number; movement?: string; followers?: number; split?: true }
+/** [Water works] server/wasserbau.ts */
+export interface CanalView { /** x, y, 1 = footbridge */ path: [number, number, number][]; /** tiles dug */ dug: number; done?: true; /** 0..100 */ share: number; flow: number; silt: number; breaks: number; quarrels: number; lock?: true; brk?: { x: number; y: number; pct: number }; order?: number; ponds?: number; stock?: number; fish?: number }
+/** [Animals] server/tiere.ts: what the player can do for animals; `wait` = days until it works again, by "act:building" */
+export type AnimalCare = "water" | "fodder" | "heal" | "treat" | "wild";
+export interface AnimalView { wait: Record<string, number>; /** farms with murrain */ ill: string[]; n: number }
+/** [A day in a life] server/alltag.ts, GET /day?id=: day sheets (m = minute of the day), whom they met today, hopes, diary (newest first) */
+export interface DayView { id: string; name: string; writes: boolean; today: { m: number; what: string; at?: string }[]; before: { m: number; what: string; at?: string }[]; met: { id: string; name: string }[]; hopes: string[]; diary: { year: number; day: number; text: string }[] }
+/** [Beginnings] server/anfang.ts; absent for an ordinary start */
+export interface StartView { land: Landscape; story: Story; goals: { goal: StartGoal; pct: number; done: boolean }[] }
+/** [Town] server/stadtleben.ts: quarters, shops, rented rooms, days until the next market day */
+export type QuarterKind = "church" | "crafts" | "fields" | "river" | "learned" | "upper";
+export type ShopKind = "apothecary" | "bookbinder" | "tailor" | "goldsmith" | "hatter" | "confectioner" | "clockmaker" | "chandler";
+export interface TownLifeView { quarters: { kind: QuarterKind; houses: number }[]; shops: { kind: ShopKind; name: string; home: string }[]; rooms: number; rent: number; cap: boolean; unrest: number; market: number }
+/** [War] server/krieg.ts: rumours (on = false) or a war between two others; refugees waiting for the council */
+export interface WarView { towns?: [string, string]; on: boolean; days: number; soldiers: number; militia: boolean; talks: boolean; waiting: number }
+/** [River] server/fluss.ts: something under way on the river; minutes of the world, rows of the map, `n` people on board */
+export interface RiverTrip { id: number; kind: "fish" | "raft" | "barge"; boat: number; from: number; until: number; y0: number; y1: number; n: number }
+export interface RiverView { boats: number; /** fish in the river, % */ stock: number; caught: number; rafts: number; barge: boolean; ferry: boolean; landing?: { x: number; y: number; w: number; h: number; row: number }; out: RiverTrip[]; /** rows with a bridge or a ford */ bridges: number[] }
+/** [Care] server/fuersorge.ts: foster children (paid by the council), taken in so far, old people who need help, left alone */
+export interface CareView { foster: number; paid: number; taken: number; frail: number; alone: number }
+/** [Craft] server/obst.ts (growth, health in %, days until the first fruit) and server/meister.ts */
+export type FruitKind = "apple" | "pear" | "cherry" | "plum" | "quince" | "walnut";
+export interface OrchardView { trees: number; kinds: [FruitKind, number][]; /** collected, not planted yet */ seeds: [FruitKind, number][]; /** seeds a first orchard needs (no orchard yet) */ need?: number; grafted?: boolean; growth: number; health: number; hang: number; jars: number; bears?: number }
+export interface CraftView { pots: number; makers: { name: string; what: string; famed: boolean }[]; done: number; order?: { name: string; piece: string; town: string } }
+/** [Stage] server/buehne.ts: the players' wagon on the square; `on` = they are performing */
+export interface StageView { name: string; x: number; y: number; on: boolean; title: string; days: number }
+/** [Monastery] server/kloster.ts */
+export interface MonasteryView { people: number; stance: number; open: boolean; visits: number; school: boolean }
+/** [Election] server/wahl.ts: who leads the village (popularity −1..1, days left in office), a campaign that is running */
+export interface ElectionView { head?: { id: string; name: string; kind: "elder" | "head" | "mayor"; popularity: number; promise?: string; days?: number }; run?: { days: number; cands: { id: string; name: string; camp: string; promise: string }[] }; held: number }
+/** [Water] server/wasser.ts: how foul the water is (%), what has been built, days until the cleaning day */
+export interface WaterView { foul: number; latrines: boolean; drains: boolean; washhouse: boolean; baths: number; dig?: number }
+/** [Table] server/kueche.ts: beehives, barrels, jars of honey, dishes cooked at the inn, dish of the day (world language) */
+export interface KitchenView { hives: number; beer: number; honey: number; brewery: boolean; dishes: number; today?: string }
+/** [Wild] server/wild.ts: animals in the woods, % of what the land can feed, room for deer, days left of a closed season */
+export interface WildView { deer: number; boar: number; hare: number; fox: number; plenty: number; room: number; closed?: number }
+/** [Book] GET /away, server/buch.ts: what happened since a visitor was last here, and to the people they follow */
+export interface AwayView { T: number; days: number; people: number; born: string[]; died: string[]; left: number; top: { year: number; day: number; text: string }[]; follow: { id: string; name: string; alive: boolean; news: string[] }[] }
+/** [Time-lapse] GET /timelapse, server/zeitraffer.ts. Tile codes: g m f w s r a(field) R(road) P(plaza) p(path) ?(unknown). Buildings: x, y, w, h, 0 house 1 farm 2 other 3 site */
+export interface TimelapseFrame { day: number; w: number; h: number; people: number; /** packed: a letter, then how often */ base?: string; /** tile number, code, tile number, code … */ diff?: (number | string)[]; b: number[][]; ev: string[] }
+export interface TimelapseView { frames: TimelapseFrame[] }
+/** [Horses] server/pferde.ts */
+export interface HorseView { horses: number; foals: number; wagons: number; journey?: { town: string; names: string[]; days: number } }
+export interface HerdView { cows: number; sheep: number; young: number; /** barns with a murrain */ ill: number; shepherds: number }
 /** [Land] exploration + food economy summary for the UI */
+/** [Villages] a hamlet or village out in the land (server/weiler.ts) */
+export interface VillageOut {
+  name: string; x: number; y: number; village: boolean; houses: number; people: number;
+  has: ("well" | "chapel" | "market")[];
+  /** what comes next: progress of the work (%) or what it waits for (world language) */
+  next?: "well" | "chapel" | "market"; pct?: number; need?: string[];
+  /** [Village life] */ life?: VillageLife;
+}
+/** [Village life] server/dorf.ts */
+export interface VillageLife { elder?: string; /** what it is known for (world language) */ spec?: string; /** −1..1 what they think of the main village */ mood: number; purse: number; wins: number; state: "pays" | "refuses" | "waived" | "free"; /** gravel road: % built */ road?: number }
+/** [Neighbours] server/nachbarn.ts */
+export interface TownOut { name: string; side: "east" | "west"; days: number; /** −1..1 what they think of the village */ stance: number; cheap: string; dear: string; pact: boolean; trades: number; emigrants: number; news?: string; /** days until our cart is back */ cart?: number }
+/** [Family] server/familie.ts */
+export interface KinView { id: string; name: string; age: number; end?: "dead" | "left" }
+export interface FamilyView { grandparents: KinView[]; parents: KinView[]; partners: KinView[]; siblings: KinView[]; children: KinView[]; grandchildren: KinView[] }
 export interface LandView {
   known: number;           // 0..1 share of the land beyond the old village board that is explored
   fields: number;          // field tiles in total
   newFields: number;       // field tiles cleared from new land
+  /** [Growth] map size in tiles, share of the usable land in use (%), largest size reached; share explored and free of dangers (%), number of explorers */ width?: number; height?: number; used?: number; full?: boolean; tamed?: number; explorers?: number;
   farmers: number;
   fieldFactor: number;     // yield per farmer-minute relative to the old balance (land vs. labour)
   ration: 0 | 1 | 2;       // 0 normal, 1 short rations, 2 emergency rations
   reserveDays: number;     // stock / daily consumption
-  places: { name: string; kind: PlaceKind; x: number; y: number }[]; // discovered places
+  places: { name: string; kind: PlaceKind; x: number; y: number; /** [Finds] what makes it dangerous (world language), share of the work done to clear it */ hazard?: string; done?: number }[]; // discovered places
   clearing?: { name: string; done: number; total: number };
   grain?: string;          // pending grain purchase (world language)
 }
@@ -472,6 +769,9 @@ export interface AgentDetail {
   /** [Life] life goals (active first) and life notes ("apprentice to …", "master smith", "moved here …") */
   goals?: GoalView[];
   lifeNotes?: string[];
+  /** [Family] family tree and life story (world language, oldest first) */
+  family?: FamilyView; story?: string[];
+  /** [Generations] pieces handed down; what people think of the family (−1..1) */ heirlooms?: string[]; familyRep?: number;
   /** drama: reputation -1..1, open feuds, notes like "injured" */
   ruf?: number;
   feuds?: { id: string; name: string; stage: string }[];
@@ -523,16 +823,20 @@ export interface IdeaView {
 // ---------- Messages ----------
 export type ServerMsg =
   | { type: "init"; lang: Lang; map: WorldMap; buildings: Building[]; agents: AgentInfo[]; time: WorldTime; stats: Stats; chronicle: ChronicleEntry[]; zeitung?: ZeitungIssue[]; dead?: DeadInfo[] } // [Search] dead: the departed, for the search
-  | { type: "tick"; time: WorldTime; agents: AgentState[]; stats: Stats }
+  /** stats: only the entries that changed since the last tick (server/main.ts slimTick); gone: entries that no longer exist */
+  | { type: "tick"; time: WorldTime; agents: AgentState[]; stats: Partial<Stats>; gone?: string[] } // slim ticks: parts of states, see takt.ts
   | { type: "agentAdded"; agent: AgentInfo }
   | { type: "agentDied"; id: string; cause: string }
   | { type: "chronicle"; entry: ChronicleEntry }
   | { type: "agentDetail"; detail: AgentDetail }
+  | { type: "next"; all: { k: string; need: string[] }[] } // [What comes next] the whole list, on request
   | { type: "godAuth"; ok: boolean; ctx?: "speed" | "game" }   // [God password] ctx "speed": a speed change was refused; "game": the game menu was refused
   // [Knowledge & Chronicle] a new issue of the village newspaper (the init message carries the last ones in `zeitung`)
   | { type: "zeitung"; issue: ZeitungIssue }
   // [Land] the explored-tiles mask changed (same encoding as WorldMap.known)
   | { type: "fog"; known: string }
+  // [Paths] the trodden paths changed (same encoding as WorldMap.trodden)
+  | { type: "paths"; trodden: number[] }
   // [Houses] one house changed its look (renovation, decoration, decay): the client rebuilds only this house
   | { type: "houseLook"; id: string; look: HouseLook }
   // [Transport] a cart sets off (client animates it along the path); a soft heart above a house (server/naehe.ts)
@@ -566,7 +870,7 @@ export type GameOpError = "name" | "missing" | "io" | "lang";
 export interface CartTrip {
   id: number;
   /** hand = wheelbarrow/handcart with a pusher, ox = ox cart with a carter */
-  kind: "hand" | "ox";
+  kind: "hand" | "ox" | "horse";
   load: "ore" | "charcoal" | "logs" | "grain" | "flour" | "iron" | "tools" | "nails";
   /** tile-centre waypoints, flat [x0, y0, x1, y1, …] */
   path: number[];
@@ -591,6 +895,10 @@ export interface HouseLook {
   floors?: 1 | 2;
   /** roof upgraded (thatch → tile) */
   roof?: "ziegel" | "schiefer";
+  /** [Homes] improvements by a tradesperson: dach (new roof) | ofen (stove) | fenster (bigger windows) */
+  extras?: ("dach" | "ofen" | "fenster")[];
+  /** [Homes] it rains in until somebody mends the roof */
+  leak?: true;
   /** repaint counter: changes shutter/door colours */
   paint?: number;
   flowers?: boolean;
@@ -622,9 +930,19 @@ export interface ZeitungIssue {
   articles: { head: string; text: string; kind: "bericht" | "meinung" }[];
   /** written by the language model (false = template fallback) */
   ai?: boolean;
+  /** [Photographer] the picture on the front page */
+  pic?: PhotoPic;
 }
 
 export type GodEvent = "harvest_fail" | "stranger" | "storm" | "festival" | "plague" | "new_priest" | "found_purse"
+  // positive counterparts to the negative events (same order as the god buttons: every - has its +)
+  | "harvest_bless" | "fair_weather" | "healing"
+  | "house_rebuilt" | "flood_silt" | "good_hunt" | "child_found" | "thief_repents" | "tax_relief" | "inheritance_settled" | "unity_sermon" | "gilde_frieden"
+  | "geld_erlass" | "geld_reparatur" | "geld_ausbau"
+  | "frost" | "thaw" | "drought" | "rain" | "robbers" | "robbers_gone" // [Seasons] [Order]
+  | "boat_accident" | "big_catch" | "blight" | "fruit_year" // [River] [Craft]
+  | "scandal" | "trusted" | "foul_water" | "clean_spring" | "sour_beer" | "good_brew" | "boars" | "game_returns" // [Election] [Water] [Table] [Wild]
+  | "runaway" | "homecoming" | "grave_matter" | "comfort" | "unrest" | "great_market" | "war" | "peace" | "shipwreck" | "rich_voyage" | "cave_in" | "rich_vein" | "bank_run" | "debt_relief" | "banned_book" | "good_read" | "hungry_daughter" | "daughter_feast" | "prejudice" | "welcome_feast" | "sabotage" | "fair_play" | "scaffold_falls" | "masterstroke" | "heresy" | "great_debate" | "quack" | "wonder_doctor" | "burglary" | "quiet_night" | "mad_dog" | "litter" | "old_curse" | "golden_find" | "cutpurses" | "fair_days" | "explosion" | "breakthrough" | "false_relic" | "saints_day" | "dam_break" | "full_ponds" | "vinegar" | "grand_vintage" | "lost_mail" | "good_news" | "thin_ice" | "first_snow" | "false_prophet" | "star_shower" | "museum_theft" | "great_exhibition" | "spring_dries" | "spring_gushes" | "band_splits" | "grand_concert" | "moths" | "new_fashion" | "slugs" | "blossom_year" | "mountain_fog" | "mountain_rescue" | "false_suspicion" | "riddle_solved" | "coffee_ban" | "grandmaster" | "faked_results" | "proof_found" | "wrong_forecast" | "perfect_forecast" | "highwaymen" | "noble_guest" | "gold_swindler" | "grand_fireworks" | "scandal_portrait" | "masterpiece" | "boiler_bursts" | "steam_holiday" | "frame_falls" | "helping_hands" | "crew_asleep" | "crew_heroes" | "falcon_lost" | "falcon_queen" | "derailment" | "royal_train" | "gas_leak" | "balloon_day" | "stage_flop" | "standing_ovation" | "cashbox_empty" | "golden_year" | "garbled_telegram" | "good_wire" | "ghost_picture" | "picture_day" | "match_brawl" | "cup_win" | "bed_bugs" | "famous_guest" | "lion_loose" | "grand_gala" | "lost_on_trip" | "great_find" | "angry_swarm" | "honey_year" | "lantern_fire" | "night_of_wishes" | "bike_crash" | "record_ride" | "zoo_escape" | "zoo_birth" | "blackout" | "festival_of_lights" | "wrong_mushroom" | "mushroom_year" | "spoiled_cellar" | "golden_wheel" | "insulted_guest" | "toy_day" | "overheard_call" | "far_call" | "film_fire" | "box_office_hit" | "tram_crash" | "free_rides" | "roof_leak" | "mended_roofs" | "night_raid" | "giant_pumpkin" | "lost_heirloom" | "attic_treasure" | "bad_haircut" | "new_hairdo" | "false_report" | "golden_hour" | "car_in_pond" | "grand_tour" | "broken_chair" | "new_furniture" | "river_rescue" | "perfect_dive" | "ice_melts" | "ice_cream_day" | "camp_storm" | "campfire_night" | "wrong_tooth" | "golden_smile" | "crash_landing" | "loop_flight" // [Newcomers] [Rival town] [Great works] [School of thought] [Medicine] [After dark] [Harbour] [Deep mine] [Lending] [Printing] [Daughter village] [Youth] [Petitions] [Town] [War]
   // drama (server/drama.ts)
   | "fire" | "wolves" | "flood" | "traders" | "tax_collector" | "preacher" | "inheritance" | "missing_child" | "theft" | "council"
   // [Figures] send a special figure now (server/figures.ts)
@@ -648,6 +966,7 @@ export type ClientMsg =
   | { type: "setSpeed"; speed: number; pw?: string }   // 0 (pause), 1, 10, 60, 600 — [Speed password] needs the god password
   | { type: "inspect"; id: string }       // server replies with agentDetail
   | { type: "god"; event: GodEvent; pw?: string; target?: string }   // [God password] pw required by the server; target = selected agent for person events
+  | { type: "next" }                    // [What comes next] asks for the whole list
   | { type: "godAuth"; pw: string }                  // [God password] server answers with godAuth ok
   // [Saves] all need the god password; the server answers with saves / gameOp (or godAuth ok=false, ctx "game")
   | { type: "saveList"; pw?: string }
@@ -655,7 +974,10 @@ export type ClientMsg =
   | { type: "saveGame"; name: string; pw?: string }
   | { type: "deleteSave"; name: string; pw?: string }
   | { type: "loadGame"; name: string; pw?: string }              // restarts the server into that save
-  | { type: "newGame"; lang: Lang; seed?: number; pw?: string }; // restarts the server into a fresh village (random seed if absent)
+  | { type: "petitions"; on: boolean; pw?: string }            // [Petitions] the setting (off by default)
+  | { type: "answer"; id: number; choice: string; pw?: string } // [Petitions] the player's answer
+  | { type: "animal"; act: AnimalCare; at?: string; pw?: string } // [Animals] only while petitions are on
+  | { type: "newGame"; lang: Lang; seed?: number; start?: Start; pw?: string }; // restarts the server into a fresh village (random seed if absent)
 
 // ---------- [Monthly report] monthly report of innovations (server/monatsbericht.ts, GET /reports, /reports/<id>) ----------
 export interface BerichtItem { text: string; tag?: "neu" | "weg" | "plus" | "minus" | "info" }
@@ -664,7 +986,7 @@ export interface BerichtSection { key: string; title: string; items: BerichtItem
 export interface BerichtGerede { term: string; art?: string; was: string; n: number; example?: string }
 export interface Bericht {
   id: string;                       // "6-08" or "6-08-rueckblick"
-  kind: "monat" | "rueckblick" | "jahr" | "wesen"; // [Yearly report] yearly since 2026-12-21; [Being report] live report about the being
+  kind: "monat" | "rueckblick" | "jahr" | "quartal" | "wesen"; // [Season report] every season since 2026-12-29, "jahr" and "monat" are older ones; [Being report] live report about the being
   title: string;
   year: number; month: number; monthName: string;
   fromDay: number; toDay: number;   // absolute village days

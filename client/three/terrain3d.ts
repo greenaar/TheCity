@@ -2,6 +2,7 @@
 // flattened building footprints, splat-textured ground with organic (non-grid) transitions,
 // a diorama "earth skirt" around the board, and wooden bridges where roads cross water.
 import * as THREE from "three";
+import { TileMesh } from "./tiles.ts"; // [Performance]
 import type { Building, Terrain, WorldMap } from "../../shared/protocol.ts";
 import { HEIGHT_SCALE } from "./api.ts";
 import { LAYER, noiseTexture, terrainArrays } from "./texlib.ts";
@@ -19,7 +20,13 @@ const TYPE_LAYER: Record<Terrain, number> = {
   sand: LAYER.sand!, rock: LAYER.rock!, field: LAYER.field_soil!, road: LAYER.dirt_road!, plaza: LAYER.cobble!,
 };
 
-export interface Bridge { x0: number; z0: number; x1: number; z1: number; deckY: number; axis: "x" | "z" }
+export interface Bridge {
+  /** deck centreline from abutment to abutment (tile coords); may be diagonal */
+  x0: number; z0: number; x1: number; z1: number;
+  deckY: number;
+  /** deck width (world units) */
+  w: number;
+}
 
 export interface TerrainData {
   W: number; H: number;
@@ -34,7 +41,7 @@ export interface TerrainData {
   bridges: Bridge[];
   plaza: { x: number; z: number };
   minimap: HTMLCanvasElement;
-  mesh: THREE.Mesh;
+  mesh: TileMesh;
   skirt: THREE.Mesh;
   bridgeGroup: THREE.Group;
   uniforms: TerrainUniforms;
@@ -49,6 +56,12 @@ export interface TerrainData {
   grassInputs: GrassInputs;
   /** [World] per-tile field state char (EconomyView.fields) for the ground under the crops; null = by season */
   setFields(state: ((x: number, y: number) => string | undefined) | null): void;
+  /** [World] road surface grade: 0 dirt only, 1 gravel (radius), 2 gravel + stone (inner radius) */
+  setRoadGrade(level: number, cx: number, cy: number, R: number): void;
+  /** [Paths] the trodden paths changed */
+  setTrodden(map: WorldMap): void;
+  /** [World] bridge art grade: 1 timber, 2 reinforced timber, 3 stone */
+  setBridgeGrade(grade: number): void;
   dispose(): void;
 }
 
@@ -65,6 +78,8 @@ export interface TerrainUniforms {
   uWheat: { value: number };
   uVegTint: { value: THREE.Color };
   uTime: { value: number };
+  /** x, y = town centre; z = gravel radius, w = stone radius (0 = not built) */
+  uRoad: { value: THREE.Vector4 };
 }
 
 /** [World] field state char → shader code (b fallow, p ploughed, s sown, g green, h tall, r ripe, v vegetables, f rotting, x stubble, w resting) */
@@ -77,21 +92,93 @@ export function buildTerrain(map: WorldMap, buildings: Building[], maxAniso: num
   const ti = (x: number, y: number) => y * W + x;
   const tAt = (x: number, y: number): Terrain => map.terrain[ti(Math.max(0, Math.min(W - 1, x)), Math.max(0, Math.min(H - 1, y)))]!;
 
-  // ---- bridges: road tiles with water on both opposite sides
-  const isBridgeTile = (x: number, y: number) => {
-    if (tAt(x, y) !== "road") return false;
-    const wN = tAt(x, y - 1) === "water", wS = tAt(x, y + 1) === "water";
-    const wE = tAt(x + 1, y) === "water", wW = tAt(x - 1, y) === "water";
-    return (wN && wS) || (wE && wW) || isRoadInRiver(x, y);
-  };
-  function isRoadInRiver(x: number, y: number) {
-    // a road tile whose 3×3 neighbourhood is mostly water
-    let n = 0;
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (tAt(x + dx, y + dy) === "water") n++;
-    return n >= 6;
+  // ---- bridges: road tiles crossing a river channel (axis-aligned or diagonal)
+  // Water tiles are grouped into connected water bodies; two bodies that touch the same road tile are one
+  // river cut in two by a crossing. For each river the water span of every row (and column) is taken,
+  // interpolated across the few rows/columns the crossing interrupts, and every road tile lying inside such
+  // a span. Works for rivers that bend and for road runs that cross diagonally.
+  const compId = new Int32Array(W * H).fill(-1);
+  const waterComps: { x: number; y: number }[][] = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (map.terrain[ti(x, y)] !== "water" || compId[ti(x, y)]! >= 0) continue;
+    const id = waterComps.length, tiles: { x: number; y: number }[] = [], st: [number, number][] = [[x, y]];
+    compId[ti(x, y)] = id;
+    while (st.length) {
+      const [cx, cy] = st.pop()!;
+      tiles.push({ x: cx, y: cy });
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][]) {
+        const nx = cx + dx, ny = cy + dy;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+        const k = ti(nx, ny);
+        if (map.terrain[k] === "water" && compId[k]! < 0) { compId[k] = id; st.push([nx, ny]); }
+      }
+    }
+    waterComps.push(tiles);
+  }
+  const parent = waterComps.map((_, i) => i);
+  const findComp = (i: number): number => { while (parent[i] !== i) { parent[i] = parent[parent[i]]!; i = parent[i]!; } return i; };
+  const unionComp = (a: number, b: number) => { a = findComp(a); b = findComp(b); if (a !== b) parent[a] = b; };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (map.terrain[ti(x, y)] !== "road") continue;
+    let first = -1;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+      const id = compId[ti(nx, ny)]!;
+      if (id < 0) continue;
+      if (first < 0) first = id; else unionComp(first, id);
+    }
+  }
+  const rivers = new Map<number, { x: number; y: number }[]>();
+  for (let i = 0; i < waterComps.length; i++) {
+    const r = findComp(i);
+    const g = rivers.get(r);
+    if (g) for (const t of waterComps[i]!) g.push(t); else rivers.set(r, [...waterComps[i]!]);
   }
   const bridgeTile = new Uint8Array(W * H);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (isBridgeTile(x, y)) bridgeTile[ti(x, y)] = 1;
+  const MAX_SPAN = 12; // a river channel is narrow; wider spans are lakes/wide water and must not mark roads
+  const markCrossings = (tiles: { x: number; y: number }[], along: "x" | "y") => {
+    const n = along === "x" ? H : W;          // rows (along = x) or columns (along = y)
+    const span: ([number, number] | null)[] = new Array(n).fill(null);
+    for (const t of tiles) {
+      const k = along === "x" ? t.y : t.x, v = along === "x" ? t.x : t.y;
+      const sp = span[k];
+      if (!sp) span[k] = [v, v + 1];
+      else { if (v < sp[0]) sp[0] = v; if (v + 1 > sp[1]) sp[1] = v + 1; }
+    }
+    // ignore wide spans: a crossing is only where the river is a narrow channel, not a lake
+    for (let i = 0; i < n; i++) { const sp = span[i]; if (sp && sp[1] - sp[0] > MAX_SPAN) span[i] = null; }
+    // interpolate across the rows/columns the crossing interrupts
+    for (let i = 0; i < n; i++) {
+      if (span[i]) continue;
+      let a = i - 1; while (a >= 0 && !span[a]) a--;
+      let b = i + 1; while (b < n && !span[b]) b++;
+      if (a >= 0 && b < n && b - a <= 6) {
+        const u = (i - a) / (b - a), A = span[a]!, B = span[b]!;
+        span[i] = [A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * u];
+      }
+    }
+    const lim = along === "x" ? W : H;
+    for (let i = 0; i < n; i++) {
+      const sp = span[i];
+      if (!sp) continue;
+      const from = Math.max(0, Math.floor(sp[0])), to = Math.min(lim - 1, Math.floor(sp[1]));
+      for (let v = from; v <= to; v++) {
+        const x = along === "x" ? v : i, y = along === "x" ? i : v;
+        if (map.terrain[ti(x, y)] !== "road") continue;
+        const c = v + 0.5;
+        if (c > sp[0] + 1e-4 && c < sp[1] - 1e-4) bridgeTile[ti(x, y)] = 1;
+      }
+    }
+  };
+  for (const tiles of rivers.values()) { markCrossings(tiles, "x"); markCrossings(tiles, "y"); }
+  // a 1-tile-wide river flowing diagonally gives a 2×2 block with water on one diagonal and road on the other:
+  // both road tiles cross the channel and are bridge tiles
+  for (let y = 1; y < H; y++) for (let x = 1; x < W; x++) {
+    const a = map.terrain[ti(x - 1, y - 1)], b = map.terrain[ti(x, y - 1)], c = map.terrain[ti(x - 1, y)], d = map.terrain[ti(x, y)];
+    if (a === "water" && d === "water" && b === "road" && c === "road") { bridgeTile[ti(x, y - 1)] = 1; bridgeTile[ti(x - 1, y)] = 1; }
+    else if (b === "water" && c === "water" && a === "road" && d === "road") { bridgeTile[ti(x - 1, y - 1)] = 1; bridgeTile[ti(x, y)] = 1; }
+  }
   const wet = (x: number, y: number) => {
     const xx = Math.max(0, Math.min(W - 1, x)), yy = Math.max(0, Math.min(H - 1, y));
     return map.terrain[ti(xx, yy)] === "water" || bridgeTile[ti(xx, yy)] === 1;
@@ -218,7 +305,8 @@ export function buildTerrain(map: WorldMap, buildings: Building[], maxAniso: num
     hv.set(tmp);
   }
 
-  const heightAt = (x: number, z: number) => {
+  /** Ground height from the height field (riverbed under bridges); `heightAt` layers the deck on top. */
+  const groundAt = (x: number, z: number) => {
     const fx = Math.max(0, Math.min(VW - 1.0001, x * R)), fz = Math.max(0, Math.min(VH - 1.0001, z * R));
     const i0 = Math.floor(fx), j0 = Math.floor(fz), tx = fx - i0, tz = fz - j0;
     const a = hv[vi(i0, j0)]!, b = hv[vi(i0 + 1, j0)]!, c = hv[vi(i0, j0 + 1)]!, d = hv[vi(i0 + 1, j0 + 1)]!;
@@ -234,17 +322,16 @@ export function buildTerrain(map: WorldMap, buildings: Building[], maxAniso: num
     const k = vi(i, j);
     pos[k * 3] = i / R; pos[k * 3 + 1] = hv[k]!; pos[k * 3 + 2] = j / R;
   }
-  const idx = new Uint32Array((VW - 1) * (VH - 1) * 6);
-  let p = 0;
-  for (let j = 0; j < VH - 1; j++) for (let i = 0; i < VW - 1; i++) {
-    const a = vi(i, j), b = vi(i + 1, j), c = vi(i, j + 1), d = vi(i + 1, j + 1);
-    idx[p++] = a; idx[p++] = c; idx[p++] = b;
-    idx[p++] = b; idx[p++] = c; idx[p++] = d;
-  }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  geo.setIndex(new THREE.BufferAttribute(idx, 1));
-  geo.computeVertexNormals();
+  { // vertex normals, weighted by area like computeVertexNormals (the tiles make their own index)
+    const nr = new Float32Array(VW * VH * 3), add = (a: number, b: number, c: number) => {
+      const ux = pos[b * 3]! - pos[a * 3]!, uy = pos[b * 3 + 1]! - pos[a * 3 + 1]!, uz = pos[b * 3 + 2]! - pos[a * 3 + 2]!, wx = pos[c * 3]! - pos[a * 3]!, wy = pos[c * 3 + 1]! - pos[a * 3 + 1]!, wz = pos[c * 3 + 2]! - pos[a * 3 + 2]!, x = uy * wz - uz * wy, y = uz * wx - ux * wz, z = ux * wy - uy * wx;
+      for (const k of [a, b, c]) { nr[k * 3]! += x; nr[k * 3 + 1]! += y; nr[k * 3 + 2]! += z; }
+    };
+    for (let j = 0; j < VH - 1; j++) for (let i = 0; i < VW - 1; i++) { const a = vi(i, j), b = vi(i + 1, j), c = vi(i, j + 1), d = vi(i + 1, j + 1); add(a, c, b); add(b, c, d); }
+    geo.setAttribute("normal", new THREE.BufferAttribute(nr, 3)); geo.normalizeNormals();
+  }
   { // [World] per vertex: height above the nearest water level, distance to water (tiles) for banks/wetness
     const sh = new Float32Array(VW * VH * 2);
     for (let j = 0; j < VH; j++) for (let i = 0; i < VW; i++) { const k = vi(i, j); sh[k * 2] = hv[k]! - lv[k]!; sh[k * 2 + 1] = sampleT(dist, i / R, j / R); }
@@ -289,6 +376,7 @@ export function buildTerrain(map: WorldMap, buildings: Building[], maxAniso: num
     uWheat: { value: 0 },
     uVegTint: { value: new THREE.Color(1, 1, 1) },
     uTime: { value: 0 },
+    uRoad: { value: new THREE.Vector4(0, 0, 0, 0) },
   };
   // [World] field states per tile (0 = by season; see FIELD_CODE)
   const fieldData = new Uint8Array(W * H);
@@ -329,6 +417,7 @@ uniform vec2 uMapSize;
 uniform float uSnow;
 uniform float uWheat;
 uniform vec3 uVegTint;
+uniform vec4 uRoad;
 float tTypeAt(vec2 c) { return floor(texelFetch(uTypes, ivec2(clamp(c, vec2(0.0), uMapSize - 1.0)), 0).r * 255.0 + 0.5); }
 float tFieldAt(vec2 c) { return floor(texelFetch(uField, ivec2(clamp(c, vec2(0.0), uMapSize - 1.0)), 0).r * 255.0 + 0.5); }
 float layerScale(float l) {
@@ -446,7 +535,7 @@ vec3 tNrmW = normalize(vWNrm);
     rough = (layerRough(t00) * w00 + layerRough(t10) * w10 + layerRough(t01) * w01 + layerRough(t11) * w11) / ws;
   }
   // smooth roads + plaza from the centreline masks: soft worn edges, grass tufts creeping in
-  vec2 rmk = texture(uRoadMask, wp / uMapSize).rg;
+  vec4 rmk = texture(uRoadMask, wp / uMapSize);
   float enz = (nz2.b - 0.5) * 0.38 + (nz.r - 0.5) * 0.22;
   float tuft = smoothstep(0.55, 0.78, texture(uNoise, wp * 1.9 + 0.3).g + nz2.r * 0.25);
   float roadRaw = rmk.r + enz;
@@ -458,9 +547,39 @@ vec3 tNrmW = normalize(vWNrm);
   col *= 1.0 - rim * 0.16;                       // trodden, slightly darker and drier verge
   col = mix(col, col * vec3(1.06, 1.0, 0.86), rim * 0.4);
   vec3 rc, rn;
-  if (road > 0.001) { layerCol(${L.dirt_road}.0, wp, macro, c0, rc, rn); col = mix(col, rc, road); nh = mix(nh, rn, road); rough = mix(rough, 0.92, road); }
+  // [Paths] trodden paths and the playground: bare, dry earth with ragged edges
+  float trod = smoothstep(0.22, 0.62, rmk.a + enz * 0.7) * (1.0 - tuft * (1.0 - smoothstep(0.6, 0.95, rmk.a)) * 0.7);
+  if (trod > 0.001) {
+    layerCol(${L.dirt_road}.0, wp * 1.25 + 3.7, macro, c0, rc, rn);
+    col = mix(col, rc * vec3(1.05, 1.0, 0.93), trod * 0.92); nh = mix(nh, rn, trod * 0.8); rough = mix(rough, 0.95, trod);
+  }
+  if (road > 0.001) {
+    layerCol(${L.dirt_road}.0, wp, macro, c0, rc, rn);
+    // [World] roads develop: dirt → gravel → stone (outwards from the town centre, soft edges)
+    if (rmk.b > 0.02) { // [Village life] gravel road to a village
+      vec3 gc, gn; sampleLayer(${L.riverbed}.0, wp * 1.55, macro, gc, gn);
+      float gv = smoothstep(0.25, 0.7, rmk.b); rc = mix(rc, gc * vec3(1.06, 1.0, 0.9), gv); rn = mix(rn, gn, gv);
+    }
+    if (uRoad.z > 0.5) {
+      float rd = distance(wp, uRoad.xy) + (nz.g - 0.5) * 1.7 + (nz2.r - 0.5) * 0.8;
+      float gr = smoothstep(uRoad.z, uRoad.z - 1.8, rd);
+      if (gr > 0.001) {
+        vec3 gc, gn; sampleLayer(${L.riverbed}.0, wp * 1.55, macro, gc, gn);
+        gc *= vec3(1.06, 1.0, 0.9); // warm gravel tone over the pebble riverbed texture
+        rc = mix(rc, gc, gr); rn = mix(rn, gn, gr);
+      }
+      if (uRoad.w > 0.5) {
+        float st = smoothstep(uRoad.w, uRoad.w - 1.5, rd);
+        if (st > 0.001) {
+          vec3 tc, tn; sampleLayer(${L.cobble}.0, wp, macro, tc, tn);
+          rc = mix(rc, tc, st); rn = mix(rn, tn, st);
+        }
+      }
+    }
+    col = mix(col, rc, road); nh = mix(nh, rn, road); rough = mix(rough, 0.92, road);
+  }
   if (plz > 0.001) { layerCol(${L.cobble}.0, wp, macro, c0, rc, rn); col = mix(col, rc, plz); nh = mix(nh, rn, plz); rough = mix(rough, 0.78, plz); }
-  float onPath = max(road, plz);
+  float onPath = max(max(road, plz), trod);
   veg *= 1.0 - onPath;
   path = max(path, onPath);
   vec3 n = normalize(vWNrm);
@@ -527,35 +646,101 @@ vec3 tNrmW = normalize(vWNrm);
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = normalize((viewMatrix * vec4(tNrmW, 0.0)).xyz);");
   };
   mat.customProgramCacheKey = () => "terrain-splat-welt-" + HQ;
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.receiveShadow = true;
-  mesh.castShadow = false; // self-shadowing terrain + VSM bleeds into dark blobs
+  const mesh = new TileMesh(geo, mat, VW, VH, R); // [Performance] casts no shadow: self-shadowing terrain bleeds into dark blobs
   mesh.name = "terrain";
 
   // ---- skirt (diorama board edge)
   const skirt = buildSkirt(W, H, VW, VH, (i, j) => Math.max(hv[vi(i, j)]!, mv[vi(i, j)]! > 0.4 ? lv[vi(i, j)]! - 0.02 : -99));
 
-  // ---- bridges
+  // ---- bridges: group bridge tiles into spans, abutment to abutment (axis-aligned or diagonal)
   const bridges: Bridge[] = [];
-  const seen = new Uint8Array(W * H);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    if (!bridgeTile[ti(x, y)] || seen[ti(x, y)]) continue;
-    // determine axis: water north/south of the run → crossing along x
-    const alongX = tAt(x, y - 1) === "water" || tAt(x, y + 1) === "water";
-    let x1 = x, y1 = y;
-    if (alongX) { while (x1 + 1 < W && bridgeTile[ti(x1 + 1, y)]) x1++; for (let k = x; k <= x1; k++) seen[ti(k, y)] = 1; }
-    else { while (y1 + 1 < H && bridgeTile[ti(x, y1 + 1)]) y1++; for (let k = y; k <= y1; k++) seen[ti(x, k)] = 1; }
-    const ext = 0.7;
-    const b: Bridge = alongX
-      ? { x0: x - ext, z0: y + 0.05, x1: x1 + 1 + ext, z1: y + 0.95, deckY: 0, axis: "x" }
-      : { x0: x + 0.05, z0: y - ext, x1: x + 0.95, z1: y1 + 1 + ext, deckY: 0, axis: "z" };
-    const e0 = alongX ? heightAt(b.x0, y + 0.5) : heightAt(x + 0.5, b.z0);
-    const e1 = alongX ? heightAt(b.x1, y + 0.5) : heightAt(x + 0.5, b.z1);
-    b.deckY = Math.max(e0, e1, waterLevelAt(x + 0.5, y + 0.5) + 0.3) + 0.06;
-    bridges.push(b);
+  const bridgeEndsOf = new Map<Bridge, [number, number]>();
+  {
+    const seen = new Uint8Array(W * H);
+    const dirs8: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+    const roadAt = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && map.terrain[ti(x, y)] === "road";
+    const BANK_EXT = 0.7; // how far the deck reaches onto the banks
+    for (let sy = 0; sy < H; sy++) for (let sx = 0; sx < W; sx++) {
+      if (!bridgeTile[ti(sx, sy)] || seen[ti(sx, sy)]) continue;
+      // collect the connected bridge tiles (8-neighbourhood, so diagonal steps connect)
+      const comp: [number, number][] = [];
+      const stack: [number, number][] = [[sx, sy]]; seen[ti(sx, sy)] = 1;
+      while (stack.length) {
+        const [cx0, cy0] = stack.pop()!;
+        comp.push([cx0, cy0]);
+        for (const [dx, dy] of dirs8) {
+          const nx = cx0 + dx, ny = cy0 + dy;
+          if (nx < 0 || ny < 0 || nx >= W || ny >= H || seen[ti(nx, ny)] || !bridgeTile[ti(nx, ny)]) continue;
+          seen[ti(nx, ny)] = 1; stack.push([nx, ny]);
+        }
+      }
+      // direction of the span: farthest pair of bridge tiles; for a single tile the two opposite bank roads give it
+      let ux = 1, uy = 0;
+      if (comp.length > 1) {
+        let best = -1, ax = comp[0]!, bx = comp[0]!;
+        for (const a of comp) for (const b of comp) {
+          const d = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
+          if (d > best) { best = d; ax = a; bx = b; }
+        }
+        ux = bx[0] - ax[0]; uy = bx[1] - ax[1];
+      } else {
+        const t0 = comp[0]!, nbr: [number, number][] = [];
+        for (const [dx, dy] of dirs8) {
+          const nx = t0[0] + dx, ny = t0[1] + dy;
+          if (roadAt(nx, ny) && !bridgeTile[ti(nx, ny)]) nbr.push([dx, dy]);
+        }
+        let bestDot = 2;
+        for (const a of nbr) for (const b of nbr) {
+          const dot = a[0] * b[0] + a[1] * b[1];
+          if (dot < bestDot) { bestDot = dot; ux = b[0] - a[0]; uy = b[1] - a[1]; }
+        }
+      }
+      { const l = Math.hypot(ux, uy) || 1; ux /= l; uy /= l; }
+      // span along the direction through the tile centres, plus half a tile + the bank extension at each end
+      let lo = Infinity, hi = -Infinity;
+      for (const [tx, ty] of comp) { const p = (tx + 0.5) * ux + (ty + 0.5) * uy; if (p < lo) lo = p; if (p > hi) hi = p; }
+      const halfTile = 0.5 * (Math.abs(ux) + Math.abs(uy)); // extent of a square tile along the span direction
+      const along0 = lo - halfTile - BANK_EXT, along1 = hi + halfTile + BANK_EXT;
+      const mx = comp.reduce((n, [tx]) => n + tx + 0.5, 0) / comp.length, my = comp.reduce((n, [, ty]) => n + ty + 0.5, 0) / comp.length;
+      const C = mx * ux + my * uy;
+      const b: Bridge = {
+        x0: mx + ux * (along0 - C), z0: my + uy * (along0 - C),
+        x1: mx + ux * (along1 - C), z1: my + uy * (along1 - C),
+        deckY: 0, w: 0.9,
+      };
+      const e0 = groundAt(b.x0, b.z0), e1 = groundAt(b.x1, b.z1);
+      b.deckY = Math.max(e0, e1, waterLevelAt((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) + 0.3) + 0.06;
+      bridges.push(b);
+      bridgeEndsOf.set(b, [e0, e1]);
+    }
   }
   const bridgeGroup = new THREE.Group();
-  for (const b of bridges) bridgeGroup.add(buildBridge(b, heightAt, maxAniso));
+  let bridgeGradeNow = -1;
+  const rebuildBridges = (grade: number) => {
+    if (grade === bridgeGradeNow) return;
+    bridgeGradeNow = grade;
+    for (const ch of [...bridgeGroup.children]) {
+      bridgeGroup.remove(ch);
+      ch.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } });
+    }
+    for (const b of bridges) bridgeGroup.add(buildBridge(b, bridgeEndsOf.get(b)!, maxAniso, grade));
+  };
+  rebuildBridges(1);
+
+  // walk surface: the deck where a point lies over a bridge footprint, otherwise the ground
+  // (people, animals, carts and the camera all sample this, so they ride the deck, not the riverbed)
+  const heightAt = (x: number, z: number) => {
+    for (const b of bridges) {
+      const dx = b.x1 - b.x0, dz = b.z1 - b.z0, L2 = dx * dx + dz * dz || 1;
+      const s = ((x - b.x0) * dx + (z - b.z0) * dz) / L2;
+      if (s < 0 || s > 1) continue;
+      const lat = Math.abs((x - b.x0) * dz - (z - b.z0) * dx) / Math.sqrt(L2);
+      if (lat > b.w / 2 + 0.06) continue;
+      const ends = bridgeEndsOf.get(b)!;
+      return bridgeDeckY(b, ends[0], ends[1], s);
+    }
+    return groundAt(x, z);
+  };
 
   // plaza centre
   let px = 0, pz = 0, pn = 0;
@@ -611,8 +796,15 @@ vec3 tNrmW = normalize(vWNrm);
       fieldTex.needsUpdate = true;
     },
     isKnown: (x, y) => knownData[ti(Math.max(0, Math.min(W - 1, x)), Math.max(0, Math.min(H - 1, y)))]! !== 0,
+    setRoadGrade(level, cx, cy, R) {
+      if (level <= 0) uniforms.uRoad.value.set(cx, cy, 0, 0);
+      else if (level === 1) uniforms.uRoad.value.set(cx, cy, R + 8.5, 0);
+      else uniforms.uRoad.value.set(cx, cy, R + 8.5, R + 3.2);
+    },
+    setTrodden(m) { roads.setTrodden(m); },
+    setBridgeGrade(grade) { rebuildBridges(Math.max(1, Math.min(3, grade | 0))); },
     dispose() {
-      geo.dispose(); mat.dispose(); arrays.dispose(); fieldTex.dispose(); roads.tex.dispose(); noise.dispose(); typeTex.dispose(); knownTex.dispose();
+      mesh.dispose(); mat.dispose(); arrays.dispose(); fieldTex.dispose(); roads.tex.dispose(); noise.dispose(); typeTex.dispose(); knownTex.dispose();
       skirt.geometry.dispose(); (skirt.material as THREE.Material).dispose();
       bridgeGroup.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
     },
@@ -677,70 +869,146 @@ function buildSkirt(W: number, H: number, VW: number, VH: number, topAt: (i: num
 }
 
 // ------------------------------------------------------------------ bridge
-function buildBridge(b: Bridge, heightAt: (x: number, z: number) => number, aniso: number): THREE.Group {
+/** deck arch height above the straight end-to-end line, at the middle of the span */
+const BRIDGE_ARCH = 0.18;
+
+/** deck surface height at span parameter t ∈ [0, 1] (shared by the deck mesh and the walk surface) */
+function bridgeDeckY(b: Bridge, e0: number, e1: number, t: number): number {
+  const ends = e0 + (e1 - e0) * t;
+  const bump = Math.sin(t * Math.PI);
+  return ends * (1 - bump) + (b.deckY + BRIDGE_ARCH * bump) * bump + 0.02;
+}
+
+/** bridge deck art by structure level: 1 timber footbridge, 2 reinforced timber, 3 stone bridge */
+function buildBridge(b: Bridge, ends: [number, number], aniso: number, grade = 1): THREE.Group {
   const g = new THREE.Group();
+  const dx = b.x1 - b.x0, dz = b.z1 - b.z0, len = Math.hypot(dx, dz) || 1, wid = b.w;
+  g.position.set(b.x0, 0, b.z0);
+  g.rotation.y = Math.atan2(-dz, dx); // local +X runs along the span
+  const stone = grade >= 3;
   const wood = getTexture("wood_planks", aniso);
-  const along = b.axis === "x";
-  const len = along ? b.x1 - b.x0 : b.z1 - b.z0;
-  const wid = along ? b.z1 - b.z0 : b.x1 - b.x0;
-  const deckMat = new THREE.MeshStandardMaterial({ map: wood, color: 0xd8c0a0, roughness: 0.85 });
-  const postMat = new THREE.MeshStandardMaterial({ color: 0x5a3e28, roughness: 0.9 });
-  const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
-  // gently arched deck from segments
+  const stoneTex = getTexture("stone_wall", aniso);
+  const deckMat = stone
+    ? new THREE.MeshStandardMaterial({ map: stoneTex, color: 0xbab19f, roughness: 0.95 })
+    : new THREE.MeshStandardMaterial({ map: wood, color: 0xd8c0a0, roughness: 0.85 });
+  const postMat = stone
+    ? new THREE.MeshStandardMaterial({ map: stoneTex, color: 0xb0a796, roughness: 0.95 })
+    : new THREE.MeshStandardMaterial({ color: 0x5a3e28, roughness: 0.9 });
+  const abutMat = new THREE.MeshStandardMaterial({ map: stoneTex, color: 0x9c9384, roughness: 0.96 });
   const SEG = 10;
-  const arch = 0.18;
-  const e0 = along ? heightAt(b.x0, cz) : heightAt(cx, b.z0);
-  const e1 = along ? heightAt(b.x1, cz) : heightAt(cx, b.z1);
-  const yAt = (t: number) => {
-    const ends = e0 + (e1 - e0) * t;
-    const mid = b.deckY;
-    const bump = Math.sin(t * Math.PI);
-    return ends * (1 - bump) + (mid + arch * bump) * bump + 0.02;
-  };
+  const [e0, e1] = ends;
+  const yAt = (t: number) => bridgeDeckY(b, e0, e1, t);
+  // gently arched deck from segments (planks, or stone slabs at level 3)
   for (let s = 0; s < SEG; s++) {
     const t0 = s / SEG, t1 = (s + 1) / SEG;
     const y0 = yAt(t0), y1 = yAt(t1);
     const segLen = Math.hypot(len / SEG, y1 - y0);
-    const bg = new THREE.BoxGeometry(segLen + 0.02, 0.07, wid);
+    const bg = new THREE.BoxGeometry(segLen + 0.02, stone ? 0.09 : grade >= 2 ? 0.085 : 0.07, wid);
     const uv = bg.getAttribute("uv") as THREE.BufferAttribute;
     for (let q = 0; q < uv.count; q++) uv.setXY(q, uv.getX(q) * segLen * 0.6 + s * segLen * 0.6, uv.getY(q) * wid * 0.6);
     const box = new THREE.Mesh(bg, deckMat);
     const tm = (t0 + t1) / 2;
-    const ang = Math.atan2(y1 - y0, len / SEG);
-    if (along) { box.position.set(b.x0 + len * tm, (y0 + y1) / 2, cz); box.rotation.z = ang; }
-    else { box.position.set(cx, (y0 + y1) / 2, b.z0 + len * tm); box.rotation.y = Math.PI / 2; box.rotation.z = ang; }
+    box.position.set(len * tm, (y0 + y1) / 2, 0);
+    box.rotation.z = Math.atan2(y1 - y0, len / SEG);
     box.castShadow = box.receiveShadow = true;
     g.add(box);
   }
-  // railings + posts
+  const railPts = (side: number, lift: number) => {
+    const pts: THREE.Vector3[] = [];
+    for (let s = 0; s <= 12; s++) { const t = 0.08 + (s / 12) * 0.84; pts.push(new THREE.Vector3(len * t, yAt(t) + lift, side * (wid / 2 - 0.05))); }
+    return pts;
+  };
+  if (stone) {
+    // stone parapets following the arch, with coping stones and end piers
+    for (const side of [-1, 1]) {
+      for (let s = 0; s < SEG; s++) {
+        const t0 = s / SEG, t1 = (s + 1) / SEG, y0 = yAt(t0), y1 = yAt(t1);
+        const segLen = Math.hypot(len / SEG, y1 - y0);
+        const ang = Math.atan2(y1 - y0, len / SEG);
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.03, 0.2, 0.1), postMat);
+        wall.position.set(len * (t0 + t1) / 2, (y0 + y1) / 2 + 0.13, side * (wid / 2 - 0.05));
+        wall.rotation.z = ang; wall.castShadow = true; g.add(wall);
+        const cope = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.05, 0.055, 0.16), abutMat);
+        cope.position.set(len * (t0 + t1) / 2, (y0 + y1) / 2 + 0.255, side * (wid / 2 - 0.05));
+        cope.rotation.z = ang; cope.castShadow = true; g.add(cope);
+      }
+      for (const t of [0.04, 0.5, 0.96]) {
+        const pier = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.42, 0.2), postMat);
+        pier.position.set(len * t, yAt(t) + 0.2, side * (wid / 2 - 0.05)); pier.castShadow = true; g.add(pier);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.06, 0.26), abutMat);
+        cap.position.set(len * t, yAt(t) + 0.43, side * (wid / 2 - 0.05)); cap.castShadow = true; g.add(cap);
+      }
+    }
+    // stone arch under the deck, spanning the middle of the span
+    const rad = len * 0.34;
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.11, 6, 20, Math.PI), postMat);
+    arch.position.set(len / 2, b.deckY - 0.08 - rad, 0);
+    arch.castShadow = true; g.add(arch);
+    // stone piers into the water & abutment blocks on both banks
+    for (const t of [0.33, 0.67]) {
+      for (const side of [-1, 1]) {
+        const pil = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.5, 0.2), postMat);
+        pil.position.set(len * t, yAt(t) - 0.75, side * (wid / 2 - 0.12)); pil.castShadow = true; g.add(pil);
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.1, 0.3), abutMat);
+        foot.position.set(len * t, yAt(t) - 0.12, side * (wid / 2 - 0.12)); g.add(foot);
+      }
+    }
+    for (const t of [0.02, 0.98]) {
+      const block = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.5, wid + 0.34), abutMat);
+      block.position.set(len * t, yAt(t) - 0.24, 0); block.castShadow = block.receiveShadow = true; g.add(block);
+    }
+    return g;
+  }
+  // timber grades: level 1 slim posts & rope rails, level 2 heavier posts, double rails & stone abutments
+  const heavy = grade >= 2;
   for (const side of [-1, 1]) {
-    for (let s = 0; s <= 6; s++) {
-      const t = 0.08 + (s / 6) * 0.84;
+    for (let s = 0; s <= (heavy ? 8 : 6); s++) {
+      const t = 0.08 + (s / (heavy ? 8 : 6)) * 0.84;
       const y = yAt(t);
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.32, 6), postMat);
-      if (along) post.position.set(b.x0 + len * t, y + 0.16, cz + side * (wid / 2 - 0.05));
-      else post.position.set(cx + side * (wid / 2 - 0.05), y + 0.16, b.z0 + len * t);
+      const post = heavy
+        ? new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.44, 0.065), postMat)
+        : new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.32, 6), postMat);
+      post.position.set(len * t, y + (heavy ? 0.22 : 0.16), side * (wid / 2 - 0.05));
       post.castShadow = true;
       g.add(post);
+      if (heavy) {
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.04, 0.09), abutMat);
+        cap.position.set(len * t, y + 0.455, side * (wid / 2 - 0.05)); cap.castShadow = true; g.add(cap);
+      }
     }
-    const pts: THREE.Vector3[] = [];
-    for (let s = 0; s <= 12; s++) {
-      const t = 0.08 + (s / 12) * 0.84;
-      const y = yAt(t) + 0.3;
-      pts.push(along ? new THREE.Vector3(b.x0 + len * t, y, cz + side * (wid / 2 - 0.05)) : new THREE.Vector3(cx + side * (wid / 2 - 0.05), y, b.z0 + len * t));
+    const rail = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(railPts(side, heavy ? 0.4 : 0.3)), 24, heavy ? 0.04 : 0.025, 5), postMat);
+    rail.castShadow = true; g.add(rail);
+    if (heavy) { // second, lower rail and a solid fascia beam under the deck edge
+      const low = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(railPts(side, 0.2)), 24, 0.028, 5), postMat);
+      low.castShadow = true; g.add(low);
+      for (let s = 0; s < SEG; s++) {
+        const t0 = s / SEG, t1 = (s + 1) / SEG, y0 = yAt(t0), y1 = yAt(t1), segLen = Math.hypot(len / SEG, y1 - y0);
+        const fascia = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.03, 0.13, 0.06), postMat);
+        fascia.position.set(len * (t0 + t1) / 2, (y0 + y1) / 2 - 0.02, side * (wid / 2 - 0.01));
+        fascia.rotation.z = Math.atan2(y1 - y0, len / SEG); fascia.castShadow = true; g.add(fascia);
+      }
     }
-    const rail = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.025, 5), postMat);
-    rail.castShadow = true;
-    g.add(rail);
   }
   // pillars into the water
   for (const t of [0.33, 0.67]) {
-    const y = yAt(t);
     for (const side of [-1, 1]) {
-      const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.2, 7), postMat);
-      if (along) pil.position.set(b.x0 + len * t, y - 0.6, cz + side * (wid / 2 - 0.1));
-      else pil.position.set(cx + side * (wid / 2 - 0.1), y - 0.6, b.z0 + len * t);
+      const y = yAt(t);
+      const pil = heavy
+        ? new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.25, 0.11), postMat)
+        : new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.2, 7), postMat);
+      pil.position.set(len * t, y - 0.61, side * (wid / 2 - 0.1));
+      if (heavy) pil.castShadow = true;
       g.add(pil);
+      if (heavy) {
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 0.24), abutMat);
+        foot.position.set(len * t, y - 0.16, side * (wid / 2 - 0.1)); g.add(foot);
+      }
+    }
+  }
+  if (heavy) { // stone abutment blocks at both banks
+    for (const t of [0.03, 0.97]) {
+      const block = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.42, wid + 0.28), abutMat);
+      block.position.set(len * t, yAt(t) - 0.2, 0); block.castShadow = block.receiveShadow = true; g.add(block);
     }
   }
   return g;

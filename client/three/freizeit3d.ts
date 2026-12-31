@@ -1,50 +1,42 @@
 // [Leisure] small props at leisure gatherings (Stats.freizeit.gatherings from server/freizeit.ts):
-//  • Skittles: a plank-edged skittle alley with turned (lathe) pins, a wooden ball rolling towards them,
+//  • Skittles: a plank-edged skittle alley with nine turned (lathe) pins; the ball rolls only when somebody at the line
+//    throws it (on the clock of the gesture in people.ts), knocks pins over, and they are set up again;
 //    a pin rack and a bench with a beer mug for the players
 //  • Dance: a ribbon pole with a green wreath and fluttering bands, a string of bunting, a bench with a drum
 //    and a fiddle case, a little barrel
-//  • Kinder: a chalk hopscotch, coloured marbles, a skipping rope, a hoop and a stick
+//  • Kinder: a chalk hopscotch, coloured marbles, a hoop and a stick, a rope that swings only while a child skips
+//  • Playground (WorldMap.play): a swing set that is always there; a swing moves only while a child sits on it
 // [Nature] style pass: vertex-coloured merged pieces (one draw call per static group), soft shapes, shadows.
 // One small group per kind, created once, only moved and shown/hidden.
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { FreizeitView } from "../../shared/protocol.ts";
+import type { AgentView } from "../state.ts";
+import { Mx, box, cyl, merged, type Part } from "./bits.ts";
+import { BOWL, ROPE, SWING, isBowling, isSkipping, isSwinging, swingAngle } from "./people.ts";
 
 const vcMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
 const flagMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide });
 const mat = (c: number) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 });
 
-type Part = [THREE.BufferGeometry, number, THREE.Matrix4?];
-function Mx(x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) {
-  return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(s, s, s));
-}
-/** merge coloured parts into one vertex-coloured geometry */
-function merged(parts: Part[]): THREE.BufferGeometry {
-  const c = new THREE.Color();
-  const gs = parts.map(([g0, col, m]) => {
-    const g = g0.index ? g0.toNonIndexed() : g0;
-    if (m) g.applyMatrix4(m);
-    for (const n of Object.keys(g.attributes)) if (n !== "position" && n !== "normal") g.deleteAttribute(n);
-    if (!g.getAttribute("normal")) g.computeVertexNormals();
-    c.setHex(col);
-    const n = g.getAttribute("position").count, a = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
-    g.setAttribute("color", new THREE.BufferAttribute(a, 3));
-    return g;
-  });
-  const out = mergeGeometries(gs, false)!;
-  gs.forEach((g) => g.dispose());
-  return out;
-}
 const lathe = (pts: [number, number][], seg = 10) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
-const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
-const cyl = (a: number, b: number, h: number, s = 8) => new THREE.CylinderGeometry(a, b, h, s);
 const COLS = [0xd83a2a, 0x2a6ad8, 0xf0c020, 0x3aa84a, 0xe8e8e0, 0xc050b0];
+/** the ball on the alley: from the hand to the back board (x), tiles per second */
+const START = -0.75, END = 1.16, SPEED = 1.7;
 const wood = 0x8a6040, woodD = 0x5e4028;
 
+/** the swing set, seen from the middle of the playground: two seats, posts at both ends and in the middle (server/freizeit.ts PLAY) */
+const SEATS = [-2, -1], BAR = [-2.5, -0.5] as const, FOOT = 0.3;
+export const SWING_POSTS: [number, number][] = BAR.flatMap((x) => [[x, -FOOT], [x, FOOT]] as [number, number][]);
+/** where the rope is skipped, seen from the middle of the playground */
+const ROPE_AT = { x: 1, z: 0, y: 0.19 };
+
 export class FreizeitFx {
+  private swings: THREE.Group[] = [];
   private groups = new Map<string, THREE.Group>();
   private ball?: THREE.Mesh;
+  private pins: { o: THREE.Object3D; x: number; z: number; fall: number; dir: number }[] = [];
+  /** the throw in progress: start (s), side offset of the ball at the pins */
+  private roll?: { t0: number; z: number };
   private ribbons: THREE.Mesh[] = [];
   private bunting?: THREE.Mesh;
   private rope?: THREE.Mesh;
@@ -60,10 +52,8 @@ export class FreizeitFx {
       p.push([box(1.7, 0.05, 0.03), 0x7a5634, Mx(0.35, 0.025, 0.155)], [box(1.7, 0.05, 0.03), 0x7a5634, Mx(0.35, 0.025, -0.155)]);
       p.push([box(0.04, 0.16, 0.36), 0x6a4a30, Mx(1.22, 0.08, 0)]);
       // nine turned pins in a diamond, red neck band
-      const pin = (x: number, z: number) => {
-        p.push([lathe([[0, 0], [0.02, 0], [0.026, 0.04], [0.018, 0.085], [0.011, 0.1], [0.016, 0.12], [0.012, 0.138], [0, 0.142]], 8), 0xf2ede0, Mx(x, 0, z)]);
-        p.push([cyl(0.0125, 0.0125, 0.012, 8), 0xb83a2a, Mx(x, 0.1, z)]);
-      };
+      const pinGeo = merged([[lathe([[0, 0], [0.02, 0], [0.026, 0.04], [0.018, 0.085], [0.011, 0.1], [0.016, 0.12], [0.012, 0.138], [0, 0.142]], 8), 0xf2ede0], [cyl(0.0125, 0.0125, 0.012, 8), 0xb83a2a, Mx(0, 0.1, 0)]]);
+      const pin = (x: number, z: number) => { const o = add(pinGeo); o.position.set(x, 0.012, z); o.rotation.order = "YXZ"; this.pins.push({ o, x, z, fall: -1, dir: 0 }); };
       [[0], [-1, 1], [-2, 0, 2], [-1, 1], [0]].forEach((row, i) => row.forEach((k) => pin(0.88 + i * 0.07, k * 0.045)));
       // bench for the players with a mug, a rack with spare balls
       p.push([box(0.42, 0.025, 0.1), 0x8b5e3a, Mx(-0.35, 0.13, 0.42)], [box(0.03, 0.13, 0.09), woodD, Mx(-0.53, 0.065, 0.42)], [box(0.03, 0.13, 0.09), woodD, Mx(-0.17, 0.065, 0.42)]);
@@ -71,7 +61,7 @@ export class FreizeitFx {
       p.push([box(0.3, 0.02, 0.1), 0x7a5634, Mx(-0.6, 0.08, -0.3)], [box(0.02, 0.08, 0.1), woodD, Mx(-0.74, 0.04, -0.3)], [box(0.02, 0.08, 0.1), woodD, Mx(-0.46, 0.04, -0.3)]);
       for (const x of [-0.66, -0.56]) p.push([new THREE.SphereGeometry(0.04, 10, 8), 0x6b4426, Mx(x, 0.13, -0.3)]);
       add(merged(p));
-      this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 9), mat(0x6b4426)); this.ball.castShadow = true; this.ball.position.set(-0.4, 0.04, 0); g.add(this.ball);
+      this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 9), mat(0x6b4426)); this.ball.castShadow = true; this.ball.visible = false; g.add(this.ball);
     } else if (kind === "tanz") {
       const p: Part[] = [];
       // pole: white/blue spiral, stone foot, green wreath with flowers, small crown
@@ -105,29 +95,81 @@ export class FreizeitFx {
       g.add(this.bunting);
     } else if (kind === "kinder") {
       const p: Part[] = [];
-      // chalk hopscotch on the ground
+      // the hopscotch: scratched into the bare earth and drawn over with chalk
       const chalk = 0xf4f0e8;
       const sq = (x: number, z: number) => { for (const [w, d, ox, oz] of [[0.2, 0.012, 0, 0.1], [0.2, 0.012, 0, -0.1], [0.012, 0.2, 0.1, 0], [0.012, 0.2, -0.1, 0]] as const) p.push([box(w, 0.004, d), chalk, Mx(x + ox, 0.004, z + oz)]); };
-      [[0, 0], [0.2, 0], [0.4, -0.1], [0.4, 0.1], [0.6, 0], [0.8, -0.1], [0.8, 0.1]].forEach(([x, z]) => sq(x! - 0.3, z! - 0.6));
-      p.push([new THREE.TorusGeometry(0.1, 0.006, 3, 14, Math.PI), chalk, Mx(0.6, 0.004, -0.6, -Math.PI / 2, 0, -Math.PI / 2)]);
+      [[0, 0], [0.2, 0], [0.4, -0.1], [0.4, 0.1], [0.6, 0], [0.8, -0.1], [0.8, 0.1]].forEach(([x, z]) => sq(x! + 0.35, z! - 0.95));
+      p.push([new THREE.TorusGeometry(0.1, 0.006, 3, 14, Math.PI), chalk, Mx(1.25, 0.004, -0.95, -Math.PI / 2, 0, -Math.PI / 2)]);
       // marbles in a chalk circle
       p.push([new THREE.TorusGeometry(0.25, 0.006, 3, 24), chalk, Mx(0, 0.005, 0, Math.PI / 2)]);
       COLS.slice(0, 5).forEach((c, i) => p.push([new THREE.SphereGeometry(0.018, 8, 6), c, Mx(Math.cos(i * 1.3) * 0.12, 0.018, Math.sin(i * 1.3) * 0.12)]));
-      // hoop and stick lying in the grass, a little wooden horse
-      p.push([new THREE.TorusGeometry(0.16, 0.01, 5, 20), 0xc8a060, Mx(-0.5, 0.012, 0.3, Math.PI / 2)], [cyl(0.006, 0.006, 0.3, 4), woodD, Mx(-0.3, 0.008, 0.42, Math.PI / 2, 0.8, 0)]);
-      p.push([new THREE.CapsuleGeometry(0.035, 0.12, 3, 8), 0xb07040, Mx(0.4, 0.13, 0.4, 0, 0, Math.PI / 2)], [new THREE.CapsuleGeometry(0.025, 0.05, 3, 8), 0xb07040, Mx(0.49, 0.19, 0.4, 0, 0, -0.6)]);
-      for (const [x, z] of [[0.35, 0.37], [0.35, 0.43], [0.45, 0.37], [0.45, 0.43]]) p.push([cyl(0.01, 0.01, 0.1, 4), 0x8a5030, Mx(x, 0.06, z)]);
-      p.push([box(0.2, 0.012, 0.05), woodD, Mx(0.4, 0.008, 0.4)]);
+      // hoop and stick lying about, a little wooden horse
+      p.push([new THREE.TorusGeometry(0.16, 0.01, 5, 20), 0xc8a060, Mx(0.9, 0.012, 1.0, Math.PI / 2)], [cyl(0.006, 0.006, 0.3, 4), woodD, Mx(1.12, 0.008, 1.1, Math.PI / 2, 0.8, 0)]);
+      p.push([new THREE.CapsuleGeometry(0.035, 0.12, 3, 8), 0xb07040, Mx(0, 0.13, 1.0, 0, 0, Math.PI / 2)], [new THREE.CapsuleGeometry(0.025, 0.05, 3, 8), 0xb07040, Mx(0.09, 0.19, 1.0, 0, 0, -0.6)]);
+      for (const [x, z] of [[-0.05, 0.97], [-0.05, 1.03], [0.05, 0.97], [0.05, 1.03]]) p.push([cyl(0.01, 0.01, 0.1, 4), 0x8a5030, Mx(x, 0.06, z)]);
+      p.push([box(0.2, 0.012, 0.05), woodD, Mx(0, 0.008, 1.0)]);
       add(merged(p));
-      // skipping rope (animated)
-      this.rope = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.006, 4, 20, Math.PI), mat(0xc8a870)); this.rope.position.set(0.6, 0.3, 0); g.add(this.rope);
+      // the skipping rope: lies on the ground until somebody skips
+      this.rope = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.005, 4, 24, Math.PI), mat(0xc8a870)); this.rope.scale.x = 0.7; this.rope.castShadow = true; g.add(this.rope);
+    } else if (kind === "schaukel") {
+      const p: Part[] = [], H = SWING.bar, len = Math.hypot(H + 0.03, FOOT), lean = Math.atan2(FOOT, H + 0.03);
+      for (const x of BAR) { for (const s of [-1, 1]) p.push([cyl(0.022, 0.028, len, 7), 0x7a5634, Mx(x, H / 2, s * FOOT / 2, -s * lean)]); p.push([box(0.03, 0.03, FOOT * 0.95), 0x6a4a30, Mx(x, H * 0.52, 0)]); }
+      p.push([cyl(0.024, 0.024, BAR[1] - BAR[0] + 0.16, 8), 0x8b6038, Mx((BAR[0] + BAR[1]) / 2, H, 0, 0, 0, Math.PI / 2)]);
+      add(merged(p));
+      for (const x of SEATS) { // each swing hangs from the bar and turns about it
+        const s = new THREE.Group(), L = H - SWING.seat, q: Part[] = [[box(0.17, 0.014, 0.08), 0xa87848, Mx(0, -L, 0)]];
+        for (const o of [-0.075, 0.075]) q.push([cyl(0.004, 0.004, L, 4), 0xc8b088, Mx(o, -L / 2, 0)], [new THREE.TorusGeometry(0.028, 0.005, 4, 10), 0xc8b088, Mx(o, 0, 0, 0, Math.PI / 2)]);
+        const m = new THREE.Mesh(merged(q), vcMat); m.castShadow = true; s.add(m); s.position.set(x, H, 0); g.add(s); this.swings.push(s);
+      }
     } else return undefined;
     g.visible = false;
     this.scene.add(g);
     return g;
   }
 
-  update(v: FreizeitView | undefined, t: number) {
+  /** rope and swings move only while a child is using them */
+  private children(agents: Map<string, AgentView>, t: number) {
+    const on = (x: number, z: number, is: typeof isSkipping) => { for (const { st } of agents.values()) if (st && Math.abs(st.x - x) < 0.35 && Math.abs(st.y - z) < 0.35 && is(st)) return true; return false; };
+    const k = this.groups.get("kinder"), rope = this.rope;
+    if (k?.visible && rope) {
+      if (on(k.position.x + ROPE_AT.x, k.position.z + ROPE_AT.z, isSkipping)) { rope.position.set(ROPE_AT.x, ROPE_AT.y, ROPE_AT.z); rope.rotation.x = (t * ROPE.rate % 1) * Math.PI * 2; }
+      else { rope.position.set(ROPE_AT.x, 0.008, ROPE_AT.z + 0.32); rope.rotation.x = -Math.PI / 2; }
+    }
+    const s = this.groups.get("schaukel"); if (!s?.visible) return;
+    this.swings.forEach((o, i) => { const x = s.position.x + SEATS[i]!; const a = on(x, s.position.z, isSwinging) ? swingAngle(t, Math.floor(x) & 1) : -o.rotation.x * 0.95; o.rotation.x = Math.abs(a) < 0.002 ? 0 : -a; });
+  }
+
+  /** the ball rolls when somebody throws it, and only then; what it hits falls over and is set up again */
+  private skittles(agents: Map<string, AgentView>, t: number) {
+    const g = this.groups.get("kegeln"), ball = this.ball;
+    if (!g || !ball) return;
+    if (!g.visible) { this.roll = undefined; ball.visible = false; for (const p of this.pins) { p.o.rotation.set(0, 0, 0); p.o.position.set(p.x, 0.012, p.z); } return; }
+    const since = (t % BOWL.cycle) - BOWL.release;
+    if (!this.roll && since >= 0 && since < 0.3) {
+      let there = false;
+      for (const { st } of agents.values()) if (Math.abs(st.x - g.position.x + 1) < 0.4 && Math.abs(st.y - g.position.z) < 0.4 && isBowling(st)) { there = true; break; }
+      if (there) {
+        const z = (Math.random() - 0.5) * 0.12, reach = 0.025 + Math.random() * 0.09;
+        this.roll = { t0: t - since, z };
+        for (const p of this.pins) { const d = p.z - z; p.fall = Math.abs(d) < reach ? (p.x - START) / SPEED + Math.abs(d) * 1.5 : -1; p.dir = Math.max(-1.2, Math.min(1.2, d * 14 + (Math.random() - 0.5) * 0.8)); }
+      }
+    }
+    const q = this.roll, e = q ? t - q.t0 : 0, up = BOWL.cycle - BOWL.release - 0.7; // pins go up again just before the next throw
+    if (q && (e < 0 || e > up + 0.5)) { this.roll = undefined; ball.visible = false; }
+    if (this.roll) {
+      const x = Math.min(END, START + SPEED * e), k = Math.max(0, Math.min(1, (x - START) / (0.88 - START)));
+      ball.visible = e < up;
+      ball.position.set(x, 0.052, q!.z * k); ball.rotation.z = -(x - START) / 0.04;
+    }
+    for (const p of this.pins) {
+      let a = 0; // 0 stands … 1 lies
+      if (this.roll && p.fall >= 0 && e > p.fall) { const f = Math.min(1, (e - p.fall) / 0.32); a = f * f; if (e > up) a = Math.max(0, 1 - (e - up) / 0.4); }
+      p.o.rotation.set(0, -p.dir * (a > 0 ? 1 : 0), -a * Math.PI / 2);
+      p.o.position.set(p.x + 0.03 * a, 0.012 + 0.024 * a, p.z + 0.03 * a * p.dir);
+    }
+  }
+
+  update(v: FreizeitView | undefined, t: number, agents: Map<string, AgentView>, play?: { x: number; y: number }) {
     const seen = new Set<string>();
     for (const x of v?.gatherings ?? []) {
       let g = this.groups.get(x.kind);
@@ -138,11 +180,15 @@ export class FreizeitFx {
       g.position.set(px, this.heightAt(px, pz), pz);
       g.visible = true;
     }
+    if (play) { // the swings are always there
+      let g = this.groups.get("schaukel"); if (!g) { g = this.make("schaukel")!; this.groups.set("schaukel", g); }
+      const x = play.x + 0.5, z = play.y + 0.5; seen.add("schaukel"); g.position.set(x, this.heightAt(x, z), z); g.visible = true;
+    }
     for (const [k, g] of this.groups) if (g && !seen.has(k)) g.visible = false;
-    if (this.ball?.parent?.visible) { const ph = (t * 0.4) % 1; this.ball.position.x = -0.4 + ph * 1.25; this.ball.rotation.z = -ph * 30; }
+    this.children(agents, t);
+    this.skittles(agents, t);
     for (const r of this.ribbons) if (r.parent?.visible) { const a = r.userData.a + t * 1.2; r.position.set(Math.cos(a) * 0.22, 1.0, Math.sin(a) * 0.22); r.rotation.y = -a; r.rotation.z = Math.sin(t * 3 + r.userData.a) * 0.15; }
     if (this.bunting?.parent?.visible) this.bunting.rotation.y = Math.sin(t * 1.7) * 0.01;
-    if (this.rope?.parent?.visible) this.rope.rotation.x = t * 6;
   }
 }
 

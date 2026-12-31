@@ -67,6 +67,15 @@ export class CamCtl {
     this.lastPan = now;
   }
 
+  // [A day in a life] through somebody's eyes: overrides the position after update()
+  private eye?: { x: number; y: number; z: number; yaw: number };
+  look(p: { x: number; y: number; z: number; yaw: number } | null, dt: number) {
+    if (!p) { if (this.eye) { this.eye = undefined; this.cam.fov = 34; this.cam.updateProjectionMatrix(); } return; }
+    if (!this.eye) { this.eye = { ...p }; this.cam.fov = 62; this.cam.updateProjectionMatrix(); }
+    const e = this.eye, k = 1 - Math.exp(-dt * 9); e.x += (p.x - e.x) * k; e.y += (p.y - e.y) * k; e.z += (p.z - e.z) * k; e.yaw += Math.atan2(Math.sin(p.yaw - e.yaw), Math.cos(p.yaw - e.yaw)) * (1 - Math.exp(-dt * 2.6));
+    this.cam.position.set(e.x, e.y, e.z); this.cam.lookAt(e.x + Math.sin(e.yaw) * 4, e.y - 0.35, e.z + Math.cos(e.yaw) * 4);
+  }
+
   /** stop any glide (e.g. when jumping to a place) */
   stopGlide() { this.vx = this.vz = 0; this.gliding = false; }
 

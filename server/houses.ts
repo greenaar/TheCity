@@ -21,6 +21,7 @@ import { clamp } from "./rng.ts";
 import { T } from "./text/houses.ts";
 import { isDeparture } from "./text/sim.ts";
 import { houseFamily } from "./world.ts";
+import type { What } from "./handwerk.ts"; // [Homes]
 
 export interface HousesSave {
   next: Record<string, number>;
@@ -133,7 +134,11 @@ export class Houses {
   private hash(s: string) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 
   private send(b: Building) { if (b.look) this.s.outbox.push({ type: "houseLook", id: b.id, look: b.look }); }
-  private log(b: Building, t: string) {
+  /** [Homes] a hired tradesperson has finished (server/handwerk.ts) */
+  done(b: Building, gain: number, log: string, text: string, notable: number) { const L = b.look; if (!L) return; L.work = undefined; L.condition = clamp(L.condition + gain); if (gain > 0.3) delete this.lowSeen[b.id]; this.log(b, log); this.proud(b, "hand", text, notable); }
+  /** [Homes] something at the house cannot wait */
+  soon(id: string, days: number) { this.next[id] = Math.min(this.next[id] ?? 1e9, this.day() + days); }
+  log(b: Building, t: string) {
     const L = b.look!;
     const tm = this.s.time();
     L.log = [{ y: tm.year, d: tm.day, t }, ...(L.log ?? [])].slice(0, 8);
@@ -285,7 +290,7 @@ export class Houses {
     for (const b of this.houses()) {
       if ((this.next[b.id] ?? 0) > day) continue;
       this.next[b.id] = day + r.int(20, 34);
-      if (this.blocked(b.id) || this.jobs.some((j) => j.house === b.id)) continue;
+      if (this.blocked(b.id) || this.jobs.some((j) => j.house === b.id) || s.handwerk.busy(b.id)) continue;
       this.decide(b);
     }
   }
@@ -307,6 +312,7 @@ export class Houses {
     const season = s.season();
     if (season === "winter") k *= 1.4; else if (season === "autumn") k *= 1.15;
     if (s.stormUntil > s.T) k *= 2;
+    if (L.extras?.includes("dach")) k *= 0.65; // [Homes] a new roof lasts
     return k;
   }
 
@@ -335,10 +341,13 @@ export class Houses {
     const o: Opt[] = [];
     const press = (this.pressure.get(b.id) ?? -1) >= this.day() ? 1.7 : 1;
     const paintAge = this.daysSince(L, T.paintedRe);
-    if (L.condition < 0.75) {
-      const cost = Math.round(6 + 30 * (1 - L.condition));
-      if (cost <= budget) o.push({ key: "reparieren", cost, days: L.condition < 0.4 ? 3 : 2, nails: 30, desc: T.opt.repair(cost), w: (1 - L.condition) * 3.5, doing: T.doing.reparieren });
+    const drip = s.handwerk.leaking(b.id); // [Homes]
+    if (L.condition < 0.75 || drip) {
+      const cost = Math.round(3 + 14 * (1 - L.condition)); // nails and boards; the work is one's own
+      if (cost <= budget) o.push({ key: "reparieren", cost, days: L.condition < 0.4 ? 3 : 2, nails: 30, desc: T.opt.repair(cost), w: (1 - L.condition) * 2.6 + (drip ? 4 : 0), doing: T.doing.reparieren });
     }
+    for (const h of s.handwerk.offers(b, budget, press)) o.push({ key: "hand", what: h.what, cost: h.cost, days: 0, desc: h.desc, w: h.w, doing: "" }); // [Homes] somebody who knows how to do it
+    if (drip) return o;
     if (12 <= budget && paintAge > 90) o.push({ key: "streichen", cost: 12, days: 1, desc: T.opt.paint, w: 0.5 * press + (L.condition < 0.85 ? 0.3 : 0), doing: T.doing.streichen });
     if (!L.flowers && 5 <= budget && s.season() !== "winter") o.push({ key: "blumen", cost: 5, days: 1, desc: T.opt.flowers, w: 0.55 * press, doing: T.doing.blumen });
     // Zunftzeichen
@@ -351,7 +360,7 @@ export class Houses {
     // annexes
     const ann = L.annex ?? [];
     const bigN = ann.filter((x) => BIG.has(x)).length;
-    for (const k of ["holz", "schuppen", "backofen", "stall", "anbau"]) {
+    for (const k of ["holz", "schuppen", "backofen", "stall"]) { // [Homes] an extra room is a job for a mason: handwerk.offers
       if (ann.includes(k) || (BIG.has(k) && bigN >= 2)) continue;
       const A = ANNEX[k]!;
       if (A.cost > budget * (k === "holz" ? 1 : 0.6)) continue;
@@ -362,8 +371,6 @@ export class Houses {
     // second storey
     const floors = L.floors ?? defaultFloors(b, L);
     if (floors === 1 && L.tier >= 1 && 170 <= budget * 0.6) o.push({ key: "stockwerk", cost: 170, days: 5, nails: 120, desc: T.opt.storey, w: 0.35 + Math.min(0.8, money / 1500) * press, doing: T.doing.stockwerk });
-    // new roof
-    if (L.tier === 0 && !L.roof && 80 <= budget * 0.7) o.push({ key: "dach", cost: 80, days: 3, nails: 60, desc: T.opt.roof, w: 0.6 + (L.condition < 0.6 ? 0.4 : 0), doing: T.doing.dach });
     // plot
     const plot = L.plot ?? [];
     const cand = ["garten", "obstbaum", "beet", "bank", ...(L.tier >= 2 ? ["brunnen"] : [])].filter((k) => !plot.includes(k));
@@ -400,7 +407,7 @@ export class Houses {
       if (head.info.temperament.anxiety > 0.7) wn *= 1.3;
       const items: (Opt | null)[] = [null, ...opts];
       const fix = L.condition < 0.5; // first repair, then the rest
-      return r.weighted(items, (x) => (x ? x.w * (fix && x.key !== "reparieren" ? 0.3 : 1) : wn));
+      return r.weighted(items, (x) => (x ? x.w * (fix && x.key !== "reparieren" && x.what !== "reparieren" ? 0.3 : 1) : wn));
     };
     const apply = (o: Opt | null, ai: boolean) => {
       if (!o) { this.c("nichts"); return; }
@@ -424,6 +431,7 @@ export class Houses {
 
   private start(b: Building, o: Opt, head: Agent, ai: boolean) {
     const s = this.s, L = b.look!;
+    if (o.key === "hand") { if (s.handwerk.order(b, o.what as What, head)) { this.c("hand:" + o.what); this.c(ai ? "ai" : "rule"); } return; } // [Homes]
     // materials: nails / iron from the smithy module if present (see docs/haeuser.md), else bought for coins
     let extra = 0;
     const sm = (s as any).smithy, goods = (s as any).goods;
@@ -474,11 +482,7 @@ export class Houses {
     let text = "", notable = 0;
     switch (j.kind) {
       case "reparieren":
-        L.condition = clamp(Math.max(L.condition, 0.55) + 0.4, 0, 1);
-        delete this.lowSeen[b.id];
-        this.log(b, T.log.repaired);
-        text = r.pick(T.repairedStory(fam, b.name));
-        notable = 0.5;
+        { const q = s.handwerk.tried(b); L.condition = clamp((q.gain >= 0.4 ? Math.max(L.condition, 0.55) : L.condition) + q.gain, 0, 1); if (q.gain >= 0.2) delete this.lowSeen[b.id]; if (q.log) this.log(b, q.log); text = q.text; notable = q.good ? 0.5 : 0; if (!q.good && q.text) s.story(`flickwerk:${b.id}`, 40, "misc", q.text, ids, 0); if (s.handwerk.leaking(b.id)) this.soon(b.id, 3); } // [Homes] it may go wrong
         break;
       case "streichen":
         L.paint = (L.paint ?? 0) + 1;
@@ -536,10 +540,14 @@ export class Houses {
       }
     }
     this.c("done:" + j.kind);
+    this.proud(b, j.kind, text, notable);
+  }
+  private proud(b: Building, kind: string, text: string, notable: number) {
+    const s = this.s, ids = this.household(b).map((a) => a.info.id).slice(0, 3);
     // chronicle: notable works only, and at most one house story every 4 days
-    if (text && notable >= 0.5 && this.lastStory + 4 <= this.day() && s.story(`haus:${b.id}:${j.kind}`, 25, "misc", text, ids, 0)) this.lastStory = this.day();
+    if (text && notable >= 0.5 && this.lastStory + 4 <= this.day() && s.story(`haus:${b.id}:${kind}`, 25, "misc", text, ids, 0)) this.lastStory = this.day();
     // the household is proud
-    for (const a of this.household(b)) if (s.age(a) >= 12) { a.mood = clamp(a.mood + 0.05 * (1 + notable), -1, 1); }
+    if (notable) for (const a of this.household(b)) if (s.age(a) >= 12) { a.mood = clamp(a.mood + 0.05 * (1 + notable), -1, 1); }
     if (notable >= 0.5) this.neighbours(b, notable);
     this.send(b);
   }

@@ -127,13 +127,17 @@ export class SmithyFx {
       post.position.set(sx, 0.57, 0); post.rotation.z = sx > 0 ? 0.06 : -0.06; post.castShadow = true; g.add(post);
     }
     const lintel = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.14, 0.16), timber); lintel.position.set(0, 1.16, 0); lintel.castShadow = true; g.add(lintel);
-    const hole = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 1.05), new THREE.MeshBasicMaterial({ color: 0x0b0908 }));
-    hole.position.set(0, 0.55, -0.07); g.add(hole);
+    const hole = new THREE.Mesh(new THREE.BoxGeometry(0.82, 1.1, 0.12), new THREE.MeshBasicMaterial({ color: 0x0b0908 })); // a block, not a plane: a plane is gone when seen from behind
+    hole.position.set(0, 0.55, -0.12); g.add(hole);
     // rock face around the opening
     const rock = std(0x7a756c, 1);
     for (const [x, y, s] of [[-0.85, 0.5, 0.55], [0.85, 0.45, 0.5], [0, 1.45, 0.6], [-0.6, 1.25, 0.4], [0.62, 1.3, 0.42]] as const) {
       const r = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), rock);
       r.position.set(x, y, -0.35); r.castShadow = true; g.add(r);
+    }
+    // the hill the adit leads into: closes the back and both sides, and runs out into the ground
+    for (const [x, y, z, s, sy, c] of [[0, 0.5, -0.86, 0.78, 1.15, 0x7a756c], [-0.1, 1.05, -0.78, 0.6, 0.9, 0x7f796f], [-0.62, 0.3, -0.8, 0.62, 1, 0x6f6a61], [0.64, 0.32, -0.78, 0.6, 1, 0x827d73], [0.05, 0.16, -1.4, 0.62, 0.75, 0x746f65], [-0.5, 0.06, -1.32, 0.42, 0.7, 0x7d776c], [0.58, 0.06, -1.3, 0.44, 0.7, 0x6c675e]] as const) {
+      const r = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), std(c, 1)); r.scale.y = sy; r.position.set(x, y, z); r.rotation.y = x * 3 + z; r.castShadow = r.receiveShadow = true; g.add(r);
     }
     // ore heap (rust-brown)
     const ore = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.38, 8), std(0x7a4a30, 1));

@@ -75,7 +75,10 @@ export function drawEntw(dash: HTMLElement, v: EntwView | undefined, onAgent?: (
     `<div class="ecard"><h5>${T.projectsHead}</h5>` +
     (v.projects.length ? v.projects.map((p) => `<div><a data-entwgo="${p.id}" title="${T.flyTo}"><b>${esc(p.name)}</b></a> ${pct(p.progress)}</div><div class="ebar"><span style="width:${pct(p.progress)}"></span></div>${p.missing.length ? `<div class="dim">${T.missing(esc(p.missing.join(", ")))}</div>` : ""}`).join("") : `<div class="dim">${T.nothingBuilding}</div>`) +
     (v.built.length ? `<div style="margin-top:4px">${T.built}${v.built.map((b) => `<a data-entwgo="${b.id}" title="${T.flyTo}">${esc(b.name)}</a>` + (b.n > 1 ? ` ×${b.n}` : "")).join(" · ")}</div>` : "") +
-    (v.possible.length ? `<div class="dim" style="margin-top:4px">${T.possible}${v.possible.map((p) => `${esc(p.name)} (${p.taler} ${c})`).join(" · ")}</div>` : "") + `</div>` +
+    (v.possible.length ? `<div class="dim" style="margin-top:4px">${T.possible}${v.possible.map((p) => `${esc(p.name)} (${p.taler} ${c})`).join(" · ")}</div>` : "") +
+    (v.locked?.length ? `<div class="dim" style="margin-top:4px">${T.locked}</div>${v.locked.map((p) => `<div class="dim">· ${T.lockedNeeds(esc(p.name), esc(p.needs.join(" + ")))}</div>`).join("")}` : "") +
+    (v.roads ? `<div style="margin-top:4px">${T.roads(v.roads.grade, v.roads.pct, v.roads.muddy)}</div>` : "") +
+    (v.forest ? `<div>${T.forest(v.forest.stand, v.forest.young, v.forest.planted)}</div>` : "") + `</div>` +
     `<div class="ecard"><h5>${T.strangersHead}</h5>` +
     (vis ? `<div>${T.visitLine(esc(vis.name), esc(vis.from), vis.daysLeft)}</div>` +
       `<div>${T.guests} ${vis.ids.map((id) => `<a data-agent="${id}">●</a>`).join(" ")}${vis.wagons ? T.wagons(vis.wagons) : ""}</div>` +

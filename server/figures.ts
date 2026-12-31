@@ -768,7 +768,7 @@ export class Figures {
       }
       case "kuppeln": {
         const single = (x: Agent) => !x.spouse || !this.ag(x.spouse);
-        const cands = ad.filter((x) => single(x) && s.age(x) >= 18 && s.age(x) < 45 && x.info.job !== "priest" && !this.byId.has(x.info.id));
+        const cands = ad.filter((x) => single(x) && s.age(x) >= 18 && s.age(x) < 45 && x.info.job !== "priest" && x.info.job !== "monk" && !this.byId.has(x.info.id));
         const men = cands.filter((x) => x.info.sex === "m"), women = cands.filter((x) => x.info.sex === "f");
         if (men.length && women.length && r.chance(0.65)) {
           const m = r.pick(men);
@@ -800,7 +800,7 @@ export class Figures {
   private nonsenseDone(a: Agent, what: string) {
     const s = this.s, r = this.r;
     const known = s.know.knownLaws();
-    const open = HYPS.filter((h) => h.truth && !known.has(h.id) && !a.ideas[h.id] && prereqsMet(h, s.discovered) && (s.entw?.isRipe(h.id) ?? true)); // [Development] only what the village is ready for
+    const open = HYPS.filter((h) => h.truth && !known.has(h.id) && !a.ideas[h.id] && (s.entw?.canThink(h) ?? prereqsMet(h, s.discovered)) && (s.entw?.isRipe(h.id) ?? true)); // [Development] only what the village is ready for
     const ad = this.adults(16).filter((x) => x !== a);
     if (open.length && r.chance(0.22)) {
       // nonsense, but by accident he stumbles onto something real

@@ -2,7 +2,7 @@
 import { chromium } from "playwright";
 import { tx } from "../shared/i18n.ts";
 // search term for a job title in the language of the world (THECITY_LANG); the second term is a proper name
-const JOB_TERM = tx({ en: "bailiff", de: "vogt" });
+const JOB_TERM = tx({ en: "bailiff", de: "vogt", pl: "bailiff" });
 const out = process.argv[2] ?? "/tmp/suche.png";
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });

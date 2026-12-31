@@ -89,14 +89,15 @@ export function buildBaustelle(c: BCtx, b: { construction?: number; stufe?: numb
     const n = Math.max(2, Math.round(6 * rafP));
     for (let i = 0; i < n; i++) {
       const x = -w / 2 + (i * w) / 5;
-      for (const sz of [-1, 1]) kit.add("timber", box(0.035, len, 0.035), { pos: [x, top + rise / 2, cz + sz * (d / 4 + 0.02)], rot: [sz * -Math.atan2(d / 2 + 0.1, rise), 0, 0], color: FRESH });
+      for (const sz of [-1, 1]) kit.add("timber", box(0.035, len, 0.035), { pos: [x, top + rise / 2, cz + sz * (d / 4 + 0.05)], rot: [sz * -Math.atan2(d / 2 + 0.1, rise), 0, 0], color: FRESH });
     }
     if (rafP > 0.4) kit.add("timber", box(w + 0.1, 0.05, 0.05), { pos: [0, top + rise, cz], color: TIMBER });
     const roofP = Math.max(0, Math.min(1, (p - 0.8) / 0.2));
     if (roofP > 0) {
       const key = stufe === 1 ? "thatch" as const : stufe >= 4 ? "slate" as const : "roof" as const;
-      const ang = Math.atan2(rise, d / 2 + 0.1);
-      kit.add(key, box(w + 0.2, 0.05, len * roofP), { pos: [0, top + (rise * roofP) / 2, cz - d / 2 - 0.1 + ((d / 2 + 0.1) * roofP) / 2], rot: [ang, 0, 0], color: stufe === 1 ? 0xb8a060 : stufe >= 4 ? 0x5e6a78 : 0xa0523a });
+      // both slopes are covered from the eaves up, lying on the rafters (the back slope rises towards +z, the front one towards -z)
+      const run = d / 2 + 0.1, ang = Math.atan2(rise, run), lift = 0.045;
+      for (const sz of [-1, 1]) kit.add(key, box(w + 0.2, 0.05, len * roofP), { pos: [0, top + (rise * roofP) / 2 + lift * Math.cos(ang), cz + sz * (run - (run * roofP) / 2 + lift * Math.sin(ang))], rot: [sz * ang, 0, 0], color: stufe === 1 ? 0xb8a060 : stufe >= 4 ? 0x5e6a78 : 0xa0523a });
     }
   }
   // ladder leaning against the frame
@@ -109,11 +110,11 @@ export function buildBaustelle(c: BCtx, b: { construction?: number; stufe?: numb
 }
 
 /** pole scaffold around a house that is being extended or renovated */
-export function addScaffold(c: BCtx, b: { construction?: number; stufe?: number; wohnen?: { ziel?: number } }, W: number, D: number) {
+export function addScaffold(c: BCtx, b: { construction?: number; stufe?: number; wohnen?: { ziel?: number } }, W: number, D: number, height?: number) {
   const { kit } = c;
   const p = Math.max(0, Math.min(1, b.construction ?? 0));
   const ziel = b.wohnen?.ziel ?? b.stufe ?? 2;
-  const h = ziel >= 4 ? 2.0 : ziel >= 3 ? 1.5 : 1.0;
+  const h = height ?? (ziel >= 4 ? 2.0 : ziel >= 3 ? 1.5 : 1.0);
   const w = W - 0.2, d = D - 0.25;
   const xs = [-w / 2, 0, w / 2];
   for (const x of xs) for (const sz of [-1, 1]) kit.add("timber", cyl(0.018, 0.022, h, 5), { pos: [x, h / 2, sz * d / 2], color: 0x9a7a50 });

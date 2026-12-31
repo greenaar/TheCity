@@ -141,6 +141,7 @@ function small(kind: Prop["kind"], season: Season, v: number): Sprite {
 
 export function propSprite(p: Prop, season: Season): Sprite {
   const v = Math.round(p.v * 3) / 3; // 4 variants per kind
+  if (p.g !== undefined && p.g < 0.7) return propSprite({ ...p, kind: "bush", g: undefined }, season); // [Forest] sapling
   const key = `${p.kind}|${season}|${v}`;
   let s = propCache.get(key);
   if (!s) {

@@ -94,8 +94,12 @@ const en = {
   // ------------------------------------------------------------ works (upkeep, decay, repair)
   dramaBau: { brunnen: "Well", kornspeicher: "Granary", bruecke: "Bridge", palisade: "Palisade" } as Record<string, string>,
   theFallback: { palisade: "The palisade", brunnen: "The well", bruecke: "The bridge", kornspeicher: "The granary" } as Record<string, string>,
+  fieldsWork: "Fields",
+  fieldsThe: "The farmland",
   decay: {
+    felder: "The soil is exhausted, the furrows are overgrown and full of stones.",
     laternen: "Many lanterns stay dark at night, the tallow has run out.",
+    schotterwege: "Rain has washed the gravel off the tracks, and deep ruts hold the water.",
     steinwege: "Grass grows between the paving stones, and potholes fill with water.",
     stadtmauer: "Stones crumble from the wall, and one gate is missing its bar.",
     wasserleitung: "The clay pipes leak, only a trickle reaches the well.",
@@ -115,6 +119,7 @@ const en = {
   upkeepMissed: (names: string[]) => `The treasury is empty: the council cannot pay upkeep for ${names.slice(0, 3).join(", ")}${names.length > 3 ? " and other works" : ""} this month. Nothing will be mended.`,
   upkeepMissedLog: (n: number) => `No upkeep for ${n} works`,
   stormCause: "The storm has",
+  floodCause: "The flood has",
   damageCauses: ["Frost has", "A squall has", "Age has", "Floods and rain have"],
   damage: (cause: string, the: string, decay: string) => `${cause} damaged ${low(the)}: ${decay}`,
   damageLog: (name: string, pct: number) => `Damage: ${name} (condition ${pct} %)`,
@@ -127,6 +132,19 @@ const en = {
     lage: `Condition: ${pct} %. ${decay} The treasury holds ${treasury} coins.`,
   }),
   repairRejectedLog: (id: string) => `Repair rejected: ${id}`,
+  ausbauMotion: (the: string, lvl: number, cost: number, pct: number, treasury: number) => ({
+    title: `Should ${low(the)} be extended (level ${lvl + 1}) for ${cost} coins?`,
+    yes: "It will be extended", no: "It stays as it is",
+    lage: `Condition: ${pct} %. The treasury holds ${treasury} coins. Level ${lvl + 1} makes ${low(the)} serve the village better.`,
+  }),
+  ausbauRejectedLog: (id: string) => `Extension rejected: ${id}`,
+  ausbauNoMoney: "But the treasury cannot cover it – the extension must wait.",
+  ausbauMaxed: "It is already as well built as it can be.",
+  ausbauLog: (name: string, lvl: number, cost: number) => `Extended to level ${lvl}: ${name} (${cost} coins)`,
+  ausbauStory: (the: string, lvl: number) => `Craftsmen extend ${low(the)} (level ${lvl}) – it serves the village better now.`,
+  ausbauBegun: (the: string, lvl: number, cost: number, days: number) => `Craftsmen set to work and extend ${low(the)} to level ${lvl} (${cost} coins). It will take about ${days} days.`,
+  ausbauDone: (the: string, lvl: number, cost: number) => `Craftsmen set to work and extend ${low(the)} to level ${lvl} (${cost} coins).`,
+  ausbauChron: (the: string, lvl: number) => `By heaven's will craftsmen extend ${low(the)} to level ${lvl} – it serves the village better.`,
 
   // ------------------------------------------------------------ liege lord
   reasonBase: "the Martinmas rent",
@@ -236,6 +254,10 @@ const en = {
     `Consumer goods: the people bought for ${total} coins (${caravans} from caravans, ${grocer} from the grocer); ${scarcePct} % of the household stocks are running short${habits.length ? `; habits: ${habits.map((g) => `${lc(g.name)} ${g.n}`).join(", ")}` : ""}`,
   reportBad: (items: { name: string; pct: number }[]) => `Poor condition: ${items.map((a) => `${a.name} ${a.pct} %`).join(", ")}`,
   reportOpenRent: (lordName: string, amount: number, soldiers: number) => `Rent still owed to the ${lordName}: ${amount} coins${soldiers ? `, ${soldiers} men-at-arms billeted` : ""}`,
+  // [God pair] positive counterparts: the lord remits the debt / the council's works are repaired
+  erlass: (lordName: string, amount: number) => `${lordName} remits the debt of ${amount} coins: the bailiff packs up his papers and the village breathes freely.`,
+  erlassQuiet: (lordName: string) => `${lordName} is in a giving mood and grants the village his favour.`,
+  repariert: (n: number) => n ? `The council's works are restored by a wonder (${n} repaired): walls, roofs and beams stand sound again.` : "Nothing needs mending – a blessing of care rests on the council's works.",
 };
 
 const de: typeof en = {
@@ -313,8 +335,12 @@ const de: typeof en = {
 
   dramaBau: { brunnen: "Brunnen", kornspeicher: "Kornspeicher", bruecke: "Brücke", palisade: "Palisade" },
   theFallback: { palisade: "Die Palisade", brunnen: "Der Brunnen", bruecke: "Die Brücke", kornspeicher: "Der Kornspeicher" },
+  fieldsWork: "Felder",
+  fieldsThe: "Die Feldflur",
   decay: {
+    felder: "Der Boden ist ausgelaugt, die Furchen sind verunkrautet und voller Steine.",
     laternen: "Viele Laternen bleiben nachts dunkel, das Talg ist ausgegangen.",
+    schotterwege: "Der Regen hat den Schotter von den Gleisen geschwemmt, tiefe Furchen halten das Wasser.",
     steinwege: "Zwischen den Pflastersteinen wächst Gras, Schlaglöcher füllen sich mit Wasser.",
     stadtmauer: "Aus der Mauer bröckeln Steine, an einem Tor fehlt der Riegel.",
     wasserleitung: "Die Tonröhren sind undicht, am Brunnen kommt nur ein Rinnsal an.",
@@ -334,6 +360,7 @@ const de: typeof en = {
   upkeepMissed: (names) => `Die Kasse ist leer: Für ${names.slice(0, 3).join(", ")}${names.length > 3 ? " und anderes" : ""} kann der Rat diesen Monat keinen Unterhalt zahlen. Es wird nichts ausgebessert.`,
   upkeepMissedLog: (n) => `Kein Unterhalt für ${n} Bauten`,
   stormCause: "Der Sturm hat",
+  floodCause: "Die Flut hat",
   damageCauses: ["Der Frost hat", "Ein Unwetter hat", "Das Alter hat", "Hochwasser und Regen haben"],
   damage: (cause, the, decay) => `${cause} ${deDative(the)} zugesetzt: ${decay}`,
   damageLog: (name, pct) => `Schaden: ${name} (Zustand ${pct} %)`,
@@ -346,6 +373,19 @@ const de: typeof en = {
     lage: `Zustand: ${pct} %. ${decay} In der Kasse liegen ${treasury} Taler.`,
   }),
   repairRejectedLog: (id) => `Reparatur abgelehnt: ${id}`,
+  ausbauMotion: (the, lvl, cost, pct, treasury) => ({
+    title: `Soll ${deLow(the)} für ${cost} Taler ausgebaut werden (Stufe ${lvl + 1})?`,
+    yes: "Es wird ausgebaut", no: "Es bleibt, wie es ist",
+    lage: `Zustand: ${pct} %. In der Kasse liegen ${treasury} Taler. Stufe ${lvl + 1} lässt ${deLow(the)} dem Dorf besser dienen.`,
+  }),
+  ausbauRejectedLog: (id) => `Ausbau abgelehnt: ${id}`,
+  ausbauNoMoney: "Doch die Kasse reicht nicht – der Ausbau muss warten.",
+  ausbauMaxed: "Es ist bereits so gut gebaut, wie es sein kann.",
+  ausbauLog: (name, lvl, cost) => `Ausgebaut auf Stufe ${lvl}: ${name} (${cost} Taler)`,
+  ausbauStory: (the, lvl) => `Handwerker bauen ${deLow(the)} aus (Stufe ${lvl}) – es dient dem Dorf nun besser.`,
+  ausbauBegun: (the, lvl, cost, days) => `Handwerker machen sich an die Arbeit und bauen ${deLow(the)} auf Stufe ${lvl} aus (${cost} Taler). Es wird etwa ${days} Tage dauern.`,
+  ausbauDone: (the, lvl, cost) => `Handwerker machen sich an die Arbeit und bauen ${deLow(the)} auf Stufe ${lvl} aus (${cost} Taler).`,
+  ausbauChron: (the, lvl) => `Durch himmlischen Willen wird ${deLow(the)} auf Stufe ${lvl} ausgebaut – es dient dem Dorf besser.`,
 
   reasonBase: "den Martinszins",
   reasonMistrust: "den Martinszins – wegen der letzten Pfändung ein Viertel mehr",
@@ -452,6 +492,9 @@ const de: typeof en = {
     `Verbrauchsgüter: Die Leute kauften für ${total} Taler (${caravans} bei Karawanen, ${grocer} beim Krämer); ${scarcePct} % der Vorräte in den Häusern sind knapp${habits.length ? `; Gewohnheiten: ${habits.map((g) => `${g.name} ${g.n}`).join(", ")}` : ""}`,
   reportBad: (items) => `Schlechter Zustand: ${items.map((a) => `${a.name} ${a.pct} %`).join(", ")}`,
   reportOpenRent: (lordName, amount, soldiers) => `Offener Zins an ${lordName}: ${amount} Taler${soldiers ? `, ${soldiers} Knechte einquartiert` : ""}`,
+  erlass: (lordName, amount) => `${lordName} erlässt dem Dorf die Schuld von ${amount} Talern – der Vogt packt seine Papiere ein, und alle atmen auf.`,
+  erlassQuiet: (lordName) => `${lordName} ist heute mild gestimmt und erweist dem Dorf seine Gunst.`,
+  repariert: (n) => n ? `Ein Wunder setzt die Anlagen des Rats instand (${n} ausgebessert): Mauern, Dächer und Balken stehen wieder fest.` : "Nichts ist zu richten – ein Segen der Pflege ruht auf den Anlagen des Rats.",
 };
 
 function deGen(l: LordRef) { return `des ${deRank(l)} von ${l.seat}`; }
@@ -536,9 +579,13 @@ const pl: typeof en = {
 
   dramaBau: { brunnen: "Studnia", kornspeicher: "Spichlerz", bruecke: "Most", palisade: "Palisada" } as Record<string, string>,
   theFallback: { palisade: "Palisada", brunnen: "Studnia", bruecke: "Most", kornspeicher: "Spichlerz" } as Record<string, string>,
+  fieldsWork: "Pola",
+  fieldsThe: "Ziemia uprawna",
 
   decay: {
+    felder: "Ziemia jest wyjałowiona, bruzdy zarośnięte i pełne kamieni.",
     laternen: "Wiele latarni stoi nocą ciemnych, skończył się łój.",
+    schotterwege: "Deszcz zmył żwir z kolein, a głębokie bruzdy trzymają wodę.",
     steinwege: "Między kamieniami chodnika rośnie trawa, a dziury wypełnia woda.",
     stadtmauer: "Z muru kruszą się kamienie, przy jednej bramie brakuje rygla.",
     wasserleitung: "Gliniane rury przeciekają, do studni dociera tylko strużka.",
@@ -558,6 +605,7 @@ const pl: typeof en = {
   upkeepMissed: (names) => `Skarbiec jest pusty: na ${names.slice(0, 3).join(", ")}${names.length > 3 ? " i inne budowle" : ""} rada nie może w tym miesiącu zapłacić utrzymania. Nic nie zostanie naprawione.`,
   upkeepMissedLog: (n) => `Brak utrzymania dla ${n} budowli`,
   stormCause: "Burza",
+  floodCause: "Powódź",
   damageCauses: ["Mróz", "Gwałtowna ulewa", "Wiek", "Powódź i deszcze"],
   damage: (cause, the, decay) => `${cause} uszkodził ${the.toLowerCase()}: ${decay}`,
   damageLog: (name, pct) => `Szkoda: ${name} (stan ${pct} %)`,
@@ -570,6 +618,19 @@ const pl: typeof en = {
     lage: `Stan: ${pct} %. ${decay} W skarbcu jest ${treasury} ${talar(treasury)}.`,
   }),
   repairRejectedLog: (id) => `Naprawa odrzucona: ${id}`,
+  ausbauMotion: (the, lvl, cost, pct, treasury) => ({
+    title: `Czy rozbudować: ${the.toLowerCase()} za ${cost} ${talar(cost)} (poziom ${lvl + 1})?`,
+    yes: "Tak – rozbudować", no: "Nie – zostawić, jak jest",
+    lage: `Stan: ${pct} %. W skarbcu jest ${treasury} ${talar(treasury)}. Poziom ${lvl + 1} sprawi, że ${the.toLowerCase()} będzie służyć wsi lepiej.`,
+  }),
+  ausbauRejectedLog: (id) => `Rozbudowa odrzucona: ${id}`,
+  ausbauNoMoney: "Ale skarbiec tego nie udźwignie – rozbudowa musi poczekać.",
+  ausbauMaxed: "Jest już zbudowane tak dobrze, jak tylko można.",
+  ausbauLog: (name, lvl, cost) => `Rozbudowano do poziomu ${lvl}: ${name} (${cost} ${talar(cost)})`,
+  ausbauStory: (the, lvl) => `Rzemieślnicy biorą się do pracy: ${the.toLowerCase()} (poziom ${lvl}) – służy teraz wsi lepiej.`,
+  ausbauBegun: (the, lvl, cost, days) => `Rzemieślnicy biorą się do pracy: ${the.toLowerCase()} – rozbudowa do poziomu ${lvl} (${cost} ${talar(cost)}). Potrwa to około ${days} dni.`,
+  ausbauDone: (the, lvl, cost) => `Rzemieślnicy biorą się do pracy: ${the.toLowerCase()} zostaje rozbudowana do poziomu ${lvl} (${cost} ${talar(cost)}).`,
+  ausbauChron: (the, lvl) => `Z woli nieba ${the.toLowerCase()} zostaje rozbudowana do poziomu ${lvl} – służy wsi lepiej.`,
 
   reasonBase: "czynsz Świętomartiński",
   reasonMistrust: "czynsz Świętomartiński – o ćwierć więcej za ostatnią zajmę",
@@ -676,6 +737,9 @@ const pl: typeof en = {
     `Towary codziennego użytku: ludzie kupili za ${total} talarów (${caravans} od karawan, ${grocer} u kramarza); ${scarcePct} % zapasów w domach jest na wyczerpaniu${habits.length ? `; przyzwyczajenia: ${habits.map((g) => `${g.name.toLowerCase()} ${g.n}`).join(", ")}` : ""}`,
   reportBad: (items) => `Zły stan: ${items.map((a) => `${a.name} ${a.pct} %`).join(", ")}`,
   reportOpenRent: (lordName, amount, soldiers) => `Niezapłacony czynsz dla ${lordName}: ${amount} talarów${soldiers ? `, ${soldiers} zbrojnych zakwaterowanych` : ""}`,
+  erlass: (lordName, amount) => `${lordName} darowuje wsi dług ${amount} talarów – włodarz zbiera papiery, a wszyscy oddychają z ulgą.`,
+  erlassQuiet: (lordName) => `${lordName} jest dziś łaskawie usposobiony i okazuje wsi swoją przychylność.`,
+  repariert: (n) => n ? `Cud przywraca porządek w obiektach rady (${n} naprawiono): mury, dachy i belki znów stoją mocno.` : "Nic nie wymaga naprawy – błogosławiona troska spoczywa na obiektach rady.",
 };
 
 function hrabia(l: LordRef) { return `${l.title} ${l.seat}`; }

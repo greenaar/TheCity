@@ -2,7 +2,7 @@
 import { tx } from "../../shared/i18n.ts";
 
 /** how a feud was settled (see Drama.reconcile) */
-export type Recon = "time" | "hardship" | "also" | "priest" | "friend" | "grudge";
+export type Recon = "court" | "family" | "time" | "hardship" | "also" | "priest" | "friend" | "grudge" | "god";
 /** why a new priest comes */
 export type PriestReason = "alter" | "abgesetzt" | "vakant" | "gott";
 
@@ -62,30 +62,21 @@ const en = {
   granarySaves: "The granary saves part of the stores – it could have been worse.",
 
   // feuds
-  slightStory: (x: string, y: string, why: string) => `${x} feels slighted by ${y}${why}.`,
   slightMem: (y: string, why: string) => `${y} has slighted me${why}.`,
-  feudStory: (a: string, b: string, why: string, again: boolean) => again
-    ? `The feud between ${a} and ${b} flares up again${why} – the oath sworn before the village court is forgotten.`
-    : `${a} and ${b} are now in open feud${why}. They keep out of each other's way.`,
   feudMem: (o: string) => `I am at feud with ${o}.`,
   brawlWalk: "storms off in a rage",
   brawlDo: (o: string) => `gets into a scuffle with ${o}`,
   hurt: ["a black eye", "a split brow", "a broken nose", "a sprained hand", "bruises"],
-  brawlStory: (a: string, b: string, loser: string, hurt: string, tavern: string | undefined, why: string | undefined) =>
-    `Brawl${tavern ? " outside " + tavern : ""}: ${a} and ${b} come to blows${why ? " – it began" + why : ""}. ${loser} comes away with ${hurt}.`,
   brawlMemLose: (win: string, hurt: string) => `${win} beat me up (${hurt}).`,
   brawlMemWin: (lose: string) => `I got into a fight with ${lose}.`,
-  incidents: (y: string) => [`insults ${y} in the open street`, `spits at ${y}'s feet`, `spreads vile gossip about ${y}`, `snubs ${y} in front of everyone`],
-  incidentStory: (x: string, what: string) => `${x} ${what}.`,
   reconLage: (hard: string, soft: string, why: string, mediator?: string) => `${hard} is at feud with ${soft}${why}.${mediator ? ` ${mediator} wants to mediate.` : ""}`,
   reconInstr: (hard: string, soft: string) => `Is ${hard} ready to make peace with ${soft}?`,
   reconYes: "offers a hand",
   reconNo: "remains unforgiving",
-  mediationFailed: (m: string, hard: string, soft: string) => `${m} tries to mediate between ${hard} and ${soft} – in vain.`,
   reconMem: (y: string) => `I have made peace with ${y}.`,
-  reconciled: (a: string, b: string, how: Recon, who?: string) => {
-    const pre = how === "time" ? "Time heals all wounds: " : how === "hardship" ? "Misfortune binds people together: " : how === "priest" ? `Through the mediation of Father ${who}, ` : how === "friend" ? `At ${who}'s urging, ` : how === "grudge" ? "After long resentment, " : "";
-    return how === "also" ? `${a} and ${b}, too, shake hands – the feud is settled.` : `${pre}${a} and ${b} shake hands – the feud is settled.`;
+  reconciled: (a: string, b: string, how: Recon, who: string | undefined, end: string) => {
+    const pre = how === "time" ? "Time heals all wounds: " : how === "hardship" ? "Misfortune binds people together: " : how === "priest" ? `Through the mediation of Father ${who}, ` : how === "friend" ? `At ${who}'s urging, ` : how === "court" ? "After the verdict of the village court " : how === "family" ? `${who} has kept the family together: ` : how === "grudge" ? "After long resentment, " : how === "god" ? "By heaven's will: " : "";
+    return how === "also" ? `${a} and ${b}, too, shake hands${end}` : `${pre}${a} and ${b} shake hands${end}`;
   },
 
   // theft
@@ -111,8 +102,6 @@ const en = {
   chair: (n: string, isPriest: boolean) => `Village court, presided over by ${isPriest ? "Father " : ""}${n}`,
   courtWalk: "goes to the village court",
   courtDo: "stands before the village court",
-  feudVerdict: (chair: string, a: string, b: string, fine: number) => `${chair}: ${a} and ${b} must each pay ${coin(fine)} in atonement into the village treasury and swear to keep the peace.`,
-  banishMotion: (chair: string, a: string) => `${chair}: ${a} has been caught stealing not for the first time. The village council is to decide on banishment.`,
   courtOpts: (fine: number, b?: string) => ({
     strafe: `A fine of ${coin(fine)} into the village treasury`,
     pranger: "A morning in the pillory on the village square",
@@ -137,6 +126,7 @@ const en = {
   feudsLine: (list: string) => "at feud with " + list,
 
   // economy
+  levyRests: (treasury: number) => `With ${coin(treasury)} in the village treasury the council waives the weekly levy until money is needed again.`,
   levyStory: (sum: number, treasury: number) => `The weekly levy brings ${coin(sum)} into the village treasury (now ${coin(treasury)}).`,
   reliefStory: (n: number, each: number) => `From the village treasury, ${n} of the poor receive ${coin(each)} and bread each.`,
   projectDone: (the: string, benefit: string) => `Done: ${the} is finished – ${benefit}.`,
@@ -150,6 +140,7 @@ const en = {
 
   // fire
   firePrevented: (h: string) => `Fire in ${h}! The night watch raises the alarm in time – the flames are out before they reach the roof.`,
+  fireEngine: (h: string) => `Fire in ${h}! Two people run up with the fire engine, one pumps, one aims, and the flames give in. The house is wet, but it is a house.`,
   fireMem: (lost: number) => `Our house has burned down. ${lost ? `${coin(lost)} went up in smoke.` : ""}`,
   fireHelpWalk: (h: string) => `rushes to the burning ${h}`,
   fireHelpDo: "hauls buckets of water to the fire",
@@ -184,6 +175,15 @@ const en = {
   floodDo: "shovels mud and stacks sandbags",
   floodRepair: " The village treasury pays 60 coins for the new mill wheel.",
   floodStory: (loss: number, repair: string) => `Flood! The river has burst its banks, fields are buried in mud, the mill wheel is smashed. ${loss} stores have spoiled.${repair}`,
+  // [God pair] the positive counterparts of the negative drama events
+  houseRebuilt: (h: string) => `A house rises from the ashes: ${h} stands rebuilt, and its family comes home.`,
+  hearthBless: "A quiet blessing rests on every hearth: no house stands in ruins tonight.",
+  floodSilt: "The floodwaters recede: the mill wheel turns again and fertile silt enriches the fields.",
+  repent: (t: string, v: string, amount: number) => `${t} can no longer bear the guilt: the stolen ${coin(amount)} return to ${v}, and ${t} asks for forgiveness.`,
+  almStory: (giver: string, poor: string, amount: number) => `${giver} has a change of heart and gives ${coin(amount)} to the poor ${poor}.`,
+  taxRelief: (n: number, each: number) => `The liege lord remits the dues: ${n} household${n === 1 ? "" : "s"} in need ${n === 1 ? "receives" : "receive"} ${coin(each)} in alms, and the village breathes again.`,
+  unitySermon: (pr: string | undefined, p: string | undefined) => pr && p ? `Father ${pr} and the wandering preacher ${p} find common ground: the parish is reconciled and at peace.` : pr ? `Father ${pr} preaches unity, and the parish closes ranks in peace.` : `The village stands united in faith.`,
+  peaceRest: "Peace rests on the village: no quarrel divides the families tonight.",
 
   // traders
   tradersMem: (g: string, spend: number) => `Bought ${g} from the travelling traders (${coin(spend)}).`,
@@ -338,30 +338,21 @@ const de: typeof en = {
   plagueOver: (pr) => `Die Seuche ist überstanden! ${pr ? `Pfarrer ${pr} hält einen Dankgottesdienst, ` : ""}das ganze Dorf atmet auf.`,
   granarySaves: "Der Kornspeicher rettet einen Teil der Vorräte – es hätte schlimmer kommen können.",
 
-  slightStory: (x, y, why) => `${x} fühlt sich von ${y} gekränkt${why}.`,
   slightMem: (y, why) => `${y} hat mich gekränkt${why}.`,
-  feudStory: (a, b, why, again) => again
-    ? `Die Fehde zwischen ${a} und ${b} flammt wieder auf${why} – der Schwur vor dem Dorfgericht ist vergessen.`
-    : `Zwischen ${a} und ${b} herrscht nun offene Fehde${why}. Sie gehen einander aus dem Weg.`,
   feudMem: (o) => `Ich liege in Fehde mit ${o}.`,
   brawlWalk: "stürmt wütend los",
   brawlDo: (o) => `gerät mit ${o} aneinander`,
   hurt: ["ein blaues Auge", "eine Platzwunde", "eine gebrochene Nase", "eine verstauchte Hand", "Prellungen"],
-  brawlStory: (a, b, loser, hurt, tavern, why) =>
-    `Handgreiflichkeit${tavern ? " vor dem " + tavern : ""}: ${a} und ${b} prügeln sich${why ? " – es ging" + why : ""}. ${loser} trägt ${hurt} davon.`,
   brawlMemLose: (win, hurt) => `${win} hat mich verprügelt (${hurt}).`,
   brawlMemWin: (lose) => `Habe mich mit ${lose} geprügelt.`,
-  incidents: (y) => [`beschimpft ${y} auf offener Straße`, `spuckt vor ${y} aus`, `verbreitet üble Nachrede über ${y}`, `lässt ${y} vor allen Leuten stehen`],
-  incidentStory: (x, what) => `${x} ${what}.`,
   reconLage: (hard, soft, why, mediator) => `${hard} liegt mit ${soft} in Fehde${why}.${mediator ? ` ${mediator} will vermitteln.` : ""}`,
   reconInstr: (hard, soft) => `Ist ${hard} bereit, sich mit ${soft} zu versöhnen?`,
   reconYes: "reicht die Hand",
   reconNo: "bleibt unversöhnlich",
-  mediationFailed: (m, hard, soft) => `${m} versucht zwischen ${hard} und ${soft} zu vermitteln – vergeblich.`,
   reconMem: (y) => `Habe mich mit ${y} versöhnt.`,
-  reconciled: (a, b, how, who) => {
-    const hw = how === "time" ? "Die Zeit heilt alle Wunden:" : how === "hardship" ? "Das Unglück schweißt zusammen:" : how === "also" ? "Auch" : how === "priest" ? `Durch Vermittlung von Pfarrer ${who}` : how === "friend" ? `Auf Zureden von ${who}` : "Nach langem Groll";
-    return `${hw.endsWith(":") ? `${hw} ${a} und ${b} reichen sich` : `${hw} reichen sich ${a} und ${b}`} die Hand – die Fehde ist beigelegt.`;
+  reconciled: (a, b, how, who, end) => {
+    const hw = how === "time" ? "Die Zeit heilt alle Wunden:" : how === "hardship" ? "Das Unglück schweißt zusammen:" : how === "also" ? "Auch" : how === "priest" ? `Durch Vermittlung von Pfarrer ${who}` : how === "friend" ? `Auf Zureden von ${who}` : how === "court" ? "Nach dem Spruch des Dorfgerichts" : how === "family" ? `${who} hält die Familie zusammen:` : how === "god" ? "Durch höhere Fügung:" : "Nach langem Groll";
+    return `${hw.endsWith(":") ? `${hw} ${a} und ${b} reichen sich` : `${hw} reichen sich ${a} und ${b}`} die Hand${end}`;
   },
 
   theftWhat: (hungry, baker, amount) => hungry ? (baker ? "Brot aus der Backstube" : "Vorräte aus der Speisekammer") : `${amount} Taler`,
@@ -385,8 +376,6 @@ const de: typeof en = {
   chair: (n, isPriest) => `Dorfgericht unter Vorsitz von ${isPriest ? "Pfarrer " : ""}${n}`,
   courtWalk: "geht zum Dorfgericht",
   courtDo: "steht vor dem Dorfgericht",
-  feudVerdict: (chair, a, b, fine) => `${chair}: ${a} und ${b} müssen je ${fine} Taler Sühne in die Gemeinschaftskasse zahlen und schwören, Frieden zu halten.`,
-  banishMotion: (chair, a) => `${chair}: ${a} ist nicht zum ersten Mal beim Stehlen erwischt worden. Der Dorfrat soll über eine Verbannung entscheiden.`,
   courtOpts: (fine, b) => ({
     strafe: `Buße von ${fine} Talern in die Gemeinschaftskasse`,
     pranger: "Einen Vormittag an den Pranger auf dem Dorfplatz",
@@ -409,6 +398,7 @@ const de: typeof en = {
   repLine: (word, v) => `Ruf im Dorf: ${word} (${v})`,
   feudsLine: (list) => "in Fehde mit " + list,
 
+  levyRests: (treasury) => `Mit ${treasury} Talern in der Gemeinschaftskasse erlässt der Rat die Wochenabgabe, bis wieder Geld gebraucht wird.`,
   levyStory: (sum, treasury) => `Die Wochenabgabe bringt ${sum} Taler in die Gemeinschaftskasse (jetzt ${treasury} Taler).`,
   reliefStory: (n, each) => `Aus der Gemeinschaftskasse bekommen ${n} Arme je ${each} Taler und Brot.`,
   projectDone: (the, benefit) => `Geschafft: ${the} ist fertig – ${benefit}.`,
@@ -421,6 +411,7 @@ const de: typeof en = {
   boundaryWhy: " um den Acker am Bach",
 
   firePrevented: (h) => `Feuer in ${h}! Die Nachtwache schlägt rechtzeitig Alarm – die Flammen sind gelöscht, bevor sie das Dach erreichen.`,
+  fireEngine: (h) => `Feuer in ${h}! Zwei Leute rennen mit der Feuerspritze herbei, jemand pumpt, jemand zielt, und die Flammen geben auf. Das Haus ist nass, aber es ist ein Haus.`,
   fireMem: (lost) => `Unser Haus ist abgebrannt. ${lost ? `${lost} Taler sind verbrannt.` : ""}`,
   fireHelpWalk: (h) => `eilt zum brennenden ${h}`,
   fireHelpDo: "schleppt Wassereimer zum Feuer",
@@ -453,6 +444,15 @@ const de: typeof en = {
   floodDo: "schaufelt Schlamm und stapelt Sandsäcke",
   floodRepair: " Die Gemeinschaftskasse zahlt 60 Taler für das neue Mühlrad.",
   floodStory: (loss, repair) => `Hochwasser! Der Fluss ist über die Ufer getreten, Felder sind verschlammt, das Mühlrad ist zerschlagen. ${loss} Vorräte sind verdorben.${repair}`,
+  // [God pair] the positive counterparts of the negative drama events
+  houseRebuilt: (h) => `Ein Haus ersteht aus der Asche: ${h} ist wieder aufgebaut, und die Familie kehrt heim.`,
+  hearthBless: "Ein stiller Segen ruht auf jedem Herd: Kein Haus liegt heute Nacht in Trümmern.",
+  floodSilt: "Das Hochwasser weicht: Das Mühlrad dreht sich wieder, und fruchtbarer Schlamm bereichert die Felder.",
+  repent: (t, v, amount) => `${t} erträgt die Schuld nicht länger: Die gestohlenen ${amount} Taler kehren zu ${v} zurück, und ${t} bittet um Vergebung.`,
+  almStory: (g, p, amount) => `${g} hat einen Sinneswandel und gibt dem armen ${p} ${amount} Taler.`,
+  taxRelief: (n, each) => `Der Landesherr erlässt die Abgaben: ${n} Haushalt${n === 1 ? "" : "e"} in Not erhält${n === 1 ? "" : "en"} ${each} Taler als Almosen, und das Dorf atmet auf.`,
+  unitySermon: (pr, p) => pr && p ? `Pfarrer ${pr} und der Wanderprediger ${p} finden zueinander: Die Gemeinde ist versöhnt und im Frieden.` : pr ? `Pfarrer ${pr} predigt Einheit, und die Gemeinde schließt Frieden.` : `Das Dorf steht geeint im Glauben.`,
+  peaceRest: "Friede ruht auf dem Dorf: Keine Fehde entzweit heute Nacht die Familien.",
 
   tradersMem: (g, spend) => `Habe beim Händlerzug ${g} gekauft (${spend} Taler).`,
   tradersWalk: "eilt zu den Händlern",
@@ -606,30 +606,21 @@ const pl: typeof en = {
   plagueOver: (pr) => `Zaraza minęła! ${pr ? `Pastor ${pr} odprawia dziękczynne nabożeństwo i ` : ""}cała wieś odetchnęła z ulgą.`,
   granarySaves: "Spichlerz ratuje część zapasów – mogło być gorzej.",
 
-  slightStory: (x, y, why) => `${x} czuje się urażony przez ${y}${why}.`,
   slightMem: (y, why) => `Obrażono mnie przez ${y}${why}.`,
-  feudStory: (a, b, why, again) => again
-    ? `Waśń między ${a} a ${b} znów wybucha${why} – przysięga złożona przed sądem wiejskim została zapomniana.`
-    : `${a} i ${b} są teraz w otwartej waśni${why}. Trzymają się z daleka.`,
   feudMem: (o) => `Jestem w waśni z ${o}.`,
   brawlWalk: "z furią wybiega",
   brawlDo: (o) => `szarpie się z ${o}`,
   hurt: ["podbite oko", "rozciętą brew", "złamany nos", "skręconą rękę", "siniaki"],
-  brawlStory: (a, b, loser, hurt, tavern, why) =>
-    `Bijatyka${tavern ? " przed " + tavern : ""}: ${a} i ${b} biją się${why ? " – poszło o" + why : ""}. ${loser} ma ${hurt}.`,
   brawlMemLose: (win, hurt) => `Oberwano mi od ${win} (${hurt}).`,
   brawlMemWin: (lose) => `Doszło do bijatyki z ${lose}.`,
-  incidents: (y) => [`obraża ${y} na otwartej ulicy`, `pluje ${y} pod nogi`, `rozsiewa jadowite plotki o ${y}`, `ignoruje ${y} na oczach wszystkich`],
-  incidentStory: (x, what) => `${x} ${what}.`,
   reconLage: (hard, soft, why, mediator) => `${hard} jest w waśni z ${soft}${why}.${mediator ? ` ${mediator} chce pośredniczyć.` : ""}`,
   reconInstr: (hard, soft) => `Czy ${hard} jest gotów pogodzić się z ${soft}?`,
   reconYes: "wyciąga rękę",
   reconNo: "pozostaje nieprzejednany",
-  mediationFailed: (m, hard, soft) => `${m} próbuje pośredniczyć między ${hard} a ${soft} – na próżno.`,
   reconMem: (y) => `Pogodzono się z ${y}.`,
-  reconciled: (a, b, how, who) => {
-    const pre = how === "time" ? "Czas leczy wszystkie rany: " : how === "hardship" ? "Nieszczęście łączy ludzi: " : how === "priest" ? `Za sprawą pastora ${who}, ` : how === "friend" ? `Na namowę ${who}, ` : how === "grudge" ? "Po długim żalu, " : "";
-    return how === "also" ? `${a} i ${b} także podają sobie ręce – waśń zakończona.` : `${pre}${a} i ${b} podają sobie ręce – waśń zakończona.`;
+  reconciled: (a, b, how, who, end) => {
+    const pre = how === "time" ? "Czas leczy wszystkie rany: " : how === "hardship" ? "Nieszczęście łączy ludzi: " : how === "priest" ? `Za sprawą pastora ${who}, ` : how === "friend" ? `Na namowę ${who}, ` : how === "court" ? "Po wyroku sądu wiejskiego " : how === "family" ? `${who} dba o zgodę w rodzinie: ` : how === "grudge" ? "Po długim żalu, " : how === "god" ? "Za sprawą nieba: " : "";
+    return how === "also" ? `${a} i ${b} także podają sobie ręce${end}` : `${pre}${a} i ${b} podają sobie ręce${end}`;
   },
 
   theftWhat: (hungry, baker, amount) => hungry ? (baker ? "chleb z piekarni" : "zapasy ze spiżarni") : coinPl(amount),
@@ -653,8 +644,6 @@ const pl: typeof en = {
   chair: (n, isPriest) => `Sąd wiejski, przewodniczy: ${isPriest ? "pastor " : ""}${n}`,
   courtWalk: "idzie przed sąd wiejski",
   courtDo: "staje przed sądem wiejskim",
-  feudVerdict: (chair, a, b, fine) => `${chair}: ${a} i ${b} muszą każdy zapłacić ${coinPl(fine)} pokuty do wiejskiego skarbca i przysiąc, że będą zachowywać pokój.`,
-  banishMotion: (chair, a) => `${chair}: ${a} nie po raz pierwszy przyłapany na kradzieży. Rada wiejska ma zdecydować o wygnaniu.`,
   courtOpts: (fine, b) => ({
     strafe: `Grzywna ${coinPl(fine)} do wiejskiego skarbca`,
     pranger: "Poranek przy pręgierzu na placu wiejskim",
@@ -677,6 +666,7 @@ const pl: typeof en = {
   repLine: (word, v) => `Opinia we wsi: ${word} (${v})`,
   feudsLine: (list) => "w waśni z " + list,
 
+  levyRests: (treasury) => `W wiejskim skarbcu jest ${coinPl(treasury)}, więc rada zawiesza tygodniową składkę, dopóki znów nie będzie potrzeba pieniędzy.`,
   levyStory: (sum, treasury) => `Tygodniowa składka przynosi do wiejskiego skarbca ${coinPl(sum)} (teraz ${coinPl(treasury)}).`,
   reliefStory: (n, each) => `Ze skarbca wiejskiego ${n} ubogich dostaje po ${coinPl(each)} i chleb.`,
   projectDone: (the, benefit) => `Ukończono: ${the} – ${benefit}.`,
@@ -689,6 +679,7 @@ const pl: typeof en = {
   boundaryWhy: " o pole nad potokiem",
 
   firePrevented: (h) => `Pożar w ${h}! Straż nocna na czas podnosi alarm – płomienie zgaszono, zanim dotarły do dachu.`,
+  fireEngine: (h) => `Pożar w ${h}! Dwie osoby przybiegają z sikawką, jedna pompuje, druga celuje i płomienie się poddają. Dom jest mokry, ale wciąż jest domem.`,
   fireMem: (lost) => `Nasz dom spłonął. ${lost ? `Z dymem poszło ${coinPl(lost)}.` : ""}`,
   fireHelpWalk: (h) => `biegnie do płonącego ${h}`,
   fireHelpDo: "niesie wiadra z wodą do ognia",
@@ -721,6 +712,15 @@ const pl: typeof en = {
   floodDo: "odgarnia błoto i układa worki z piaskiem",
   floodRepair: " Wiejski skarbiec płaci 60 talarów za nowe koło młyńskie.",
   floodStory: (loss, repair) => `Powódź! Rzeka wylała z brzegów, pola zasypało błotem, koło młyńskie rozbite. Zepsuło się ${loss} zapasów.${repair}`,
+  // [God pair] the positive counterparts of the negative drama events
+  houseRebuilt: (h) => `Dom powstaje z popiołów: ${h} znów stoi odbudowany, a rodzina wraca do domu.`,
+  hearthBless: "Cichy błogosławiony pokój spoczywa na każdym palenisku: żaden dom nie leży tej nocy w gruzach.",
+  floodSilt: "Powódź opada: koło młyńskie znów się kręci, a żyzny muł wzbogaca pola.",
+  repent: (t, v, amount) => `${t} nie może już znieść winy: skradzione ${coinPl(amount)} wracają do ${v}, a ${t} prosi o wybaczenie.`,
+  almStory: (g, p, amount) => `${g} odmienia serce i daje biednemu ${p} ${coinPl(amount)}.`,
+  taxRelief: (n, each) => `Pan darowuje daniny: najubożsi dostają po ${coinPl(each)} jałmużny (${n} rodzin), a wieś oddycha z ulgą.`,
+  unitySermon: (pr, p) => pr && p ? `Ksiądz ${pr} i wędrowny kaznodzieja ${p} znajdują wspólny język: parafia jest pogodzona i w pokoju.` : pr ? `Ksiądz ${pr} głosi jedność, a parafia zawiera pokój.` : `Wieś trwa zjednoczona w wierze.`,
+  peaceRest: "Pokój spoczywa na wsi: żadna waśń nie dzieli dziś rodzin.",
 
   tradersMem: (g, spend) => `Kupiono ${g} od wędrownych kupców (${coinPl(spend)}).`,
   tradersWalk: "biegnie do kupców",

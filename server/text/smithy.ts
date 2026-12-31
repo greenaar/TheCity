@@ -9,7 +9,7 @@ const en = {
   tools: {
     farmer: "scythe", woodcutter: "axe", miner: "pickaxe", charcoaler: "shovel",
     miller: "mill pick", baker: "baker's peel", smith: "hammer & tongs", hunter: "bow & knife", weaver: "weaving comb", carpenter: "saw",
-    brickmaker: "brick mould", limeburner: "lime shovel", glassmaker: "blowpipe", tanner: "scraper",
+    brickmaker: "brick mould", limeburner: "lime shovel", glassmaker: "blowpipe", tanner: "scraper", forester: "planting spade",
   } as Record<string, string>,
   defaultTool: "pick",
   defaultToolName: "Tool",
@@ -115,7 +115,7 @@ const de: typeof en = {
   tools: {
     farmer: "Sense", woodcutter: "Axt", miner: "Keilhaue", charcoaler: "Schaufel",
     miller: "Mühlhaue", baker: "Backschieber", smith: "Hammer & Zange", hunter: "Bogen & Messer", weaver: "Webkamm", carpenter: "Säge",
-    brickmaker: "Ziegelform", limeburner: "Kalkschaufel", glassmaker: "Glaspfeife", tanner: "Schabeisen",
+    brickmaker: "Ziegelform", limeburner: "Kalkschaufel", glassmaker: "Glaspfeife", tanner: "Schabeisen", forester: "Pflanzspaten",
   },
   defaultTool: "Hacke",
   defaultToolName: "Werkzeug",
@@ -220,7 +220,7 @@ const pl: typeof en = {
   tools: {
     farmer: "kosa", woodcutter: "siekiera", miner: "kilof", charcoaler: "łopata",
     miller: "kilof młynarski", baker: "łopata piekarska", smith: "młot i kleszcze", hunter: "łuk i nóż", weaver: "grzebień tkacki", carpenter: "piła",
-    brickmaker: "forma do cegły", limeburner: "łopata wapiennicza", glassmaker: "szklarska dmuchawka", tanner: "skrobak",
+    brickmaker: "forma do cegły", limeburner: "łopata wapiennicza", glassmaker: "szklarska dmuchawka", tanner: "skrobak", forester: "szpadel",
   },
   defaultTool: "motyka",
   defaultToolName: "Narzędzie",

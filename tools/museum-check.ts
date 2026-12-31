@@ -1,0 +1,19 @@
+// Checks the museum: enough to show, exhibits, visits and guests, theft and forgery behind their gate, locks and the save (server/museum.ts).
+// Usage: bun run tools/museum-check.ts
+import "../server/config.ts";
+import { Sim } from "../server/sim.ts";
+const log = console.log; console.log = () => {};
+let fails = 0, c = Date.now(); const ok = (x: boolean, what: string) => { log(`  ${x ? "ok" : "FAIL"}: ${what}`); if (!x) fails++; };
+const run = (s: Sim, steps: number, each?: () => void) => { for (let i = 0; i < steps; i++) { s.advance(10, c += 1000); s.outbox.length = 0; each?.(); } };
+const gate = (s: Sim, g: string, v: () => number) => { const lv = s.reife.level.bind(s.reife); s.reife.level = (k) => (k === g ? v() : lv(k)); };
+const reload = (s: Sim) => { const z = new Sim(1); z.load(JSON.parse(JSON.stringify(s.save()))); return z; };
+const build = (s: Sim, id: string) => { const e = s.entw as any; s.treasury = Math.max(s.treasury, 9000); for (const g of ["bretter", "stein", "ziegel", "naegel", "eisen", "kalk", "glas", "werkzeug"]) s.economy.add(g, 900); e.projectVote(id, true); const p = e.projects.find((x: any) => x.id === id); if (p) { p.miss = {}; e.finishProject(p); } return p; };
+/** jump to a day of the year, at an hour, without living through the time between */
+const day = (s: Sim, doy: number, h = 0) => { const d = s.dayAbs(), y = Math.floor(d / 360) + (d % 360 >= doy ? 1 : 0); s.T = (y * 360 + doy) * 1440 + h * 60; (s as any).lastDay = s.dayAbs(); };
+const town = (s: Sim) => { s.nachbarn.towns.push({ id: "t1", name: "Testing", side: "east", days: 2, cheap: "korn", dear: "tuch", base: "korn", until: 1e9, stance: 0.2, since: 0, trades: 0, people: [], asked: {} } as any); };
+const told = (s: Sim, n: number) => s.chronicle.length > n;
+const s = new Sim(9); s.initFresh(); run(s, 60); const k = s.museum as any; let open = 0; gate(s, "museum", () => open); ok(!k.ready() && (s.entw as any).waitsFor("museum") !== undefined, "nothing to show yet, so no museum"); s.erfinder.made.push({ id: "kite", by: "Ada", day: 1 }, { id: "clock", by: "Ada", day: 2 }); s.himmel.seen.comet = 1; s.messe.champions.push({ name: "Bo", year: 1 }); s.winter.champion = "Cy"; ok(k.ready(), `worth showing: ${k.worth().length}`);
+ok(!!build(s, "museum") && !!k.house(), "a museum"); for (let i = 0; i < 8; i++) { k.next = 0; k.daily(); } ok(k.shown().length >= 5 && !!k.keeper, `${k.shown().length} exhibits, kept by ${s.agents.get(k.keeper)?.info.name}`); ok(k.mods()[0].lehre > 1, "people learn"); run(s, 144 * 12); ok(k.visits > 0, `${k.visits} visits`); town(s); const m = s.treasury; for (let i = 0; i < 3; i++) { s.T += 1440; k.daily(); } ok(k.guests > 0 && s.treasury > m, `${k.guests} guests pay`); (s as any).lastDay = s.dayAbs();
+for (let i = 0; i < 1500; i++) { k.last = -999; k.daily(); } ok(k.stolen === 0 && k.shown().length === k.pieces.length, "nothing is stolen before the gate opens"); open = 1; for (let i = 0; i < 6000 && !k.stolen; i++) { k.last = -999; k.daily(); } ok(k.stolen > 0 && k.view().gone.length > 0, `afterwards: ${k.view().gone}`); k.pieces.push({ id: "dig:pots", k: "dig", name: "a pot", day: 0 }); const n = k.pieces.length; k.forgery(); ok(k.pieces.length === n - 1, "a forgery is taken out"); s.treasury = 300; s.drama.extMotions.museum_schloss!.apply({} as any, true); ok(k.locks && s.treasury === 240, "locks and bells");
+const z = reload(s); ok(z.museum.pieces.length === k.pieces.length && z.museum.locks, "saved and loaded"); run(z, 144 * 2); s.god("great_exhibition"); ok(!k.view().gone && k.view().fair === 14, "god mode: the great exhibition brings everything back"); s.god("museum_theft"); ok(k.stolen > 1 || s.chronicle.length > 0, "and a theft"); const e = new Sim(3); e.initFresh(); e.god("museum_theft"); e.god("great_exhibition"); ok(!e.museum.view(), "both events run in a new village");
+log(fails ? `${fails} FAILED` : "all ok"); process.exit(fails ? 1 : 0);

@@ -41,3 +41,6 @@ ai/distill/scripts/*.bak*
 *.safetensors
 *.bin
 *.pt
+
+# Packed desktop client
+desktop/dist/

@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSyn
 import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { SAVES, SAVE, NEWGAME_FILE } from "./config.ts";
+import type { Start } from "../shared/landscape.ts"; // [Beginnings]
 import { isLang, type Lang } from "../shared/lang.ts";
 import type { GameOpError, SaveMeta } from "../shared/protocol.ts";
 
@@ -23,7 +24,7 @@ function writeAtomic(file: string, data: string | Uint8Array) {
 }
 
 export function writeSave(meta: SaveMeta, state: unknown): GameOpError | undefined {
-  if (!validName(meta.name)) return "name";
+  if (!validName(meta.name) || /\.meta$/i.test(meta.name)) return "name"; // "x.meta" would overwrite the meta file of "x"
   try {
     mkdirSync(SAVES, { recursive: true });
     writeAtomic(stateFile(meta.name), JSON.stringify(state));
@@ -71,18 +72,18 @@ export function activateSave(name: string): { lang: Lang } | { error: GameOpErro
 }
 
 /** ask the next process start for a fresh village in `lang` with `seed` */
-export function requestNewGame(lang: Lang, seed: number): GameOpError | undefined {
-  try { mkdirSync(SAVES, { recursive: true }); writeAtomic(NEWGAME_FILE, JSON.stringify({ lang, seed })); } catch (e) { console.error("[saves] new game failed:", e); return "io"; }
+export function requestNewGame(lang: Lang, seed: number, start?: Start): GameOpError | undefined {
+  try { mkdirSync(SAVES, { recursive: true }); writeAtomic(NEWGAME_FILE, JSON.stringify({ lang, seed, start })); } catch (e) { console.error("[saves] new game failed:", e); return "io"; }
   return undefined;
 }
 
 /**
  * Start the next process: in a container (restart policy) just exit, otherwise spawn this very command line again
- * (detached) and exit. THECITY_LANG is set to the target world's language so config.ts has nothing to complain about.
+ * (detached, without --fresh: that would throw away the world just chosen) and exit. THECITY_LANG is set to the target world's language so config.ts has nothing to complain about.
  */
 export function restartProcess(lang: Lang) {
   if (existsSync("/.dockerenv") || process.env.THECITY_NO_RESPAWN === "1") { console.log("[saves] exiting for restart (supervisor brings it back)"); process.exit(0); }
-  const child = spawn(process.execPath, process.argv.slice(1), { detached: true, stdio: "inherit", env: { ...process.env, THECITY_LANG: lang } });
+  const child = spawn(process.execPath, process.argv.slice(1).filter((x) => x !== "--fresh"), { detached: true, stdio: "inherit", env: { ...process.env, THECITY_LANG: lang } });
   child.unref();
   console.log("[saves] restarting");
   process.exit(0);

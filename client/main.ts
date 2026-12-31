@@ -1,5 +1,6 @@
 // TheCity client entry: WebSocket, message handling, input, main loop.
-import { WS_PATH, type AgentInfo, type AgentState, type ClientMsg, type ServerMsg } from "../shared/protocol.ts";
+import { whole } from "../shared/takt.ts";
+import { WS_SLIM, type AgentInfo, type AgentState, type ClientMsg, type ServerMsg } from "../shared/protocol.ts";
 import { ZOOMS, cam, clampCam, initRenderer, pickAgent, render, screenToWorld } from "./renderer.ts";
 import { buildingSprite } from "./sprites.ts";
 import { S, TICK_MS, type AgentView } from "./state.ts";
@@ -22,7 +23,7 @@ initDashboard();
 let ws: WebSocket | null = null;
 let retry = 1000;
 function connect() {
-  ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${WS_PATH}`);
+  ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${WS_SLIM}`);
   ws.onopen = () => { S.connected = true; retry = 1000; setConnected(true); };
   ws.onclose = () => {
     S.connected = false; setConnected(false);
@@ -81,17 +82,19 @@ function handle(m: ServerMsg) {
     }
     case "tick": {
       const now = performance.now();
-      S.time = m.time; S.stats = m.stats;
+      S.time = m.time; { const st = { ...S.stats, ...m.stats } as Record<string, unknown>; for (const k of m.gone ?? []) delete st[k]; S.stats = st as unknown as NonNullable<typeof S.stats>; }
       S.tickInterval = clamp(now - S.lastTick, 80, 600);
       S.lastTick = now;
-      for (const st of m.agents) {
-        let v = S.agents.get(st.id);
+      const states: AgentState[] = [];
+      for (const part of m.agents) {
+        let v = S.agents.get(part.id);
         if (!v) {
-          const info = S.infos.get(st.id);
+          const info = S.infos.get(part.id);
           if (!info) continue;
           addAgent(info, false);
-          v = S.agents.get(st.id)!;
+          v = S.agents.get(part.id)!;
         }
+        const st = whole(v.seen ? v.st : undefined, part); if (!st) continue; states.push(st); // [Performance] only what changed arrives
         const jump = !v.seen || Math.hypot(st.x - v.x, st.y - v.y) > 4;
         v.fx = jump ? st.x : v.x; v.fy = jump ? st.y : v.y;
         v.tx = st.x; v.ty = st.y; v.t0 = now;
@@ -100,7 +103,7 @@ function handle(m: ServerMsg) {
       }
       const last = S.hist[S.hist.length - 1];
       if (!last || now - last.t > 1000) {
-        S.hist.push({ t: now, s: m.stats });
+        S.hist.push({ t: now, s: S.stats! });
         if (S.hist.length > 900) S.hist.shift();
       }
       updateTopbar();

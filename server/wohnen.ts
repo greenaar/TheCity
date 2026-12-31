@@ -36,20 +36,23 @@ const NEEDS: Record<Stufe, string[]> = {
 };
 
 type Art = "neubau" | "ausbau" | "renovierung";
-/** materials per job (goods names of server/economy.ts) */
-function materials(art: Art, ziel: Stufe): Record<string, number> {
-  if (art === "renovierung") return { holz: 10, bretter: 15, stein: 10, naegel: 30 };
+/** materials per job (goods names of server/economy.ts). [Materials] A hut is wood and thatch, a timber-frame house wood and
+ *  stone, burgher and town house stone and clay tile; `harm` = how much of the house a repair has to replace (1 = usual) */
+export function materials(art: Art, ziel: Stufe, harm = 1): Record<string, number> {
+  if (art === "renovierung") {
+    const m: Record<string, number> = ziel === 1 ? { holz: 20, bretter: 5, naegel: 10 } : ziel === 2 ? { holz: 10, bretter: 15, stein: 10, naegel: 30 } : { ziegel: 25, stein: 10, bretter: 10, kalk: 5, naegel: 20 };
+    return Object.fromEntries(Object.entries(m).map(([g, n]) => [g, Math.max(1, Math.round(n * harm))]));
+  }
   if (art === "neubau") return ziel === 1 ? { holz: 40 } : { holz: 20, bretter: 40, stein: 30, naegel: 60 };
-  if (ziel === 2) return { bretter: 30, stein: 20, naegel: 50 };
-  if (ziel === 3) return { ziegel: 60, kalk: 20, glas: 8, bretter: 20 };
-  return { ziegel: 120, kalk: 40, glas: 16, naegel: 120, bretter: 30 };
+  if (ziel === 2) return { bretter: 30, stein: 40, naegel: 50 };
+  if (ziel === 3) return { stein: 30, ziegel: 60, kalk: 20, glas: 8, bretter: 20 };
+  return { stein: 40, ziegel: 120, kalk: 40, glas: 16, naegel: 120, bretter: 30 };
 }
-/** builder-minutes of work */
-function workOf(art: Art, ziel: Stufe) {
-  if (art === "renovierung") return 900;
-  if (art === "neubau") return ziel === 1 ? 900 : 2600;
-  return ziel === 2 ? 1600 : ziel === 3 ? 2600 : 4000;
-}
+/** builder-minutes: every piece of material has to be worked, so a big change takes long and a small one is quickly done */
+const WORK: Record<string, number> = { holz: 20, bretter: 24, stein: 22, naegel: 1.5, ziegel: 16, kalk: 12, glas: 25, eisen: 20 };
+export const workOf = (m: Record<string, number>) => Math.round(100 + Object.entries(m).reduce((s, [g, n]) => s + (WORK[g] ?? 15) * n, 0));
+/** how much a repair has to replace, from the state of the house: 0.5 for one that is only worn … 1.6 for a ruin */
+const harmOf = (b: Building) => clamp((1 - (b.look?.condition ?? 1)) / 0.6, 0.5, 1.6);
 /** fallback prices (coins) when a good has to be bought outside or there is no village store */
 const PRICE: Record<string, number> = { holz: 0.8, bretter: 1.8, stein: 1, naegel: 0.15, ziegel: 1.4, kalk: 1.6, glas: 6, eisen: 4 };
 const GOOD_LABEL = T.goods;
@@ -91,6 +94,8 @@ export interface WohnenSave {
 
 interface Unit { head: Agent; members: Agent[]; from: Building; why: "paar" | "gast" | "erwachsen" | "eng" }
 
+/** [Homes] share of the price a family must have saved before it asks the council for the rest */
+const LOAN_OWN = 0.12;
 export class Wohnen {
   sites: WohnSite[] = [];
   /** house id → days with unmet supply needs */
@@ -164,7 +169,7 @@ export class Wohnen {
   private needMet(k: string, b: Building): boolean {
     const s = this.s, L = s.living();
     const job = (j: string) => L.some((a) => a.info.job === j);
-    const near = (kind: string, d: number) => s.buildings.some((x) => x.kind === kind && Math.hypot(x.door.x - b.door.x, x.door.y - b.door.y) <= d);
+    const near = (kind: string, d: number) => s.buildings.some((x) => (x.kind === kind || (kind === "church" && x.kind === "kapelle")) && x.construction === undefined && Math.hypot(x.door.x - b.door.x, x.door.y - b.door.y) <= d);
     switch (k) {
       case "brot": return (job("baker") || !!this.econ()?.has?.("brot", Math.ceil(L.length / 4))) && s.food / Math.max(1, L.length) >= 3;
       case "kirche": return near("church", 32);
@@ -243,7 +248,7 @@ export class Wohnen {
         // lodgers (tavern, other buildings): every adult household needs a home
         for (const a of res.filter((x) => s.age(x) >= 17).sort((p, q) => s.age(q) - s.age(p))) {
           if (taken.has(a.info.id)) continue;
-          if (a.info.job === "priest" || ["pilgrim", "peddler", "juggler", "philosopher", "mathematician", "mystic"].includes(a.info.job)) continue;
+          if (a.info.job === "priest" || a.info.job === "monk" || ["pilgrim", "peddler", "juggler", "philosopher", "mathematician", "mystic"].includes(a.info.job)) continue;
           const u = coupleUnit(a, b, "gast");
           if (u) out.push(u);
         }
@@ -303,6 +308,9 @@ export class Wohnen {
           continue;
         }
       }
+      // [Abandoned] better a ruin than no home: any empty house, whatever its state
+      const ruin = u.why === "eng" ? undefined : this.houses().filter((b) => !this.burned(b.id) && !reserved.has(b.id) && (occ.get(b.id) ?? 0) === 0).sort((p, q) => (q.look?.condition ?? 1) - (p.look?.condition ?? 1))[0];
+      if (ruin) { ruin.abandoned ??= this.day(); this.moveUnit(u, ruin); occ.set(ruin.id, n); occ.set(u.from.id, (occ.get(u.from.id) ?? n) - n); this.c("claimed"); continue; }
       left.push(u);
     }
     return left;
@@ -502,7 +510,8 @@ export class Wohnen {
 
   private startNeubau(u: Unit, ziel: Stufe, payer: WohnSite["payer"]): boolean {
     const s = this.s;
-    const plot = this.findPlot();
+    const ham = this.hamletFor(u.head);
+    const far = ham ? this.findPlot(ham) : undefined, plot = far ?? this.findPlot();
     if (!plot) { this.c("noPlot"); return false; }
     const mat = materials("neubau", ziel);
     const pay = this.prepay(u.members, mat, payer);
@@ -513,19 +522,20 @@ export class Wohnen {
     const name = s.buildings.some((b) => b.name === houseName(sur)) ? newHouseName(sur) : houseName(sur);
     const b: Building = { id: `bW${n}`, kind: "baustelle", name: T.siteName(name), x: plot.x, y: plot.y, w: 2, h: 2, door: { x: plot.x + 1, y: plot.y + 2 }, residents: [], construction: 0, stufe: ziel };
     this.carve(b);
-    const site: WohnSite = { id: b.id, art: "neubau", ziel, progress: 0, work: workOf("neubau", ziel), mat, got: {}, payer, owner: u.head.info.id, family: u.members.map((m) => m.info.id), name, started: this.day(), stall: 0 };
+    const site: WohnSite = { id: b.id, art: "neubau", ziel, progress: 0, work: workOf(mat), mat, got: {}, payer, owner: u.head.info.id, family: u.members.map((m) => m.info.id), name, started: this.day(), stall: 0 };
     this.sites.push(site);
     this.c(`start.neubau${ziel}`);
     b.wohnen = this.siteView(site);
     s.outbox.push(s.initMsg()); // clients rebuild the world once (new plot + road)
     s.story(`baustelle:${u.head.info.id}`, 20, "event", T.startStory(this.names(u), u.members.length > 1, ziel), [u.head.info.id], 0);
     for (const m of u.members) s.remember(m, T.startMem(ziel));
+    if (ham && far) { this.c("weiler"); s.story(`weiler:${ham.name}`, 120, "event", T.hamletStory(this.names(u), ham.name), [u.head.info.id], 0); }
     void pay;
     return true;
   }
 
   /** pay upfront when there is no village store (coins); with a store, goods are taken while building */
-  private prepay(members: Agent[], mat: Record<string, number>, payer: WohnSite["payer"]): number | null {
+  private prepay(members: Agent[], mat: Record<string, number>, payer: WohnSite["payer"], chest = true): number | null {
     const s = this.s;
     const cost = costOf(mat);
     const share = this.econ()?.take ? 0.4 : 1; // with a store: a down payment, the goods are taken later
@@ -534,7 +544,7 @@ export class Wohnen {
     const adults = members.filter((m) => s.age(m) >= 16);
     let have = adults.reduce((p, m) => p + Math.max(0, m.coins), 0);
     let loan = 0;
-    if (have < need) { loan = need - have; if (loan > s.treasury * 0.5 || loan > need * 0.35) return null; s.treasury -= loan; have = need; this.c("loans"); }
+    if (have < need) { if (!chest) return null; loan = need - have; if (loan > s.treasury * 0.5 || loan > need * 0.35) return null; s.treasury -= loan; have = need; this.c("loans"); }
     let left = need - loan;
     for (const m of adults.sort((p, q) => q.coins - p.coins)) { const t = Math.min(left, Math.max(0, m.coins)); m.coins -= t; left -= t; }
     // part of the money stays in the village (woodcutters, smith, carpenters)
@@ -543,13 +553,25 @@ export class Wohnen {
     return need;
   }
 
-  private findPlot(): Pt | undefined {
+  /** [Growth] some families settle by an outlying farm or clearing instead of the village: mostly people who work out there */
+  private hamletFor(a: Agent): { x: number; y: number; name: string } | undefined {
+    const s = this.s, c = s.tiles.plaza[0] ?? { x: 26, y: 22 };
+    // [Villages] whoever works out there wants to live there, people of the land like it, others now and then
+    const w = s.bById.get(a.workId ?? ""), out = !!w && Math.hypot(w.x - c.x, w.y - c.y) >= 24;
+    if (s.living().length < 60 || !this.r.chance(out ? 0.85 : ["farmer", "woodcutter", "forester", "miner", "charcoaler", "hunter"].includes(a.info.job) ? 0.6 : 0.35 + s.weiler.draws())) return undefined;
+    const homes = this.houses(), near = (p: Pt) => homes.filter((h) => Math.hypot(h.x - p.x, h.y - p.y) < 10).length;
+    const spots = s.weiler.spots().map((p) => ({ x: p.x, y: p.y, name: p.name, n: near(p), ...s.weiler.room(p) })).filter((p) => p.n < p.cap); // [Villages] with a well and a market there is room for more
+    // rather join the neighbours who are there already
+    return spots.map((p) => ({ p, v: (p.n ? 6 + Math.min(p.n, 8) : 0) + p.pull + this.r.range(0, 8) - Math.hypot(p.x - c.x, p.y - c.y) * 0.05 })).sort((x, y) => y.v - x.v)[0]?.p;
+  }
+
+  private findPlot(by?: Pt): Pt | undefined {
     const s = this.s, W = s.map.width, H = s.map.height, T = s.map.terrain;
     const homes = this.houses();
     const plaza = s.tiles.plaza[0] ?? { x: 26, y: 22 };
     const busy = (x: number, y: number) => {
       if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) return true;
-      if (s.blocked[y * W + x]) return true;
+      if (s.blocked[y * W + x] || s.freizeit.onPlay(x, y)) return true;
       for (const b of s.buildings) if (x >= b.x - 1 && x <= b.x + b.w && y >= b.y - 1 && y <= b.y + b.h) return true;
       const lp = (s.life as unknown as { projects?: { x: number; y: number; w: number; h: number }[] }).projects ?? [];
       for (const p of lp) if (x >= p.x - 1 && x <= p.x + p.w && y >= p.y - 1 && y <= p.y + p.h) return true;
@@ -558,12 +580,13 @@ export class Wohnen {
     const cands: { x: number; y: number; d: number }[] = [];
     for (let y = 2; y < H - 4; y++) for (let x = 2; x < W - 3; x++) {
       const dp = Math.hypot(x - plaza.x, y - plaza.y);
-      if (dp < 7 || dp > 34) continue;
-      if (!s.land.inHome(x, y)) continue;
+      if (dp < 7) continue;
+      if (by && Math.hypot(x - by.x, y - by.y) > 11) continue;
+      if (!s.land.canBuild(x, y)) continue; // [Growth] no fixed limit any more, the score keeps the village compact
       // close to the other houses (a village, not a scattered farmstead)
       let dh = 99;
       for (const h of homes) { const dd = Math.hypot(h.x - x, h.y - y); if (dd < dh) dh = dd; }
-      if (dh > 9) continue;
+      if (dh > 9 && !by) continue;
       let ok = true;
       for (let yy = y - 1; yy <= y + 2 && ok; yy++) for (let xx = x - 1; xx <= x + 2 && ok; xx++) {
         if (busy(xx, yy)) { ok = false; break; }
@@ -573,10 +596,10 @@ export class Wohnen {
       }
       const door = T[(y + 2) * W + x + 1];
       if (!ok || door === "water" || door === "rock" || door === "field") continue;
-      cands.push({ x, y, d: dp * 0.6 + dh + this.r.range(0, 4) });
+      cands.push({ x, y, d: (by ? Math.hypot(x - by.x, y - by.y) : dp * 0.6 + dh) + this.r.range(0, 4) });
     }
     cands.sort((p, q) => p.d - q.d);
-    for (const c of cands.slice(0, 40)) {
+    for (const c of cands) { // [Growth] all of them: in a grown town the first forty may all lie away from a road
       let bd = 1e9;
       for (let y = Math.max(0, c.y - 8); y < Math.min(H, c.y + 10); y++) for (let x = Math.max(0, c.x - 8); x < Math.min(W, c.x + 10); x++) {
         const t = T[y * W + x];
@@ -600,7 +623,7 @@ export class Wohnen {
       if ((T[i] === "road" || T[i] === "plaza") && i !== door) { const dd = Math.hypot(x - b.door.x, y - b.door.y); if (dd < bd) { bd = dd; best = i; } }
     }
     if (best >= 0) {
-      const p = astar(W, s.map.height, (i) => (s.blocked[i] || T[i] === "water" ? Infinity : T[i] === "road" || T[i] === "plaza" ? 1 : 3), door, best, 1);
+      const p = astar(W, s.map.height, (i) => (s.blocked[i] || T[i] === "water" || s.freizeit.playTile(i) ? Infinity : T[i] === "road" || T[i] === "plaza" ? 1 : 3), door, best, 1);
       for (const i of p ?? []) if (T[i] !== "plaza" && T[i] !== "field") T[i] = "road";
     }
     const inBox = (px: number, py: number) => px >= b.x - 0.3 && px < b.x + b.w + 0.3 && py >= b.y - 0.3 && py < b.y + b.h + 0.3;
@@ -631,14 +654,15 @@ export class Wohnen {
       const cap = this.capacity(b), full = res.length >= cap - 1;
       // a run-down house: renovation first
       const cond = b.look?.condition ?? 1;
-      const opts: Record<string, string> = {};
-      const renCost = costOf(materials("renovierung", st));
+      const opts: Record<string, string> = {}; /** [Homes] it takes a loan */ let short = false;
+      const renCost = costOf(materials("renovierung", st, harmOf(b)));
       if (cond < 0.4 && coins >= renCost * 0.6) opts.renovieren = T.optRenovate(renCost);
       if (st < 4) {
         const ziel = (st + 1) as Stufe;
         const cost = costOf(materials("ausbau", ziel));
         const miss = this.unmetFor(b, ziel);
-        const council = full && s.treasury > cost * 2.5 && st <= 2;
+        const council = s.treasury > cost * 2.5 && st <= 2 && (full || coins >= cost * LOAN_OWN); // [Homes] with a loan: no room left, or something saved already
+        short = coins < cost * 0.4;
         if (!miss.length && (coins >= cost * 0.7 || council)) opts.ausbauen = T.optExtend(ziel, cost, CAP[ziel]);
       }
       if (!Object.keys(opts).length) continue;
@@ -646,7 +670,7 @@ export class Wohnen {
       asked++;
       const rule = (): string => {
         if (opts.renovieren && this.r.chance(0.7)) return "renovieren";
-        if (opts.ausbauen && (full ? this.r.chance(0.75) : this.r.chance(0.3 + Math.min(0.4, coins / 1000)))) return "ausbauen";
+        if (opts.ausbauen && (full ? this.r.chance(0.75) : this.r.chance(short ? 0.12 + head.info.temperament.curiosity * 0.15 : 0.3 + Math.min(0.4, coins / 1000)))) return "ausbauen";
         return "nichts";
       };
       const apply = (k?: string) => {
@@ -663,25 +687,39 @@ export class Wohnen {
     }
   }
 
-  private startAusbau(b: Building, res: Agent[], ziel: Stufe, art: Art) {
+  /** [Homes] the council lends the money: the work begins if the family still lives there and the house is still smaller */
+  onLoan(b: Building, ziel: number): boolean { if (b.kind !== "house" || this.stufe(b) >= ziel || this.sites.some((x) => x.id === b.id)) return false; const n = this.sites.length; this.startAusbau(b, this.res(b), ziel as Stufe, "ausbau", false, true); return this.sites.length > n; }
+  /** [Homes] a hired carpenter works at the site of the customer (server/handwerk.ts) */
+  siteTask(a: Agent, id: string) { const x = this.sites.find((q) => q.id === id); return x ? { ...this.mkBuildTask(a, x, T.siteCarpenter(x.name)), kind: "bau" } : undefined; }
+  private startAusbau(b: Building, res: Agent[], ziel: Stufe, art: Art, claim = false, lent = false) {
     const s = this.s;
-    const mat = materials(art, ziel);
+    const full = materials(art, ziel, harmOf(b));
+    let mat = full;
     const adults = res.filter((a) => s.age(a) >= 16);
-    let payer: WohnSite["payer"] = "familie";
-    let paid = this.prepay(adults, mat, "familie");
-    if (paid === null && art === "ausbau") { paid = this.prepay(adults, mat, "dorfrat"); payer = "dorfrat"; }
-    if (paid === null) return;
+    const payer = "familie" as const;
+    // [Homes] one's own house is one's own business: no vote, and no money from the chest behind anybody's back. Whoever needs some asks for a loan.
+    let paid = this.prepay(adults, mat, "familie", false);
+    if (paid === null && art === "ausbau" && adults.length) {
+      const need = Math.round(costOf(mat) * (this.econ()?.take ? 0.4 : 1)), have = adults.reduce((n, a) => n + Math.max(0, a.coins - 8), 0), lack = Math.max(5, Math.ceil(need - have)); if (!lent) { this.s.handwerk.askLoan(b, [...adults].sort((p, q) => q.coins - p.coins)[0]!, lack, ziel); return; }
+      if (s.treasury < lack) return; s.treasury -= lack; for (const a of adults) a.coins = Math.min(a.coins, 8); this.s.handwerk.lend(b, adults[0]!.info.id, lack); paid = need; this.c("loans");
+    }
+    if (paid === null && claim) { mat = { holz: Math.round(20 * harmOf(b)) }; paid = 0; } // [Abandoned] no money at all: with their own hands and wood from the forest
+    if (paid === null || !adults.length) return;
     const head = adults.sort((p, q) => s.age(q) - s.age(p))[0]!;
-    const site: WohnSite = { id: b.id, art, ziel, progress: 0, work: workOf(art, ziel), mat, got: {}, payer, owner: head.info.id, family: res.map((a) => a.info.id), name: b.name, started: this.day(), stall: 0 };
+    const site: WohnSite = { id: b.id, art, ziel, progress: 0, work: workOf(full), mat, got: {}, payer, owner: head.info.id, family: res.map((a) => a.info.id), name: b.name, started: this.day(), stall: 0 };
     this.sites.push(site);
     b.construction = 0;
     b.wohnen = this.siteView(site);
     this.c(`start.${art}${ziel}`);
     this.send(b);
+    if (art === "ausbau") this.s.handwerk.foreman(b, adults); // [Homes]
     if (art === "ausbau")
-      s.story(`ausbau:${b.id}`, 30, "event", T.extendStory(b.name, head.info.name, ziel, payer === "dorfrat"), [head.info.id], 0);
-    else s.story(`renov:${b.id}`, 40, "misc", T.renovateStory(b.name), [head.info.id], 0);
+      s.story(`ausbau:${b.id}`, 30, "event", T.extendStory(b.name, head.info.name, ziel, false), [head.info.id], 0);
+    else if (!claim) s.story(`renov:${b.id}`, 40, "misc", T.renovateStory(b.name), [head.info.id], 0);
   }
+
+  /** [Abandoned] whoever claimed an abandoned house puts it in order */
+  claimRepair(b: Building) { if ((b.look?.condition ?? 1) < 0.8) this.startAusbau(b, this.res(b), this.stufe(b), "renovierung", true); }
 
   // ------------------------------------------------------------ building work
   private siteView(site: WohnSite): NonNullable<Building["wohnen"]> {
@@ -733,10 +771,10 @@ export class Wohnen {
       cost = Math.round(cost);
       const fam = site.family.map((id) => s.agents.get(id)).filter((x): x is Agent => !!x?.alive && s.age(x) >= 16);
       const famCoins = fam.reduce((p, x) => p + Math.max(0, x.coins), 0);
-      if (cost > 0 && (site.payer === "dorfrat" ? s.treasury >= cost : famCoins + s.treasury * 0.3 >= cost)) {
+      if (cost > 0 && (site.payer === "dorfrat" ? s.treasury >= cost : famCoins + (site.art === "neubau" || s.handwerk.owes(site.id) ? s.treasury * 0.3 : 0) >= cost)) {
         let left = cost;
         if (site.payer === "familie") for (const x of fam) { const t = Math.min(left, Math.max(0, x.coins)); x.coins -= t; left -= t; }
-        s.treasury -= left;
+        s.treasury -= left; if (left > 0 && site.payer === "familie" && site.art !== "neubau") s.handwerk.lend(b, site.owner ?? "", left); // [Homes]
         for (const [g, n] of buy) site.got[g] = (site.got[g] ?? 0) + n;
         site.stall = 0; site.wait = undefined;
         this.c("boughtOutside", cost);
@@ -755,6 +793,8 @@ export class Wohnen {
     this.send(b);
   }
 
+  /** [Raising] the neighbours lift the frame: progress without material and wages; negative when it collapses (server/richtfest.ts) */
+  lift(id: string, by: number) { const x = this.sites.find((q) => q.id === id), b = this.s.bById.get(id); if (!x || !b) return; x.progress = clamp(x.progress + by, 0, 0.97); b.construction = Math.round(x.progress * 100) / 100; x.lastSent = x.progress; b.wohnen = this.siteView(x); this.send(b, by > 0); }
   /** progress from one work shift */
   private work(site: WohnSite, minutes: number, a: Agent) {
     const s = this.s;

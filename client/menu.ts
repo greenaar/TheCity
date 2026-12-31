@@ -1,11 +1,14 @@
 // [Saves] game menu: save the running village, load / delete saves, start a new village (language + seed).
 // All requests carry the god password; loading and starting a new village restart the server, the page reloads afterwards.
+import { setShadows, shadows, type Shadows } from "./three/quality.ts";
+import { setWeather, weatherOn } from "./wetter.ts"; // [Weather]
 import type { ClientMsg, GameOpError, SaveMeta, ServerMsg } from "../shared/protocol.ts";
 import { LANG, LANGS, LOCALE, type Lang } from "../shared/i18n.ts";
 import { SEASON } from "./labels.ts";
 import { T } from "./text/ui.ts";
 import { S } from "./state.ts";
 import { ico } from "./icons.ts";
+import { LANDSCAPES, START_GOALS, STORIES, type Landscape, type Story } from "../shared/landscape.ts"; // [Beginnings]
 
 const G = T.game;
 const LANG_NAME: Record<Lang, string> = { en: "English", de: "Deutsch", pl: "Polski" };
@@ -35,10 +38,17 @@ function build() {
     <div class="grow"><input id="gSaveName" maxlength="40" autocomplete="off" placeholder="${esc(G.saveName)}"><button id="gSaveBtn">${esc(G.saveBtn)}</button></div>
     <h4>${esc(G.loadH)}</h4>
     <ul id="gList"></ul>
+    <h4>${esc(G.setH)}</h4>
+    <label class="gcheck"><input id="gPetitions" type="checkbox"> ${esc(G.petitions)}</label><div class="ghint">${esc(G.petitionsHint)}</div>
+    <label class="gcheck"><input id="gWeather" type="checkbox"> ${esc(G.weather)}</label><div class="ghint">${esc(G.weatherHint)}</div>
+    <label class="gcheck">${esc(G.shadows)} <select id="gShadows">${(["full", "limited", "off"] as const).map((k) => `<option value="${k}">${esc(G.shadowOpts[k])}</option>`).join("")}</select></label><div class="ghint">${esc(G.shadowsHint)}</div>
     <h4>${esc(G.newH)}</h4>
     <div class="grow">
       <label>${esc(G.newLang)} <select id="gLang">${LANGS.map((l) => `<option value="${l}"${l === LANG ? " selected" : ""}>${LANG_NAME[l]}</option>`).join("")}</select></label>
       <label>${esc(G.newSeed)} <input id="gSeed" type="number" min="0" max="2147483647" step="1" placeholder="${esc(G.newSeedHint)}"></label>
+      <label>${esc(G.landH)} <select id="gLand">${LANDSCAPES.map((l) => `<option value="${l}">${esc(G.lands[l])}</option>`).join("")}</select></label>
+      <label>${esc(G.storyH)} <select id="gStory">${STORIES.map((l) => `<option value="${l}">${esc(G.stories[l])}</option>`).join("")}</select></label>
+      <div class="ggoals"><span>${esc(G.goalsH)}</span>${START_GOALS.map((g) => `<label class="gcheck"><input type="checkbox" data-goal="${g}"> ${esc(G.goals[g])}</label>`).join("")}</div>
       <button id="gNewBtn">${esc(G.newBtn)}</button>
     </div>
     <h4>${esc(G.debugH)}</h4>
@@ -57,8 +67,11 @@ function build() {
     if (!confirm(G.confirmNew)) return;
     const raw = $<HTMLInputElement>("gSeed").value.trim();
     const seed = raw === "" ? undefined : Number(raw);
-    send({ type: "newGame", lang: $<HTMLSelectElement>("gLang").value as Lang, seed: seed !== undefined && Number.isSafeInteger(seed) ? seed : undefined, pw: pw() });
+    send({ type: "newGame", lang: $<HTMLSelectElement>("gLang").value as Lang, seed: seed !== undefined && Number.isSafeInteger(seed) ? seed : undefined, start: { land: $<HTMLSelectElement>("gLand").value as Landscape, story: $<HTMLSelectElement>("gStory").value as Story, goals: START_GOALS.filter((g) => dlg!.querySelector<HTMLInputElement>(`[data-goal="${g}"]`)?.checked) }, pw: pw() });
   };
+  $("gPetitions").onchange = () => send({ type: "petitions", on: $<HTMLInputElement>("gPetitions").checked, pw: pw() }); // [Petitions]
+  $("gShadows").onchange = () => setShadows($<HTMLSelectElement>("gShadows").value as Shadows); // [Shadows]
+  $("gWeather").onchange = () => setWeather($<HTMLInputElement>("gWeather").checked); // [Weather] of this browser, no password
   $("gDebug").onchange = () => send({ type: "llmDebug", level: Number($<HTMLSelectElement>("gDebug").value), pw: pw() });
   $("gList").addEventListener("click", (e) => {
     const b = (e.target as HTMLElement).closest("button[data-act]") as HTMLElement | null;
@@ -85,6 +98,8 @@ function open() {
   const inp = $<HTMLInputElement>("gSaveName");
   if (!inp.value && S.time) inp.value = G.saveDefault(S.time.year, S.time.day);
   renderList();
+  $<HTMLInputElement>("gPetitions").checked = !!S.stats?.petitions?.on;
+  $<HTMLInputElement>("gWeather").checked = weatherOn(); $<HTMLSelectElement>("gShadows").value = shadows;
   $<HTMLSelectElement>("gDebug").value = String(llmDebug);
 }
 function close() { dlg?.classList.remove("open"); $("gameBtn").classList.remove("on"); }

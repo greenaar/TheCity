@@ -19,6 +19,7 @@
 //   hemmrad         escapement wheel      → a clock post on the plaza
 // Every effect is a few instanced / merged meshes, rebuilt only when its key changes (no per-frame allocations).
 import * as THREE from "three";
+import { tiled } from "./tiles.ts"; // [Performance]
 import type { Building, EntwView, WorldMap } from "../../shared/protocol.ts";
 import { setGlassGlint } from "./models/surface.ts";
 import { R_CLOCK, signMaterial } from "./models/civic.ts";
@@ -65,7 +66,7 @@ export class WissenFx {
   private waterMat = new THREE.MeshStandardMaterial({ color: 0x5f8fb0, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.85 });
   private sails?: THREE.Object3D;
   private known = new Set<string>();
-  private treeKey = "";
+  private treeKey = ""; private lastMap?: WorldMap; private lastAt = -9;
 
   constructor(scene: THREE.Scene, private heightAt: (x: number, z: number) => number, private waterAt: (x: number, z: number) => number = heightAt) {
     this.g.name = "wissenFx";
@@ -98,12 +99,13 @@ export class WissenFx {
     spots.forEach(([x, z, yaw, sc], i) => { m.compose(v.set(x, (water ? Math.max(this.heightAt(x, z), this.waterAt(x, z)) : this.heightAt(x, z)) + lift, z), q.setFromAxisAngle(up, yaw), s.setScalar(sc ?? 1)); im.setMatrixAt(i, m); });
     im.instanceMatrix.needsUpdate = true;
     im.computeBoundingSphere();
-    return im;
+    return tiled(im);
   }
 
   update(map: WorldMap | undefined, buildings: Building[], v: EntwView | undefined, t: number, fields?: string) {
     if (!map || !v) { this.g.visible = false; return; }
-    this.g.visible = true;
+    this.g.visible = true; if (this.sails && this.parts["windrad"]?.obj) this.sails.rotation.z = -t * 0.6;
+    if (map === this.lastMap && t - this.lastAt < 1) return; this.lastMap = map; this.lastAt = t; // [Performance] looks once a second whether anything changed
     const tk = v.tree.map((h) => (h.state === "bekannt" || h.state === "vergessen" ? "1" : "0")).join("");
     if (tk !== this.treeKey) {
       this.treeKey = tk;
@@ -135,7 +137,6 @@ export class WissenFx {
     this.part("windrad", K.has("windrad"), base, () => this.windmill(map, occ, cx, cy));
     this.part("hemmrad", K.has("hemmrad"), base, () => this.clockPost(map, occ, cx, cy));
     setGlassGlint(K.has("pottasche") ? 1 : 0);
-    if (this.sails && this.parts["windrad"]?.obj) this.sails.rotation.z = -t * 0.6;
   }
 
   // ------------------------------------------------------------ helpers

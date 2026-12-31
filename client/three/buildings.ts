@@ -1,4 +1,5 @@
 // Procedural 3D buildings for every BuildingKind (see models/kinds.ts for the individual designs).
+import { still } from "./still.ts"; // [Performance]
 import * as THREE from "three";
 import type { Building, Season } from "../../shared/protocol.ts";
 import type { BuildingModel, ModelCtx } from "./api.ts";
@@ -15,7 +16,7 @@ import { buildKollegium } from "./models/kollegium.ts"; // [Guilds] tower of the
 import { buildEntw, isEntwKind } from "./models/entw.ts"; // [Development] schoolhouse, granary, tannery, watermill, bathhouse, library, infirmary, town hall
 
 /** Rotation so that the local front (+Z) faces the door tile. */
-function doorRotation(b: Building): number {
+export function doorRotation(b: Building): number {
   const { door } = b;
   if (door.y >= b.y + b.h) return 0;            // south
   if (door.y < b.y) return Math.PI;             // north
@@ -43,12 +44,16 @@ export function createBuilding(b: Building, ctx: ModelCtx): BuildingModel {
     buildHouse({ kit: c.kit, snow: c.snow, chimneys: c.chimneys, gy }, b, W, D);
     if (b.construction !== undefined) addScaffold(c, b, W, D); // [Housing] extension / renovation in progress
   } else if (b.kind === "baustelle") buildBaustelle(c, b, W, D); // [Housing] new house growing with b.construction
-  else if (isSiteKind(b.kind)) buildSite(b.kind, c, W, D); // [Transport]
+  else if (isSiteKind(b.kind)) buildSite(b.kind, c, W, D, b.ausbau ?? 1); // [Transport]
   else if (isWorkshopKind(b.kind)) buildWorkshop(b.kind, c, W, D); // [Economy]
   else if (b.kind === "altar") buildAltar(c, b, W, D); // [Being]
   else if (b.kind === "kollegium") buildKollegium(c, b, W, D); // [Guilds]
   else if (isEntwKind(b.kind)) buildEntw(c, b, W, D); // [Development]
-  else buildKind(b.kind, c, W, D);
+  else if (b.construction !== undefined) { // [Villages] well, chapel or market of a hamlet still being built
+    if (b.construction < 0.5) buildBaustelle(c, { construction: b.construction * 2, stufe: 1 }, W, D);
+    else { buildKind(b.kind, c, W, D); addScaffold(c, { construction: b.construction, stufe: 1 }, W, D); }
+  } else buildKind(b.kind, c, W, D, b.ausbau ?? 1, b.umbau);
+  if (b.umbau !== undefined) addScaffold(c, { construction: b.umbau, stufe: 3 }, W, D, b.kind === "church" ? 2.3 : undefined); // [Building time] improved while in use
 
   const root = new THREE.Group();
   root.name = `building-${b.id}`;
@@ -59,10 +64,10 @@ export function createBuilding(b: Building, ctx: ModelCtx): BuildingModel {
   root.rotation.y = rot + jit * freeYaw;
   root.userData.buildingId = b.id;
 
-  root.add(c.kit.build());
+  root.add(still(c.kit.build()));
   const snowGroup = c.snow.build(false);
   snowGroup.visible = ctx.season === "winter";
-  root.add(snowGroup);
+  root.add(still(snowGroup));
   for (const e of c.extra) {
     e.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     root.add(e);

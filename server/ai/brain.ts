@@ -191,7 +191,7 @@ export class AIBrain {
     const friends = sim.friendsOf(a, 3);
     const criteria: Record<string, string> = {
       church: T.faithChurch,
-      tavern: T.faithTavern,
+      ...(sim.mayDrink(a) ? { tavern: T.faithTavern } : {}),
       home: T.faithHome,
     };
     if (friends.length) criteria.friend = T.faithFriend(friends[0]!.info.name);

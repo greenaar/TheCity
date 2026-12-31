@@ -8,12 +8,14 @@
 //    reeds and cattails at the river, wildflower patches on the meadows, mossy stones, stumps
 //  • all instanced per spatial chunk, near/far LOD (far = core volumes only), density by quality setting
 //  • a vertex-shader wind sway (height-weighted) and a little leaf flutter
+import { counted } from "./laden.ts"; // [Loading]
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Building, Prop, Season, WorldMap } from "../../shared/protocol.ts";
 import type { ModelCtx, PropsModel } from "./api.ts";
 import { rng, strSeed } from "./models/kit.ts";
-import { quality } from "./quality.ts";
+import { quality, shadows } from "./quality.ts";
+import { GUST } from "./sky.ts"; // [Weather]
 
 const QF = quality === "hoch" ? 1 : quality === "mittel" ? 0.5 : 0; // card / undergrowth density
 
@@ -42,14 +44,14 @@ function leafTex(name: string): THREE.Texture {
   texCache.set(name, t);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; // solid crown cores sample at uv + 100 (see solidUV)
   const tt = t;
-  const img = new Image();
+  const img = counted(new Image());
   img.onload = () => {
     tt.dispose();
     const mips = coverageMips(img);
     if (mips) { tt.image = mips[0]; tt.mipmaps = mips; tt.generateMipmaps = false; } else tt.image = img;
     tt.needsUpdate = true;
   };
-  img.src = BASE + name + ".png";
+  img.src = BASE + name + ".webp";
   return t;
 }
 /** Mip chain whose alpha is rescaled per level so alpha-tested cards keep their coverage in the distance
@@ -84,6 +86,34 @@ function coverageMips(img: HTMLImageElement): HTMLCanvasElement[] | null {
     return out;
   } catch { return null; }
 }
+/** Seamless opaque leaf fill for the crown cores: dense centre crop of the leaf sprite, tiled mirrored.
+ *  Cards keep the full sprite (with its soft alpha rim); cores sample this fill so leaf texture continues
+ *  across every lump and across adjacent trees instead of breaking at the blob's empty border. */
+const fillCache = new Map<string, THREE.Texture>();
+function leafFillTex(name: string): THREE.Texture {
+  let t = fillCache.get(name);
+  if (t) return t;
+  const fill = (c: HTMLCanvasElement, src: CanvasImageSource, N: number) => {
+    const g = c.getContext("2d")!;
+    g.fillStyle = "#8b927e"; g.fillRect(0, 0, c.width, c.height);
+    if (N > 0) { const s = Math.max(4, Math.round(N * 0.36)), o = Math.round((N - s) / 2); g.drawImage(src, o, o, s, s, 0, 0, c.width, c.height); }
+  };
+  const c = document.createElement("canvas"); c.width = c.height = 256;
+  fill(c, leafTex(name).image as CanvasImageSource, 0);
+  t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; // mirrored repeat is continuous across tile borders
+  fillCache.set(name, t);
+  const tt = t;
+  const img = counted(new Image());
+  img.onload = () => {
+    const c2 = document.createElement("canvas"); c2.width = c2.height = 256;
+    fill(c2, img, img.width);
+    tt.dispose(); tt.image = c2; tt.needsUpdate = true;
+  };
+  img.src = BASE + name + ".webp";
+  return t;
+}
 /** uv function for opaque crown cores: box projection of the leaf texture, shifted by +100 = "solid" flag */
 function solidUV(scale: number) {
   return (p: THREE.Vector3, n: THREE.Vector3, u: THREE.Vector2) => {
@@ -96,7 +126,7 @@ function solidUV(scale: number) {
 function barkTex(name: string, fb: THREE.Texture | null): THREE.Texture | null {
   let t = texCache.get(name);
   if (t) return t;
-  const img = new Image();
+  const img = counted(new Image());
   t = new THREE.Texture();
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
@@ -104,7 +134,7 @@ function barkTex(name: string, fb: THREE.Texture | null): THREE.Texture | null {
   if (fb?.image) { t.image = fb.image; t.needsUpdate = true; }
   const tt = t;
   img.onload = () => { tt.dispose(); tt.image = img; tt.needsUpdate = true; };
-  img.src = BASE + name + ".jpg";
+  img.src = BASE + name + ".webp";
   texCache.set(name, t);
   return t;
 }
@@ -112,14 +142,16 @@ function barkTex(name: string, fb: THREE.Texture | null): THREE.Texture | null {
 // ---------------------------------------------------------------- shader: wind, flutter, snow, two-sided volume normals
 const wind = { value: 0 };
 const snowU = { value: 0 };
-interface ShaderOpts { base?: number; sway?: number; flutter?: number; snow?: number; volume?: boolean }
+interface ShaderOpts { base?: number; sway?: number; flutter?: number; snow?: number; volume?: boolean; fill?: THREE.Texture }
 function natureShader(m: THREE.MeshStandardMaterial, o: ShaderOpts, key: string) {
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uTime = wind;
+    sh.uniforms.uTime = wind; sh.uniforms.uGust = GUST; // [Weather]
     sh.uniforms.uSnow = snowU;
+    if (o.volume && o.fill) sh.uniforms.uLeafFill = { value: o.fill };
     let vs = sh.vertexShader
-      .replace("#include <common>", "#include <common>\nuniform float uTime;\nvarying float vUp;\nvarying float vSolid;")
+      .replace("#include <common>", "#include <common>\nuniform float uTime;\nuniform float uGust;\nvarying float vUp;\nvarying float vSolid;\nvarying vec3 vObjPos;\nvarying vec3 vObjNrm;")
       .replace("#include <begin_vertex>", `#include <begin_vertex>
+vObjPos = position; vObjNrm = objectNormal;
 #ifdef USE_UV
   vSolid = uv.x > 50.0 ? 1.0 : 0.0;
 #else
@@ -131,7 +163,7 @@ function natureShader(m: THREE.MeshStandardMaterial, o: ShaderOpts, key: string)
   vec3 ip = vec3(0.0);
 #endif
   float hgt = max(position.y - ${(o.base ?? 0).toFixed(3)}, 0.0);
-  float sw = sin(uTime * 1.3 + ip.x * 0.9 + ip.z * 0.7) * 0.6 + sin(uTime * 2.3 + ip.x * 2.1) * 0.25;
+  float sw = sin(uTime * 1.3 + ip.x * 0.9 + ip.z * 0.7) * 0.6 + sin(uTime * 2.3 + ip.x * 2.1) * 0.25 + uGust * (1.6 + sin(uTime * 4.1 + ip.x * 0.6 + ip.z * 0.4) * 1.1);
   transformed.x += sw * ${(o.sway ?? 0).toFixed(4)} * hgt;
   transformed.z += sw * ${((o.sway ?? 0) * 0.5).toFixed(4)} * hgt;
   ${o.flutter ? `float fl = sin(uTime * 5.3 + position.x * 23.0 + position.z * 19.0 + ip.x * 3.0) * ${o.flutter.toFixed(4)} * hgt;
@@ -149,6 +181,20 @@ function natureShader(m: THREE.MeshStandardMaterial, o: ShaderOpts, key: string)
       .replace("#include <color_fragment>", `#include <color_fragment>
   float sn = uSnow * ${(o.snow ?? 0).toFixed(3)} * smoothstep(0.15, 0.65, vUp);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.96, 1.0) * (0.85 + 0.15 * vUp), sn);`);
+    if (o.volume && o.fill) fs = fs
+      // crown cores: triplanar sampling of the seamless leaf fill (connects across every face and lump)
+      .replace("#include <common>", "#include <common>\nuniform sampler2D uLeafFill;\nvarying vec3 vObjPos;\nvarying vec3 vObjNrm;")
+      .replace("#include <map_fragment>", `#ifdef USE_MAP
+  vec4 sampledDiffuseColor;
+  if (vSolid > 0.5) {
+    vec3 an = abs(normalize(vObjNrm));
+    vec3 bw = pow(an, vec3(4.0)); bw /= (bw.x + bw.y + bw.z + 1e-5);
+    vec3 p = vObjPos * 2.6;
+    vec3 lc = texture2D(uLeafFill, p.zy).rgb * bw.x + texture2D(uLeafFill, p.xz).rgb * bw.y + texture2D(uLeafFill, p.xy).rgb * bw.z;
+    sampledDiffuseColor = vec4(lc, 1.0);
+  } else sampledDiffuseColor = texture2D(map, vMapUv);
+  diffuseColor *= sampledDiffuseColor;
+#endif`);
     if (o.volume) fs = fs.replace("normal *= faceDirection;", "/* volume normals: no flip */");
     sh.fragmentShader = fs;
   };
@@ -598,17 +644,27 @@ function cropGeos() {
   }
   fl.add(lump(0.06, 1, 0.2, 9), M(0, 0.02, 0, 0, 0, 0, 1.2, 0.45, 1.2), 0x5a8a3a);
   const wh = new GB(), whLo = new GB();
-  for (let i = 0; i < 34; i++) {
-    const x = (r() - 0.5) * 0.9, z = (r() - 0.5) * 0.9, h = 0.2 + r() * 0.08;
-    const tx = (r() - 0.5) * 0.25, tz = (r() - 0.5) * 0.25;
-    const sh = (p: THREE.Vector3) => 0.55 + 0.45 * Math.min(1, p.y / 0.28);
-    wh.add(new THREE.CylinderGeometry(0.004, 0.007, h, 3, 1, true), M(x, h / 2, z, tx, 0, tz), 0xffffff, sh);
-    wh.add(new THREE.CylinderGeometry(0.004, 0.013, 0.05, 4, 1), M(x - tz * h, h + 0.02, z + tx * h, tx, 0, tz), 0xffffff, sh);
+  // Wheat grows in five loose rows across the tile. Every stem is built with its base at the origin, so the
+  // tilt pivots in the soil and the ear/blade use the very same matrix – nothing detaches or floats.
+  const rowZ = [-0.36, -0.18, 0, 0.18, 0.36];
+  for (const zr of rowZ) {
+    for (let k = 0; k < 7; k++) {
+      const x = -0.42 + k * 0.14 + (r() - 0.5) * 0.05;
+      const z = zr + (r() - 0.5) * 0.05;
+      const h = 0.2 + r() * 0.07;
+      const tx = (r() - 0.5) * 0.26, tz = (r() - 0.5) * 0.26;
+      const sh = (p: THREE.Vector3) => 0.55 + 0.45 * Math.min(1, p.y / 0.3);
+      const stem = new THREE.CylinderGeometry(0.0045, 0.0075, h, 4, 1, true); stem.translate(0, h / 2, 0);
+      wh.add(stem, M(x, 0, z, tx, 0, tz), 0xffffff, sh);
+      const ear = new THREE.ConeGeometry(0.013, 0.075, 5, 1, true); ear.translate(0, h + 0.032, 0);
+      wh.add(ear, M(x, 0, z, tx, 0, tz), 0xffffff, sh);
+      const bh = 0.13 + r() * 0.05;
+      const blade = new THREE.ConeGeometry(0.014, bh, 3, 1, true); blade.translate(0, bh / 2, 0);
+      wh.add(blade, M(x + (r() - 0.5) * 0.03, 0.012, z + (r() - 0.5) * 0.03, 0.35 + r() * 0.3, r() * 6.28, 0, 1, 1, 0.35), 0xffffff, sh);
+    }
   }
-  for (let i = 0; i < 9; i++) {
-    const x = (r() - 0.5) * 0.85, z = (r() - 0.5) * 0.85, h = 0.22 + r() * 0.06;
-    whLo.add(new THREE.BoxGeometry(0.016, h, 0.12), M(x, h / 2, z, 0, r() * 3, 0), 0xffffff, (p) => 0.55 + 0.45 * Math.min(1, p.y / 0.28));
-  }
+  // far LOD: a simple strip per row
+  for (const zr of rowZ) whLo.add(new THREE.BoxGeometry(0.84, 0.25, 0.05), M(0, 0.125, zr), 0xffffff, (p) => 0.55 + 0.45 * Math.min(1, p.y / 0.3));
   return { flowerLeaves: fl.build(), flowerBlooms: fb.build(), wheat: wh.build(), wheatLo: whLo.build() };
 }
 
@@ -631,6 +687,9 @@ export function natureExtras(map: WorldMap, buildings: Building[]): { items: Nat
     if (b.door.x >= 0 && b.door.y >= 0 && b.door.x < W && b.door.y < H) occ[b.door.y * W + b.door.x] = 1;
   }
   for (const p of map.props) if (p.kind !== "flowers" && p.kind !== "wheat") { const x = Math.floor(p.x), y = Math.floor(p.y); if (x >= 0 && y >= 0 && x < W && y < H && !occ[y * W + x]) occ[y * W + x] = 2; }
+  for (const [kx, ky, kw, kh] of map.keep ?? []) for (let y = ky; y < ky + kh; y++) for (let x = kx; x < kx + kw; x++) if (x >= 0 && y >= 0 && x < W && y < H) occ[y * W + x] = 1; // [Beneath] [Saints] [Water works]
+  if (map.play) for (let y = map.play.y - 1; y <= map.play.y + 1; y++) for (let x = map.play.x - 3; x <= map.play.x + 3; x++) if (x >= 0 && y >= 0 && x < W && y < H) occ[y * W + x] = 1; // [Leisure] the playground
+  for (const k of map.trodden ?? []) if ((k & 3) >= 2 && !occ[k >> 2]) occ[k >> 2] = 3; // [Paths] nothing grows on a clear path
   const green = (x: number, y: number) => { const t = ter(x, y); return t === "grass" || t === "meadow"; };
   const nearWater = (x: number, y: number, d: number) => { for (let yy = y - d; yy <= y + d; yy++) for (let xx = x - d; xx <= x + d; xx++) if (ter(xx, yy) === "water") return true; return false; };
   const near = (x: number, y: number, t: string) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => ter(x + dx!, y + dy!) === t);
@@ -753,7 +812,7 @@ export function createProps(props: Prop[], ctx: ModelCtx, env?: NaturEnv): Props
     mats.push(m);
     return m;
   };
-  const leafMat = (tex: string, so: ShaderOpts, key: string) => mk({ map: leafTex(tex), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, shadowSide: THREE.DoubleSide }, { ...so, volume: true }, key);
+  const leafMat = (tex: string, so: ShaderOpts, key: string) => mk({ map: leafTex(tex), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, shadowSide: THREE.DoubleSide }, { ...so, volume: true, fill: leafFillTex(tex) }, key);
   const mBark = mk({ map: bark ?? null }, { base: 0.3, sway: 0.012, snow: 0.8 }, "bark");
   const mBirch = mk({ map: barkTex("bark_birch", bark) }, { base: 0.3, sway: 0.014, snow: 0.8 }, "birchbark");
   const mPineBark = mk({ map: barkTex("bark_pine", bark) }, { base: 0.3, sway: 0.01, snow: 0.7 }, "pinebark");
@@ -838,13 +897,15 @@ export function createProps(props: Prop[], ctx: ModelCtx, env?: NaturEnv): Props
           if (!thin.length) return;
           const mesh = new THREE.InstancedMesh(geo, part.mat, thin.length);
           mesh.castShadow = shadow; mesh.receiveShadow = true;
+          // [Performance] near trees throw the shadow of their simple version, which is not drawn itself
+          if (lod === 1) { let n = 0; mesh.onBeforeRender = () => { n = mesh.count; if (!chunk.far) mesh.count = 0; }; mesh.onAfterRender = () => { mesh.count = n; }; }
           mesh.name = `props-${part.id}`;
           root.add(mesh);
           sets.push({ mesh, items: thin, part, kind, chunk, lod });
         };
         if (!big || part.lo === undefined) mkI(part.hi, -1, part.shadow);
         else {
-          mkI(part.hi, 0, part.shadow);
+          mkI(part.hi, 0, part.shadow && !part.lo);
           if (part.lo) mkI(part.lo, 1, part.shadow && part.role === "crown");
         }
       }
@@ -858,8 +919,8 @@ export function createProps(props: Prop[], ctx: ModelCtx, env?: NaturEnv): Props
   let known: ((x: number, y: number) => boolean) | null = null;
   // [Economy] field states from the server (economy.ts): height and colour of the crop per tile
   let fieldState: ((x: number, y: number) => string | undefined) | null = null;
-  const FIELD_SY: Record<string, number> = { b: 0.16, p: 0.01, s: 0.14, g: 0.45, h: 0.85, r: 1.1, v: 0.42, f: 0.75, x: 0.14, w: 0.3 };
-  const FIELD_COL: Record<string, number> = { b: 0x9a9468, p: 0x5a4028, s: 0xa6d870, g: 0x7cb848, h: 0xb4c456, r: 0xf0cf6a, v: 0x4f8a3a, f: 0x8a7448, x: 0xd8c890, w: 0x8aaa5a };
+  const FIELD_SY: Record<string, number> = { b: 0.14, p: 0, s: 0.16, g: 0.5, h: 0.85, r: 1.05, v: 0.45, f: 0.8, x: 0.16, w: 0.3 };
+  const FIELD_COL: Record<string, number> = { b: 0x9a9468, p: 0x5a4028, s: 0x94c25e, g: 0x76a846, h: 0xa4bd52, r: 0xe8c662, v: 0x558d3c, f: 0x8c7448, x: 0xcdb67c, w: 0x8aaa5a };
   const fieldAt = (it: NatItem) => fieldState?.(Math.floor(it.x), Math.floor(it.y));
   const deciduous = (k: NatKind) => k === "oak" || k === "beech" || k === "birch" || k === "willow" || k === "fruit";
   const TREE_S: Partial<Record<NatKind, [number, number]>> = { oak: [0.85, 0.45], beech: [0.85, 0.4], birch: [0.8, 0.35], willow: [0.9, 0.35], fruit: [0.85, 0.3], spruce: [0.75, 0.55], pine: [0.85, 0.45] };
@@ -876,10 +937,10 @@ export function createProps(props: Prop[], ctx: ModelCtx, env?: NaturEnv): Props
         e.set((rr() - 0.5) * 0.06, rr() * 6.28, (rr() - 0.5) * 0.06);
         const fc = kind === "wheat" ? fieldAt(it) : undefined; // [Economy]
         const ts = TREE_S[kind];
-        if (ts) { sc = ts[0] + it.v * ts[1]; sy = sc * (0.92 + rr() * 0.16); }
+        if (ts) { sc = (ts[0] + it.v * ts[1]) * (0.12 + 0.88 * (it.prop?.g ?? 1)) /* [Forest] young trees */; sy = sc * (0.92 + rr() * 0.16); }
         if (kind === "wheat") {
           sc = 1; sy = fc && FIELD_SY[fc] !== undefined ? FIELD_SY[fc]! * (0.92 + it.v * 0.16) : season === "spring" ? 0.55 : season === "summer" ? 1.1 : season === "autumn" ? 0.28 : 0.15;
-          e.set(0, Math.floor(it.v * 4) * Math.PI / 2, 0);
+          e.set(0, it.v < 0.5 ? 0 : Math.PI, 0); // keep the crop rows aligned; half the tiles are flipped
         } else if (kind === "flowers") { sc = sy = 0.8 + it.v * 0.6; e.set(0, rr() * 6.28, 0); }
         else if (kind === "stone") { sc = 0.6 + it.v * 1.1; sy = sc * (0.7 + rr() * 0.6); e.set(0, rr() * 6.28, 0); }
         else if (kind === "boulder") { sc = 0.7 + it.v * 0.7; sy = sc * (0.8 + rr() * 0.4); e.set(0, rr() * 6.28, 0); }
@@ -934,8 +995,10 @@ export function createProps(props: Prop[], ctx: ModelCtx, env?: NaturEnv): Props
     if (kind === "wheat") return fieldState ? true : season !== "winter"; // [Economy] states decide
     return true;
   };
+  /** near: only there for its shadow */
+  const proxy = (set: Set_) => set.lod === 1 && !set.chunk.far && set.part.shadow && shadows !== "off" && (shadows === "full" || set.part.role === "crown" && set.kind !== "bush");
   function visibility() {
-    for (const set of sets) set.mesh.visible = seasonVisible(set) && (set.lod === -1 || (set.lod === 1) === set.chunk.far);
+    for (const set of sets) set.mesh.visible = seasonVisible(set) && (set.lod === -1 || (set.lod === 1) === set.chunk.far || proxy(set)); for (const set of sets) if (set.lod === 1) set.mesh.castShadow = proxy(set) || (set.part.shadow && set.part.role === "crown");
   }
 
   const applySeason = () => { snowU.value = season === "winter" ? 1 : 0; layout(); colours(); visibility(); };

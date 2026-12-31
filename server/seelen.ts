@@ -591,7 +591,7 @@ export class Seelen {
   // ---------------------------------------------------------------- candidate lists
   private patients() {
     const s = this.s;
-    return this.souls(0).filter((x) => s.drama.injured[x.info.id] || (s.plagueUntil > s.T && (s.age(x) > 55 || s.age(x) < 8)) || (s.age(x) >= 65 && (x.needs.energy < 0.45 || x.mood < -0.2)));
+    return this.souls(0).filter((x) => s.drama.injured[x.info.id] || s.krank.of(x) || (s.age(x) >= 65 && (x.needs.energy < 0.45 || x.mood < -0.2)));
   }
   private mourners() { return this.souls(8).filter((x) => x.mournUntil > this.s.T || (x.life?.bitter ?? 0) > 0.3 || x.mood < -0.5); }
   private numb() { return this.souls(14).filter((x) => x.numbness > 0.2 || (this.drift[x.info.id] ?? 0) < -0.05); }
@@ -640,14 +640,14 @@ export class Seelen {
     const s = this.s, x = s.agents.get(id), e = this.fig("engel");
     if (!x?.alive) return;
     const injured = !!s.drama.injured[id];
-    delete s.drama.injured[id];
+    delete s.drama.injured[id]; const ill = s.krank.of(x); s.krank.recover(x, true);
     x.needs.energy = Math.max(x.needs.energy, 0.85); x.mood = Math.min(1, x.mood + 0.2);
     this.blessed[id] = s.T + 20 * DAY;
     s.life.addJoy(x, 0.04);
     s.setEmotion(x, "joy", 0.6);
     this.cnt("heilungen");
     const who = e ? T.heilen.whoFull : T.heilen.whoShort;
-    const what = injured ? T.heilen.whatInjured() : s.plagueUntil > s.T ? T.heilen.whatPlague() : T.heilen.whatOld(x.info.sex);
+    const what = injured ? T.heilen.whatInjured() : ill ? T.heilen.whatPlague() : T.heilen.whatOld(x.info.sex);
     const told = this.story(`engel_heil:${id}`, 6, "misc", T.heilen.story(x.info.name, what, who, x.info.sex), [id, ...(e ? [e.info.id] : [])], 6);
     this.deed("r", T.heilen.deed(x.info.name));
     this.note(`Healing ${x.info.name}${injured ? " (injured)" : ""}`);

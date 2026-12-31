@@ -33,19 +33,21 @@ export type Good =
   | "holz" | "bretter" | "stein" | "lehm" | "sand" | "ziegel" | "kalk" | "glas"
   | "wolle" | "flachs" | "tuch"
   | "holzkohle" | "erz" | "eisen" | "werkzeug" | "naegel" | "spiesse"
-  | "leder"; // [Development] tannery
-export const ALL_GOODS: Good[] = ["korn", "mehl", "brot", "fleisch", "fisch", "gemuese", "kaese", "holz", "bretter", "stein", "lehm", "sand", "ziegel", "kalk", "glas", "wolle", "flachs", "tuch", "holzkohle", "erz", "eisen", "werkzeug", "naegel", "spiesse", "leder"];
+  | "leder" // [Development] tannery
+  | "obst" | "mus" | "keramik" // [Craft] fruit, preserves and cider in jars, pottery
+  | "honig" | "bier"; // [Table]
+export const ALL_GOODS: Good[] = ["korn", "mehl", "brot", "fleisch", "fisch", "gemuese", "kaese", "holz", "bretter", "stein", "lehm", "sand", "ziegel", "kalk", "glas", "wolle", "flachs", "tuch", "holzkohle", "erz", "eisen", "werkzeug", "naegel", "spiesse", "leder", "obst", "mus", "keramik", "honig", "bier"];
 /** display names of the goods (world language) */
 export const GOOD_LABEL = T.goods as Record<Good, string>;
 /** legacy name of GOOD_LABEL */
 export const GOOD_DE = GOOD_LABEL;
 /** nutrition per unit (rations); korn is eaten as porridge, mehl as flatbread */
-export const FOOD: Partial<Record<Good, number>> = { korn: 0.75, mehl: 0.9, brot: 1, fleisch: 1.2, fisch: 1, gemuese: 0.7, kaese: 1.1 };
+export const FOOD: Partial<Record<Good, number>> = { korn: 0.75, mehl: 0.9, brot: 1, fleisch: 1.2, fisch: 1, gemuese: 0.7, kaese: 1.1, obst: 0.6, mus: 1, honig: 1.2 };
 const EDIBLE = Object.keys(FOOD) as Good[];
 /** spoilage per day */
-const SPOIL: Partial<Record<Good, number>> = { korn: 0.0008, mehl: 0.0015, brot: 0.03, fleisch: 0.012, fisch: 0.025, gemuese: 0.006, kaese: 0.002 };
+const SPOIL: Partial<Record<Good, number>> = { korn: 0.0008, mehl: 0.0015, brot: 0.03, fleisch: 0.012, fisch: 0.025, gemuese: 0.006, kaese: 0.002, obst: 0.02, mus: 0.0008, honig: 0.0004, bier: 0.004 };
 /** how much people like to eat it (weights for the meal choice) */
-const LIKE: Partial<Record<Good, number>> = { brot: 1.3, fleisch: 1.2, fisch: 1, kaese: 1.1, gemuese: 0.9, mehl: 0.45, korn: 0.3 };
+const LIKE: Partial<Record<Good, number>> = { brot: 1.3, fleisch: 1.2, fisch: 1, kaese: 1.1, gemuese: 0.9, mehl: 0.45, korn: 0.3, obst: 1.25, mus: 1.3, honig: 0.9 };
 const ALIAS: Record<string, Good> = { kohle: "holzkohle", nails: "naegel", wood: "holz", boards: "bretter", stone: "stein", milch: "kaese" };
 
 // ---------------------------------------------------------------- tuning
@@ -59,7 +61,7 @@ const PLOUGH_FROM = 6, SOW_LATE = 72, SOW_END = 100; // day of year
 const ROT_AFTER = 24, LOST_AFTER = 60; // days after ripe
 /** per working minute (× tool × skill) */
 const RATE = { mill: 0.27, bake: 0.2, bread: 1.15, fell: 0.07, saw: 0.035, planks: 2, stones: 0.04, cheese: 0.02, wool: 0.03, weave: 0.008, brick: 0.05, lime: 0.035, glass: 0.012, dig: 0.08 };
-const HERD = { cows: 4, sheep: 6, cheesePerCowDay: 1.4, woolPerSheepYear: 9 };
+const HERD = { cheesePerCowDay: 1.4, woolPerSheepYear: 9 };
 const NO_TOOL = 0.35;
 
 const WORKSHOPS = {
@@ -71,7 +73,7 @@ type WsKind = keyof typeof WORKSHOPS;
 export const WORKSHOP_KINDS: BuildingKind[] = ["brickworks", "limekiln", "glassworks"];
 
 /** jobs the labour market moves people between */
-const MARKET: Job[] = ["farmer", "woodcutter", "carpenter", "miller", "baker", "smith", "hunter", "healer", "weaver", "merchant", "scholar", "watchman", "brickmaker", "limeburner", "glassmaker", "tanner"];
+const MARKET: Job[] = ["farmer", "woodcutter", "carpenter", "miller", "baker", "smith", "hunter", "healer", "weaver", "merchant", "scholar", "watchman", "brickmaker", "limeburner", "glassmaker", "tanner", "forester", "explorer", "shepherd", "potter", "brewer"];
 export const ECON_JOBS: Job[] = ["carpenter", "brickmaker", "limeburner", "glassmaker"];
 const TALENT: Partial<Record<Job, (a: Agent) => number>> = {
   carpenter: (a) => a.info.temperament.stubbornness * 0.5 + (1 - a.info.temperament.anxiety) * 0.3,
@@ -96,7 +98,7 @@ export interface EconomySave {
 const START: Record<Good, number> = {
   korn: 11000, mehl: 900, brot: 60, fleisch: 160, fisch: 60, gemuese: 500, kaese: 380,
   holz: 60, bretter: 40, stein: 40, lehm: 10, sand: 0, ziegel: 0, kalk: 0, glas: 0, wolle: 20, flachs: 0, tuch: 8,
-  holzkohle: 6, erz: 0, eisen: 3, werkzeug: 4, naegel: 300, spiesse: 3, leder: 0,
+  holzkohle: 6, erz: 0, eisen: 3, werkzeug: 4, naegel: 300, spiesse: 3, leder: 0, obst: 0, mus: 0, keramik: 0, honig: 0, bier: 0,
 };
 
 export class Economy {
@@ -167,6 +169,7 @@ export class Economy {
   private refresh() { this.lastFood = this.edible(); this.s.food = this.lastFood; }
   /** change a stock (no checks); keeps sim.food in step */
   change(g: Good, n: number, src = "") {
+    if (n > 0) n *= this.s.anfang.yield(src); // [Beginnings] what the landscape gives
     if (!n) return;
     const food = FOOD[g] !== undefined;
     if (food) this.sync();
@@ -189,6 +192,8 @@ export class Economy {
     return false;
   }
   add(good: string, n: number, src = "extern") { const g = this.norm(good); if (g && n > 0) this.change(g, n, src); }
+  /** [Beginnings] a village that starts with less */
+  scale(good: string, k: number) { const g = this.norm(good); if (g) this.change(g, (this.g[g] ?? 0) * (k - 1), "anfang"); }
   /** current unmet demand for a good (failed take() calls, decaying) + yesterday's consumption */
   demand(good: string): number { const g = this.norm(good); return g ? Math.round((this.want[g] ?? 0) + (this.consY[g] ?? 0)) : 0; }
   /** other modules may announce a regular need (e.g. tier-3 households: tuch, brot) without taking yet */
@@ -274,6 +279,8 @@ export class Economy {
   }
   /** sim.indexWorld() was called (new fields from clearings) */
   onWorldChanged() { this.plotsOk = false; this.viewCache = undefined; }
+  /** [Growth] the map got wider: tile numbers of the plots follow */
+  moveTiles(f: (i: number) => number) { for (const p of this.plots) p.t = p.t.map(f); this.plotAt.clear(); this.plotsOk = false; }
   private cropFor(p: Plot): Crop {
     if (p.id % 7 === 2) return "gemuese";
     const weavers = this.s.living().filter((a) => a.info.job === "weaver").length;
@@ -289,7 +296,7 @@ export class Economy {
     if (this.year !== y) {
       // a new farming year (spring): everything lies fallow, weather of the year, crop plan, fallow rotation
       this.year = y;
-      this.weather = Math.round(this.r.range(0.82, 1.12) * 100) / 100;
+      this.weather = Math.round(this.r.range(s.reife.open("disaster") ? 0.82 : 0.97, 1.12) * 100) / 100; // [Maturity] no bad year for a young village
       const brache = this.knowsLaw("brache");
       for (const p of this.plots) {
         p.bonus = p.rest ? 1.45 : 1;
@@ -306,7 +313,7 @@ export class Economy {
       if (p.rest) continue;
       if (p.st === 2) {
         const summer = doy >= 90 && doy < 180 ? 1.08 : 1;
-        p.g = Math.min(1, p.g + summer * mond * (this.s.entw?.mult("wachstum") ?? 1) / GROW_DAYS[p.crop]); // [Development]
+        p.g = Math.min(1, p.g + summer * mond * (this.s.entw?.mult("wachstum") ?? 1) * s.jahr.growth() /* [Seasons] drought */ / GROW_DAYS[p.crop]); // [Development]
         if (p.g >= 1) { p.st = 3; p.ripe = d; p.w = 0; }
         if (doy >= 268) { p.st = 4; this.cnt("frozen"); }
       } else if (p.st === 3) {
@@ -343,7 +350,7 @@ export class Economy {
     if (!stage) return;
     const n = p.t.length;
     if (stage === "plough") {
-      p.w += min;
+      p.w += min * this.s.pferde.plough(); // [Horses]
       if (p.w >= WORK.plough * n) { p.st = 1; p.w = 0; this.cnt("ploughed", n); }
     } else if (stage === "sow") {
       const before = p.w;
@@ -372,7 +379,9 @@ export class Economy {
   }
   private quality(p: Plot) {
     const lore = 1 + 0.08 * Math.min(3, this.s.knownLaws("food"));
-    return p.q * (0.86 + 0.18 * p.weed) * this.weather * lore * (p.bonus ?? 1) * (this.s.entw?.mult("feld") ?? 1); // [Development] crop rotation, plough, three-field system
+    // [Money] the fields are a structure too: a well-kept, extended field serves better; nature wears it down
+    const g = this.s.geld, cond = g?.cond("felder") ?? 1, lvl = g?.lvlOf("felder") ?? 1;
+    return p.q * (0.86 + 0.18 * p.weed) * this.weather * lore * (this.s.druck?.almanac() ?? 1) /* [Printing] */ * (p.bonus ?? 1) * (this.s.entw?.mult("feld") ?? 1) * (0.78 + 0.22 * clamp(cond, 0, 1)) * (1 + 0.1 * (lvl - 1));
   }
   private firstHarvest(a: Agent) {
     const y = this.s.year();
@@ -396,6 +405,18 @@ export class Economy {
     return true;
   }
 
+  /** the harvest_bless event: a blessed year – the fields flourish and the stores fill a little */
+  bless(): boolean {
+    this.ensurePlots();
+    const hit = this.plots.filter((p) => p.st === 2 || p.st === 3);
+    for (const p of hit) p.q = Math.min(1.4, p.q * 1.35);
+    for (const k of EDIBLE) this.g[k] *= 1.06;
+    this.sync();
+    this.refresh();
+    this.cnt("blessings");
+    return hit.length > 0;
+  }
+
   // ------------------------------------------------------------ per step
   step(dt: number) {
     this.sync();
@@ -403,7 +424,7 @@ export class Economy {
     const k = dt / MINUTES_PER_DAY;
     const speicher = (this.s.drama as unknown as { rules?: { built: string[] } }).rules?.built.includes("kornspeicher") ? 0.5 : 1;
     for (const g of EDIBLE) {
-      const loss = this.g[g] * SPOIL[g]! * k * (g === "korn" || g === "mehl" ? speicher : 1) * (this.s.entw?.mult("verderb") ?? 1); // [Development] dry store, smoking, granary
+      const loss = this.g[g] * SPOIL[g]! * k * (g === "korn" || g === "mehl" ? speicher : 1) * this.s.meister.keeps() /* [Craft] jars */ * (this.s.entw?.mult("verderb") ?? 1); // [Development] dry store, smoking, granary
       if (loss > 0) { this.g[g] -= loss; this.consToday[g] = (this.consToday[g] ?? 0) + loss; this.cnt("spoiled", loss * FOOD[g]!); }
     }
     this.refresh();
@@ -489,7 +510,7 @@ export class Economy {
       }
       case "carpenter": {
         if (this.g.holz < 2 || this.g.bretter > this.bretterTarget()) {
-          if (this.g.holz < 20 && s.tiles.forest.length) return outside(s.tiles.forest.filter((p) => Math.abs(p.x - wp.door.x) <= 12 && Math.abs(p.y - wp.door.y) <= 12), "working", dur, T.task.fellWalk, T.task.fellDo, { kind: "eco_wood", carryDo: "wood" });
+          if (this.g.holz < 20 && s.tiles.forest.length) return outside(this.forestNear(wp.door), "working", dur, T.task.fellWalk, T.task.fellDo, { kind: "eco_wood", carryDo: "wood" });
           return inside(wp, "working", dur, T.task.joinWalk, T.task.joinDo, { kind: "work" });
         }
         return inside(wp, "working", dur, T.task.sawWalk, r.pick(T.task.sawDo), { kind: "eco_saw", carryWalk: "wood" });
@@ -518,7 +539,7 @@ export class Economy {
     // stable work: cows (cheese), sheep (wool in spring)
     const stable = farm && farm.kind === "farm" && r.chance(winter ? 0.35 : 0.12) ? farm : undefined;
     if (stable) {
-      const shear = doy >= 60 && doy < 130 && (this.wool[stable.id] ?? 0) < HERD.sheep * HERD.woolPerSheepYear;
+      const shear = doy >= 60 && doy < 130 && (this.wool[stable.id] ?? 0) < s.herde.sheep(stable.id) * HERD.woolPerSheepYear;
       return s.taskHelpers(a).inside(stable, "working", dur, T.task.stableWalk, shear && r.chance(0.5) ? T.task.shear : r.pick(T.task.stableDo), { kind: shear ? "eco_wool" : "eco_stall" });
     }
     if (winter) {
@@ -592,7 +613,7 @@ export class Economy {
     if (!t) return;
     const k = t.kind;
     if (!k.startsWith("eco_")) return;
-    const f = dt * this.toolMult(a) * this.skillF(a) * (this.s.entw?.workMult(a, k) ?? 1); // [Development] knowledge tree + young apprentices
+    const f = dt * this.toolMult(a) * this.skillF(a) * this.s.fuersorge.vigor(a) /* [Care] */ * (this.s.entw?.workMult(a, k) ?? 1); // [Development] knowledge tree + young apprentices
     const s = this.s;
     switch (k) {
       case "eco_field": {
@@ -605,14 +626,14 @@ export class Economy {
       }
       case "eco_mill": { if (!a.inside) return; const u = Math.min(f * RATE.mill, Math.max(0, this.g.korn - this.seedNeed())); if (u > 0) { this.change("korn", -u); this.change("mehl", u, "muehle"); this.firstOf("mehl", a); } return; }
       case "eco_bake": { if (!a.inside) return; const u = Math.min(f * RATE.bake, this.g.mehl); if (u > 0) { this.change("mehl", -u); this.change("brot", u * RATE.bread, "baecker"); this.firstOf("brot", a); } return; }
-      case "eco_wood": if (!a.inside) this.change("holz", f * RATE.fell, "wald"); return;
-      case "eco_saw": { if (!a.inside) return; const u = Math.min(f * RATE.saw, this.g.holz); if (u > 0) { this.change("holz", -u); this.change("bretter", u * RATE.planks, "zimmerei"); this.firstOf("bretter", a); } return; }
+      case "eco_wood": if (!a.inside) { const u = f * RATE.fell * s.forst.yieldMult(); this.change("holz", u, "wald"); s.forst.fell(u, a); } return; // [Forest]
+      case "eco_saw": { if (!a.inside) return; const u = Math.min(f * RATE.saw, this.g.holz); if (u > 0) { this.change("holz", -u); this.change("bretter", u * RATE.planks * s.forst.boardYield(), "zimmerei"); this.firstOf("bretter", a); } return; }
       case "eco_stones": if (!a.inside) this.change("stein", f * RATE.stones, "lesesteine"); return;
       case "eco_lehm": if (!a.inside) this.change("lehm", f * RATE.dig, "lehmstich"); return;
       case "eco_sand": if (!a.inside) this.change("sand", f * RATE.dig, "ufer"); return;
       case "eco_stall": {
         const b = a.inside; if (!b) return;
-        const cap = HERD.cows * HERD.cheesePerCowDay * (this.doy() >= 270 ? 0.6 : 1);
+        const cap = this.s.herde.cows(b) * HERD.cheesePerCowDay * (this.doy() >= 270 ? 0.6 : 1);
         const done = this.cheeseToday[b] ?? 0;
         const u = Math.min(f * RATE.cheese, Math.max(0, cap - done));
         if (u > 0) { this.cheeseToday[b] = done + u; this.change("kaese", u, "stall"); }
@@ -620,7 +641,7 @@ export class Economy {
       }
       case "eco_wool": {
         const b = a.inside; if (!b) return;
-        const cap = HERD.sheep * HERD.woolPerSheepYear, done = this.wool[b] ?? 0;
+        const cap = this.s.herde.sheep(b) * HERD.woolPerSheepYear, done = this.wool[b] ?? 0;
         const u = Math.min(f * RATE.wool, Math.max(0, cap - done));
         if (u > 0) { this.wool[b] = done + u; this.change("wolle", u, "schafe"); }
         return;
@@ -681,7 +702,8 @@ export class Economy {
       woodcutter: 1 + Math.ceil(P / 70) + (this.g.holz < this.holzTarget() * 0.5 || this.g.stein < this.steinTarget() * 0.3 ? 1 : 0),
       carpenter: P < 30 ? 0 : 1 + Math.floor(P / 110) + (this.g.bretter < this.bretterTarget() * 0.4 && P >= 60 ? 1 : 0),
       hunter: Math.max(1, Math.round(P / (hungry ? 30 : 45))),
-      healer: Math.max(1, Math.round(P / 40)),
+      healer: Math.max(1, Math.round(P / 40) + s.krank.healersWanted()), // [Illness]
+      shepherd: have.shepherd ? s.herde.shepherdsWanted() : 0, // [Herds] the first one is found by herde.ts
       weaver: Math.max(1, Math.round(P / 60) + ((this.want.tuch ?? 0) > this.g.tuch ? 1 : 0)),
       merchant: Math.max(1, Math.round(P / 45)),
       scholar: Math.max(1, Math.round(P / 55)),
@@ -689,10 +711,18 @@ export class Economy {
       brickmaker: this.byKind("brickworks") ? 1 + (P > 130 && (this.want.ziegel ?? 0) > this.g.ziegel ? 1 : 0) : 0,
       limeburner: this.byKind("limekiln") ? 1 : 0,
       glassmaker: this.byKind("glassworks") ? 1 : 0,
+      forester: s.forst.lodge() ? 1 + (P > 150 ? 1 : 0) : 0, // [Forest]
+      explorer: have.explorer ? s.land.explorersWanted() : 0, // [Explorer] the first one is found by land.ts: somebody curious
       tanner: this.byKind("gerberei") ? 1 + (P > 150 ? 1 : 0) : 0, // [Development]
+      potter: s.meister.pottery() ? 1 + (P > 170 ? 1 : 0) : 0, // [Craft]
+      brewer: s.kueche.brewery() ? 1 : 0, // [Table]
     };
     this.wantCache = { day: d, want, have };
     return this.wantCache;
+  }
+  /** [Wild] animals in the fields: `n` plots that are growing or ripe lose part of their harvest; returns how many were hit */
+  trample(n: number, lo: number, hi: number): number {
+    const L = this.r.shuffle(this.plots.filter((p) => p.st === 2 || p.st === 3)).slice(0, n); for (const p of L) p.q *= this.r.range(lo, hi); return L.length;
   }
   /** life.ts apprenticeships: −2 (closed: oversupplied) … +1 (urgently needed); undefined for jobs outside the market */
   jobDemand(job: Job): number | undefined {
@@ -755,6 +785,10 @@ export class Economy {
     }
     apply(this.r.chance(fit));
   }
+  /** forest within reach of a workplace, or any forest if there is none (the sawmill stands by the river) */
+  private forestNear(d: { x: number; y: number }) { const f = this.s.tiles.forest, n = f.filter((p) => Math.abs(p.x - d.x) <= 12 && Math.abs(p.y - d.y) <= 12); return n.length ? n : f; }
+  /** a villager changes trade for good (retraining, first forester) */
+  becomes(a: Agent, to: Job) { this.retrain(a, to, a.info.job); }
   private retrain(a: Agent, to: Job, from: Job) {
     const s = this.s;
     s.setJob(a, to);
@@ -863,7 +897,7 @@ export class Economy {
     return b;
   }
   workplaceFor(job: Job, a?: Agent): string | undefined {
-    if (job === "carpenter") return this.byKind("woodcutter")?.id ?? a?.info.homeId;
+    if (job === "carpenter") return this.s.forst.sawmill()?.id ?? this.byKind("woodcutter")?.id ?? a?.info.homeId;
     const k = job === "brickmaker" ? "brickworks" : job === "limeburner" ? "limekiln" : job === "glassmaker" ? "glassworks" : undefined;
     if (!k) return undefined;
     return this.byKind(k)?.id ?? this.byKind("woodcutter")?.id ?? a?.info.homeId;

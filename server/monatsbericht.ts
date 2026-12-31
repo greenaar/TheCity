@@ -1,4 +1,4 @@
-// [Monthly report] Report of innovations for the user (observer/god view); today yearly (see daily()).
+// [Monthly report] Report of innovations for the user (observer/god view), at the end of every season (see daily()).
 //
 // Every report period a compact snapshot of the village is taken (population, jobs and who holds them,
 // offices, rules, buildings/sites, places, knowledge, smithy, houses, scales of souls, economy, mood).
@@ -13,6 +13,7 @@
 // Persistence: only the last snapshot + a few "ever seen" sets live in world.json (SaveState.monatsbericht).
 // All report text lives in text/monatsbericht.ts (one table per language).
 
+import { C } from "./text/chronist.ts";
 import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DAYS_PER_YEAR, MINUTES_PER_DAY, type Bericht, type BerichtGerede, type BerichtIndexEntry, type BerichtItem, type BerichtSection } from "../shared/protocol.ts";
@@ -25,6 +26,8 @@ import { T } from "./text/monatsbericht.ts";
 import { T as ST, isDeparture } from "./text/sim.ts";
 
 export const MONTH_DAYS = 30;
+/** a report every quarter: the four seasons */
+export const QUARTER = DAYS_PER_YEAR / 4;
 /** ask Nemotron to rewrite the template intro in the same call? Off: in tests it copied the template nearly verbatim
  *  (or only swapped the month for the season), so it only cost tokens. The code path stays for a stronger model. */
 const POLISH_INTRO = false;
@@ -84,6 +87,7 @@ export class Monatsbericht {
   }
 
   private monthAbs(day = this.s.dayAbs()) { return Math.floor(day / MONTH_DAYS); }
+  private quarterAbs(day = this.s.dayAbs()) { return Math.floor(day / QUARTER); }
   private yearAbs(day = this.s.dayAbs()) { return Math.floor(day / DAYS_PER_YEAR); } // [Annual report]
   /** [Annual report] copy new chronicle entries into the yearly buffer */
   private collect() {
@@ -110,7 +114,7 @@ export class Monatsbericht {
     if (!this.state.snap) { this.start(); return; }
     this.collect(); // [Annual report]
     const prev = this.state.snap;
-    if (this.yearAbs() === this.yearAbs(prev.day)) return; // owner's wish 2026-12-21: only yearly reports
+    if (this.quarterAbs() === this.quarterAbs(prev.day)) return; // owner's wish 2026-12-29: every season (before: every year)
     const snap = this.snapshot();
     const rep = this.monthReport(prev, snap);
     this.state.snap = snap;
@@ -188,8 +192,8 @@ export class Monatsbericht {
   monthReport(p0: Snap, c0: Snap): Bericht {
     let p = p0, c = c0;
     const s = this.s;
-    const year = this.yearAbs(p.day) + 1, month = 0; // [Annual report]
-    const partial = p.day % DAYS_PER_YEAR !== 0;
+    const year = this.yearAbs(p.day) + 1, q = this.quarterAbs(p.day) % 4;
+    const partial = p.day % QUARTER !== 0;
     const sec: Record<string, Item[]> = { aemter: [], rat: [], bauten: [], wissen: [], wirtschaft: [], volk: [], seelen: [], besonderes: [] };
     const chron = this.chronSince(p.chron);
     // Raffael (pilgrim) and Bartimäus (pedlar) come and go: reported under "souls", not as jobs/population
@@ -354,14 +358,14 @@ export class Monatsbericht {
     const all = Object.values(sec).flat().filter((i) => (i.prio ?? 0) >= 2 && i.short).sort((a, b) => (b.prio ?? 0) - (a.prio ?? 0));
     const highlights = all.filter((i, k) => !i.crisis && !(i.council && all.slice(0, k).some((x) => x.council || (x.prio ?? 0) >= 4 && sec.rat!.includes(x)))).slice(0, 5).map((i) => i.short!), crises = all.filter((i) => i.crisis).slice(0, 2).map((i) => i.short!);
     const intro = [
-      T.introYear(year, partial, (p.day % DAYS_PER_YEAR) + 1, pop, sgn(c.ids.length - p.ids.length)),
+      T.introQuarter(q, year, partial, (p.day % DAYS_PER_YEAR) + 1, pop, sgn(c.ids.length - p.ids.length)),
       highlights.length ? T.introNew(highlights.join("; ")) : T.introNoNew,
       crises.length ? T.introCrises(crises.join("; ")) : "",
       T.introStores(days, this.moodWord(c.mood)),
     ].filter(Boolean).join(" ");
     return {
-      id: `${year}-jahr`, kind: "jahr", title: T.title(year),
-      year, month: 12, monthName: "", fromDay: p.day, toDay, dateLabel: this.dateLabel(p.day, toDay),
+      id: `${year}-q${q + 1}`, kind: "quartal", title: T.title(q, year),
+      year, month: (q + 1) * 3, monthName: "", fromDay: p.day, toDay, dateLabel: this.dateLabel(p.day, toDay),
       intro, introAi: false, sections,
       facts: [
         { label: T.factLabels.inhabitants, value: T.factInhabitants(pop, sgn(c.ids.length - p.ids.length)) },
@@ -380,7 +384,7 @@ export class Monatsbericht {
   /** "notable": a few notable chronicle entries of the period, by importance of kind/keywords, no near-duplicates */
   notable(chron: { kind: string; text: string; day: number; year: number }[], n = 6): string[] {
     const W: Record<string, number> = { event: 3, discovery: 2, festival: 2, arrival: 2, death: 2, birth: 0.5, conflict: 1, misc: 0.3, wesen: 3 /* [Being] */, love: 0.2 };
-    const scored = chron.filter((e) => !T.routineRe.test(e.text) && !T.seasonStartRe.test(e.text))
+    const scored = chron.filter((e) => !T.routineRe.test(e.text) && !C.routineRe.test(e.text) && !T.seasonStartRe.test(e.text))
       .map((e, i) => ({ e, i, sc: (W[e.kind] ?? 0.5) + (T.bigRe.test(e.text) ? 2 : 0) + Math.min(1, e.text.length / 200) }));
     scored.sort((a, b) => b.sc - a.sc);
     const seen = new Set<string>(), out: { i: number; t: string }[] = [];
@@ -612,7 +616,7 @@ export function toMarkdown(r: Bericht, opts?: { omitGossip?: boolean }): string 
   return L.join("\n") + "\n";
 }
 
-const ID_RE = /^\d{1,3}-(\d{2}(-rueckblick)?|jahr)$/; // [Annual report] "8-jahr" ids were missing from the list
+const ID_RE = /^\d{1,3}-(\d{2}(-rueckblick)?|jahr|q[1-4])$/; // [Annual report] "8-jahr" ids were missing from the list
 export function listReports(dir: string): BerichtIndexEntry[] {
   if (!existsSync(dir)) return [];
   const out: BerichtIndexEntry[] = [];

@@ -31,6 +31,8 @@ export interface Hyp {
   /** [Development] tier in the knowledge tree (undefined = 1) and laws that must be discovered first */
   tier?: number;
   requires?: string[];
+  /** [Knowledge] one of the newer entries (gesetze.ts) */
+  extra?: true;
 }
 
 const H = T.hyps;
@@ -132,12 +134,12 @@ export class Knowledge {
   /** has the speaker real evidence (own successful tests or a witnessed experiment)? */
   private evidence(i: Idea) { return (i.seen ?? 0) > 0 || (i.tests > 0 && i.successes / i.tests >= 0.5); }
 
-  /** true laws some living villager is convinced of (cached per sim step) */
+  /** true laws some living villager is convinced of (looked up again every ten village minutes) */
   knownLaws(): Set<string> {
     const s = this.sim;
-    if (this.cache && this.cache.T === s.T) return this.cache.laws;
+    if (this.cache && s.T >= this.cache.T && s.T - this.cache.T < 10) return this.cache.laws;
     const laws = new Set<string>();
-    for (const a of s.living()) for (const [id, i] of Object.entries(a.ideas)) if (HYP.get(id)?.truth && convinced(i)) laws.add(id);
+    for (const a of s.living()) for (const id in a.ideas) if (!laws.has(id) && convinced(a.ideas[id]) && HYP.get(id)?.truth) laws.add(id);
     this.cache = { T: s.T, laws };
     return laws;
   }
@@ -176,9 +178,9 @@ export class Knowledge {
     if (s.age(a) < 8) return;
     const where = this.whereOf(a);
     if (!where) return;
-    const cands = HYPS.filter((h) => h.where.includes(where) && !a.ideas[h.id] && prereqsMet(h, s.discovered) && (s.entw?.isRipe(h.id) ?? true)); // [Development] only what the village is ready for
+    const cands = HYPS.filter((h) => h.where.includes(where) && !a.ideas[h.id] && (s.entw?.canThink(h) ?? prereqsMet(h, s.discovered)) && (s.entw?.isRipe(h.id) ?? true)); // [Development] only what the village is ready for
     if (!cands.length) return;
-    const p = 0.018 * boost * (0.35 + t.curiosity) * (a.info.job === "scholar" ? 3 : 1) * (1 + Math.max(0, a.beliefs.Neues ?? 0)) * (0.6 + a.needs.curiosity);
+    const laws = cands.filter((h) => h.truth), more = laws.filter((h) => h.extra).length, p = 0.018 * boost * (more ? Math.min(3, laws.length / Math.max(1, laws.length - more)) : 1) /* [Knowledge] more to find, more often found: the older laws do not come later */ * (0.35 + t.curiosity) * (a.info.job === "scholar" ? 3 : 1) * (1 + Math.max(0, a.beliefs.Neues ?? 0)) * (0.6 + a.needs.curiosity);
     if (!r.chance(p)) return;
     // careful, curious people notice real patterns; anxious, pious, incurious ones see omens
     const wT = 0.6 + 0.8 * t.curiosity + 0.4 * (1 - t.anxiety) + (a.info.job === "scholar" ? 1 : 0);
@@ -198,9 +200,15 @@ export class Knowledge {
     s.story(`vermutet:${a.info.id}:${h.id}`, 30, "discovery", T.suspectsStory(a.info.name, h.clause, h.anlass), [a.info.id]);
   }
 
+  /** [Printing] has read about it: a new idea, or a stronger one */
+  reads(a: Agent, id: string, w: number) {
+    const i = a.ideas[id]; if (!HYP.has(id)) return;
+    if (!i) this.setIdea(a, id, { conf: clamp(w * (0.7 + a.info.temperament.curiosity * 0.6), 0.15, 0.6), tests: 0, successes: 0, heard: 1, since: this.sim.T });
+    else if (!convinced(i) && i.conf > -0.5) { i.conf = clamp(i.conf + w * 0.7 * (1 - i.conf), -1, 0.9); i.heard++; }
+  }
   private setIdea(a: Agent, id: string, i: Idea) {
     a.ideas[id] = i;
-    const keys = Object.keys(a.ideas);
+    const x = HYP.get(id)?.extra, keys = Object.keys(a.ideas).filter((k) => HYP.get(k)?.extra === x); // [Knowledge] room for the newer entries of its own: they push no older idea out
     if (keys.length > MAX_IDEAS) {
       // forget the weakest unconvinced idea
       const drop = keys.filter((k) => !convinced(a.ideas[k])).sort((x, y) => Math.abs(a.ideas[x]!.conf) - Math.abs(a.ideas[y]!.conf))[0];
@@ -320,7 +328,8 @@ export class Knowledge {
     const DAY = 1440;
     const open = Object.entries(a.ideas).filter(([, i]) => i.conf > 0.2 && !convinced(i) && i.tests < 4
       && (i.lastTest === undefined || s.T - i.lastTest >= (3 + 2 * i.tests) * DAY));
-    if (open.length && r.chance(0.03 * (0.3 + t.curiosity) * (0.6 + a.needs.curiosity) * (a.info.job === "scholar" ? 1.5 : 1))) {
+    const newer = open.filter(([id]) => HYP.get(id)?.extra).length, more = newer ? Math.min(2.5, 1.15 * open.length / Math.max(1, open.length - newer)) : 1; // [Knowledge] who has more to try tries more often (and what is new tempts more, hence 1.15): no older idea waits longer
+    if (open.length && r.chance(0.03 * more * (0.3 + t.curiosity) * (0.6 + a.needs.curiosity) * (a.info.job === "scholar" ? 1.5 : 1))) {
       const tried = (id: string) => s.living().reduce((n, x) => n + (x.ideas[id]?.tests ?? 0), 0);
       const w = open.map(([id, i]) => i.conf / (1 + i.tests) / (1 + 0.15 * tried(id)));
       let pickR = r.next() * w.reduce((x, y) => x + y, 0), k = 0;
@@ -618,7 +627,10 @@ export class Knowledge {
   }
 
   // ---------------------------------------------------------------- views
-  stats() {
+  private seen?: { T: number; v: ReturnType<Knowledge["count"]> };
+  /** [Performance] five ticks a second need no new census each */
+  stats() { const T = this.sim.T; if (!this.seen || T < this.seen.T || T - this.seen.T >= 10) this.seen = { T, v: this.count() }; return this.seen.v; }
+  private count() {
     const living = this.sim.living();
     let hyp = 0, sup = 0;
     for (const h of HYPS) {

@@ -18,7 +18,7 @@ interface Pt { x: number; y: number }
 type Load = CartTrip["load"];
 
 const MAX_ACTIVE = 7;               // concurrent carts (server side)
-const SPEED = { hand: 1.15, ox: 0.8 }; // tiles per village minute
+const SPEED = { hand: 1.15, ox: 0.8, horse: 1.4 }; // tiles per village minute
 const MAX_TRACK = 30;               // longest cart track that is carved
 export const SITE_KINDS: BuildingKind[] = ["mine", "kiln", "smelter"];
 
@@ -44,7 +44,9 @@ export class Transport {
   /** statistics for tests / docs */
   stats: Record<string, number> = {};
 
-  constructor(private s: Sim) { this.rnd = mulberry((s.seed ?? 1) * 977 + 13); }
+  constructor(private s: Sim) { this.rnd = mulberry(13); }
+  /** Sim.initFresh / Sim.load: only then the seed of the world is known (`at` = village minute, so a restart does not repeat the same dice) */
+  reseed(at = 0) { this.rnd = mulberry(this.s.seed * 977 + 13 + Math.floor(at)); }
 
   private cnt(k: string, v = 1) { this.stats[k] = (this.stats[k] ?? 0) + v; }
   private chance(p: number) { return this.rnd() < p; }
@@ -73,7 +75,7 @@ export class Transport {
   private ter(x: number, y: number) { const W = this.s.map.width; return x < 0 || y < 0 || x >= W || y >= this.s.map.height ? "water" : this.s.map.terrain[y * W + x]; }
   private groundOk(x: number, y: number, allowForest = true) {
     const t = this.ter(x, y);
-    return (t === "grass" || t === "meadow" || t === "sand" || (allowForest && t === "forest")) && !this.s.blocked[y * this.s.map.width + x];
+    return (t === "grass" || t === "meadow" || t === "sand" || (allowForest && t === "forest")) && !this.s.blocked[y * this.s.map.width + x] && !this.s.freizeit?.onPlay(x, y);
   }
   private nearBuilding(x: number, y: number, w: number, h: number, margin: number, except?: Building) {
     return this.s.buildings.some((b) => b !== except && b.kind !== "graveyard" && x < b.x + b.w + margin && x + w + margin > b.x && y < b.y + b.h + margin && y + h + margin > b.y)
@@ -206,7 +208,7 @@ export class Transport {
     const road = this.nearestRoad(b.door);
     if (!road || Math.hypot(road.x - b.door.x, road.y - b.door.y) > MAX_TRACK) return;
     const cost = (i: number) => {
-      if (s.blocked[i]) return Infinity;
+      if (s.blocked[i] || s.freizeit?.playTile(i)) return Infinity;
       switch (T[i]) { case "water": return Infinity; case "road": case "plaza": return 1; case "field": return 9; case "rock": return 14; case "forest": return 3.2; default: return 2.2; }
     };
     const p = astar(W, s.map.height, cost, b.door.y * W + b.door.x, road.y * W + road.x, 1);
@@ -257,6 +259,7 @@ export class Transport {
   /** emit one cart trip (returns false when capped / no path) */
   send(kind: CartTrip["kind"], load: Load, from: Pt, to: Pt, label: string, key = `${load}:${kind}`): boolean {
     const s = this.s;
+    if (kind === "ox" && s.pferde.drawn()) kind = "horse"; // [Horses]
     this.active = this.active.filter((t) => t.end > s.T);
     if (this.active.length >= MAX_ACTIVE || this.busy(key)) { this.cnt("skipped"); return false; }
     const path = this.path(from, to);

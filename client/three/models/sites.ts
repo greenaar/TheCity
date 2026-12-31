@@ -17,8 +17,8 @@ export const HAND_CART = new Set<string>();
 
 export function isSiteKind(k: BuildingKind): boolean { return k === "mine" || k === "kiln" || k === "smelter"; }
 
-export function buildSite(kind: BuildingKind, c: BCtx, W: number, D: number) {
-  if (kind === "mine") return mine(c, W, D);
+export function buildSite(kind: BuildingKind, c: BCtx, W: number, D: number, ausbau = 1) {
+  if (kind === "mine") return mine(c, W, D, ausbau);
   if (kind === "kiln") return kiln(c, W, D);
   return smelter(c, W, D);
 }
@@ -35,7 +35,7 @@ function oreLumps(c: BCtx, x: number, y: number, z: number, n: number, spread: n
 }
 
 // ---------------------------------------------------------------- ore mine: pit house + windlass + spoil heap
-function mine(c: BCtx, W: number, D: number) {
+function mine(c: BCtx, W: number, D: number, stage = 1) {
   const { kit, snow, rnd } = c;
   // miners' hut: plank walls, shingled roof, on the left half
   const hw = Math.min(1.05, W * 0.5), hd = Math.min(0.85, D * 0.55), hx = -W / 2 + 0.12 + hw / 2, hz = -D / 2 + 0.15 + hd / 2, h = 0.58;
@@ -63,7 +63,7 @@ function mine(c: BCtx, W: number, D: number) {
     kit.add("timber", box(w, 0.08, d), { pos: [sx + dx, 0.04, sz + dz], color: 0x5a3c26 });
   kit.add("paint", box(0.46, 0.01, 0.46), { pos: [sx, 0.012, sz], color: 0x0a0806 });
   // headframe (headframe): two A-frames + crown beam with a rope pulley — tall enough to be seen from afar
-  const H = 1.55;
+  const H = stage > 1 ? 2.35 : 1.55; // [Deep mine] a winding tower over the deep shaft
   for (const side of [-1, 1]) {
     const z = sz + side * 0.36;
     for (const lean of [-1, 1]) kit.add("timber", box(0.06, H + 0.06, 0.06), { pos: [sx + lean * 0.2, H / 2, z], rot: [0, 0, -lean * 0.14], color: 0x5e3f27 });
@@ -78,6 +78,17 @@ function mine(c: BCtx, W: number, D: number) {
   // pennant on top (findable from far away)
   kit.add("wood", cyl(0.012, 0.012, 0.42, 5), { pos: [sx, H + 0.3, sz], color: 0x4e3420 });
   kit.add("cloth", new THREE.PlaneGeometry(0.26, 0.13), { pos: [sx + 0.14, H + 0.43, sz], color: 0xb43a2a });
+  if (stage > 1) { // [Deep mine] back stays, a big winding wheel, a ladder, heaps of spoil
+    for (const side of [-1, 1]) kit.add("timber", box(0.07, H * 1.08, 0.07), { pos: [sx - 0.42, H / 2 - 0.02, sz + side * 0.3], rot: [0, 0, -0.36], color: 0x5e3f27 });
+    for (const y of [1.15, 1.7]) for (const side of [-1, 1]) kit.add("timber", box(0.4, 0.05, 0.05), { pos: [sx, y, sz + side * 0.36], color: 0x5e3f27 });
+    kit.add("metal", new THREE.TorusGeometry(0.24, 0.022, 6, 24), { pos: [sx, H + 0.02, sz], color: 0x3a3a3a }); for (let i = 0; i < 3; i++) kit.add("metal", box(0.46, 0.016, 0.016), { pos: [sx, H + 0.02, sz], rot: [0, 0, i * Math.PI / 3], color: 0x3a3a3a });
+    for (let i = 0; i < 9; i++) kit.add("wood", box(0.02, 0.02, 0.16), { pos: [sx + 0.24 - i * 0.012, 0.2 + i * 0.2, sz + 0.2], color: 0xa98058 });
+    for (const [x, z, r] of [[-W / 2 + 0.35, D / 2 - 0.25, 0.26], [-W / 2 + 0.72, D / 2 - 0.2, 0.18]] as const) { const g = new THREE.ConeGeometry(r, r * 0.8, 9); kit.add("stone", g, { pos: [x, r * 0.38, z], color: 0x77706a }); }
+  }
+  if (stage > 2) { // the pump engine: a treadwheel on a frame, the rod, the spout
+    const px = -0.05, pz = -D / 2 + 0.3; kit.add("wood", new THREE.TorusGeometry(0.42, 0.045, 6, 26), { pos: [px, 0.52, pz], color: 0x7a5232 }); for (let i = 0; i < 4; i++) kit.add("wood", box(0.84, 0.035, 0.05), { pos: [px, 0.52, pz], rot: [0, 0, i * Math.PI / 4], color: 0x7a5232 });
+    for (const s of [-1, 1]) kit.add("timber", box(0.06, 0.56, 0.06), { pos: [px, 0.28, pz + s * 0.11], color: 0x4e3420 }); kit.add("timber", box(sx - px, 0.045, 0.045), { pos: [(sx + px) / 2, 0.8, pz + 0.12], rot: [0, 0, 0.12], color: 0x4e3420 }); kit.add("wood", cyl(0.05, 0.05, 0.7, 9), { pos: [sx - 0.24, 0.35, sz - 0.26], color: 0x8a6240 }); kit.add("planks", box(0.5, 0.04, 0.12), { pos: [sx + 0.05, 0.6, sz - 0.3], rot: [0, 0, -0.1], color: 0xa98058 });
+  }
   // windlass (windlass) beside the shaft: two posts, the drum turns while miners work
   const hx2 = sx - 0.02, hz2 = sz + 0.02;
   for (const s of [-1, 1]) kit.add("timber", box(0.06, 0.5, 0.06), { pos: [hx2 + s * 0.33, 0.25, hz2], color: 0x5a3c26 });

@@ -29,9 +29,10 @@
 //
 // sim.ts calls `naehe.step()` (each step), `birthMult` in the birth roll, `marryMult` in the marriage roll, and `onTalk`,
 // `onMarry`, `onDeath`, `onNews`, `mayTell`, `relKind`, `personaLine`, `save`, `load` (all marked [Transport] or [Romance]).
+import { C } from "./text/chronist.ts";
 import { MINUTES_PER_DAY, DAYS_PER_YEAR } from "../shared/protocol.ts";
 import type { Agent, Sim } from "./sim.ts";
-import { clamp } from "./rng.ts";
+import { Rng, clamp } from "./rng.ts";
 import { T, type Venue } from "./text/naehe.ts";
 
 const CHECKS_PER_NIGHT = 8;        // 21:00 … 01:00 every 30 minutes
@@ -71,15 +72,11 @@ export interface Couple {
   /** absolute minute of the last date, talk or night together */ lastContact?: number;
 }
 interface Rumour { kind: "secret" | "affair" | "dating"; ids: string[] }
-export interface NaeheSave { v: 2; couples: Omit<Couple, "date">[]; rumours: Record<string, Rumour>; last: Record<string, number>; hist?: Record<string, number[]> }
-
-function mulberry(seed: number) {
-  let s = seed >>> 0;
-  return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
+export interface NaeheSave { v: 2; couples: Omit<Couple, "date">[]; rumours: Record<string, Rumour>; last: Record<string, number>; hist?: Record<string, number[]>; /** state of the romance dice */ rng?: number }
 
 export class Naehe {
-  private rnd: () => number;
+  private rng = new Rng(0);
+  private rnd = () => this.rng.next();
   private lastSlot = -1;
   /** wife id → absolute night of the last moment of the married couple (spacing + birth roll) */
   private last = new Map<string, number>();
@@ -100,7 +97,9 @@ export class Naehe {
   private dateLog = new Map<string, string[]>();
   private quiet = false;
 
-  constructor(private s: Sim) { this.rnd = mulberry((s.seed ?? 1) * 31 + 7); }
+  constructor(private s: Sim) {}
+  /** Sim.initFresh / load: only then the seed of the world is known (`at` = village minute) */
+  reseed(at = 0) { this.rng = new Rng(this.s.seed * 31 + 7 + Math.floor(at)); }
 
   // ------------------------------------------------------------ helpers
   private age(a: Agent) { return ((a.deathAbs ?? this.s.T) - a.birthAbs) / (MINUTES_PER_DAY * DAYS_PER_YEAR); }
@@ -186,7 +185,7 @@ export class Naehe {
     const af = this.age(f), am = this.age(m);
     const minAge = kind === "dating" ? DATING_MIN_AGE : INTIMATE_MIN_AGE;
     if (af < minAge || am < minAge) return 0;
-    if (this.bad(f) || this.bad(m) || s.plagueUntil > s.T || s.stormUntil > s.T) return 0;
+    if (this.bad(f) || this.bad(m) || s.krank.of(f) || s.krank.of(m) || s.plagueUntil > s.T || s.stormUntil > s.T) return 0;
     const inj = (s.drama as unknown as { injured?: Record<string, number> }).injured ?? {};
     if ((inj[f.info.id] ?? 0) > s.T || (inj[m.info.id] ?? 0) > s.T) return 0;
     if (f.needs.hunger > 0.75 || m.needs.hunger > 0.75) return 0;
@@ -271,7 +270,7 @@ export class Naehe {
     this.glow(f, m, "married", true);
     s.outbox.push({ type: "heart", building: f.info.homeId });
     if (this.rnd() < 0.12) { this.mem(f, this.pick(T.memMarried(this.first(m)))); this.mem(m, this.pick(T.memMarried(this.first(f)))); }
-    if (this.rnd() < 0.01) this.write(this.pick(T.chronMarried(f.info.name, m.info.name)), [f.info.id, m.info.id], { only: [f.info.id, m.info.id], secret: true });
+    if (this.rnd() < 0.01) this.write(this.s.chronist.say("night", C.night(f.info.name, m.info.name)), [f.info.id, m.info.id], { only: [f.info.id, m.info.id], secret: true });
   }
 
   // ------------------------------------------------------------ dates: schedule, walk there, meet
@@ -647,7 +646,7 @@ export class Naehe {
     this.mem(betrayed, T.betrayedMem(cn, ln));
     this.mem(cheater, T.caughtMem(bn, ln));
     this.mem(lover, T.loverCaughtMem(bn, cn));
-    s.addChron("conflict", (inPerson ? T.exposedCaught : T.exposed)(betrayed.info.name, cheater.info.name, lover.info.name), [betrayed.info.id, cheater.info.id, lover.info.id]);
+    s.addChron("conflict", inPerson ? T.exposedCaught(betrayed.info.name, cheater.info.name, lover.info.name) : s.chronist.say("exposed", C.exposed(betrayed.info.name, cheater.info.name, lover.info.name)), [betrayed.info.id, cheater.info.id, lover.info.id]);
   }
 
   // ------------------------------------------------------------ daily: bonds, break-ups
@@ -703,9 +702,10 @@ export class Naehe {
   // ------------------------------------------------------------ falling in love: from a real conversation
   /** Sim.endConv: two people talked – a courtship or an affair may start between them */
   onTalk(a: Agent, b: Agent) {
-    const c0 = this.byAgent.get(a.info.id);
-    if (c0) { this.talkInRomance(c0, a, b); return; }
-    if (a.info.sex === b.info.sex || this.byAgent.has(b.info.id)) return;
+    const ca = this.byAgent.get(a.info.id), cb = this.byAgent.get(b.info.id);
+    if (ca) this.talkInRomance(ca, a, b);
+    if (cb && cb !== ca) this.talkInRomance(cb, b, a); // both sides may have a partner who gets jealous
+    if (ca || cb || a.info.sex === b.info.sex) return;
     const s = this.s;
     const aa = this.age(a), ab = this.age(b);
     if (aa < DATING_MIN_AGE || ab < DATING_MIN_AGE || this.excluded(a) || this.excluded(b) || this.bad(a) || this.bad(b)) return;
@@ -931,7 +931,7 @@ export class Naehe {
     this.mem(cheater, T.affairMemBegin(this.first(lover), this.first(spouse)));
     this.mem(lover, T.affairMemLover(this.first(cheater), this.first(spouse)));
     cheater.needs.faith = clamp(cheater.needs.faith + 0.1);
-    this.write(T.affairBegin(cheater.info.name, spouse.info.name, lover.info.name), [cheater.info.id, lover.info.id], { only: [cheater.info.id, lover.info.id], secret: true, force: true });
+    this.write(this.s.chronist.say("affair", C.affair(cheater.info.name, spouse.info.name, lover.info.name)), [cheater.info.id, lover.info.id], { only: [cheater.info.id, lover.info.id], secret: true, force: true });
   }
 
   /** life.ts: a courting visit by a "familie" goal starts the courtship, so the pair goes on dates */
@@ -1012,10 +1012,11 @@ export class Naehe {
 
   // ------------------------------------------------------------ persistence
   save(): NaeheSave {
-    return { v: 2, couples: this.couples.map(({ date: _d, ...c }) => c), rumours: Object.fromEntries(this.rumours), last: Object.fromEntries(this.last), hist: Object.fromEntries(this.hist) };
+    return { v: 2, rng: this.rng.state, couples: this.couples.map(({ date: _d, ...c }) => c), rumours: Object.fromEntries(this.rumours), last: Object.fromEntries(this.last), hist: Object.fromEntries(this.hist) };
   }
 
-  load(d?: { v?: number; couples?: Omit<Couple, "date">[]; rumours?: Record<string, Rumour>; last?: Record<string, number>; hist?: Record<string, number[]> }) {
+  load(d?: { v?: number; couples?: Omit<Couple, "date">[]; rumours?: Record<string, Rumour>; last?: Record<string, number>; hist?: Record<string, number[]>; rng?: number }) {
+    if (d?.rng !== undefined) this.rng = new Rng(d.rng); else this.reseed(this.s.T);
     this.couples = (d?.couples ?? []).filter((c) => this.s.agents.get(c.a)?.alive && this.s.agents.get(c.b)?.alive);
     this.index();
     this.rumours = new Map(Object.entries(d?.rumours ?? {}).map(([k, v]) => [Number(k), v]));

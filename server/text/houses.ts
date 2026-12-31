@@ -67,7 +67,7 @@ const en = {
 
   // ------- options (also shown to the AI as choices)
   opt: {
-    repair: (cost: number) => `Repair the house: patch the roof, straighten the shutters (${cost} coins)`,
+    repair: (cost: number) => `Try to repair the house ourselves: patch the roof, straighten the shutters (${cost} coins for nails and boards)`,
     paint: "Paint the shutters and door afresh (12 coins)",
     flowers: "Hang flower boxes in front of the windows (5 coins)",
     sign: (full: string) => `Hang a guild sign over the door: ${full} (15 coins)`,
@@ -203,7 +203,7 @@ const de: typeof en = {
   workFallbackAnbau: "Anbau",
 
   opt: {
-    repair: (cost) => `Das Haus ausbessern (Dach flicken, Läden richten), kostet ${cost} Taler`,
+    repair: (cost) => `Das Haus selbst ausbessern (Dach flicken, Läden richten), Nägel und Bretter kosten ${cost} Taler`,
     paint: "Fensterläden und Tür frisch streichen (12 Taler)",
     flowers: "Blumenkästen vor die Fenster hängen (5 Taler)",
     sign: (full) => `Ein Zunftzeichen über die Tür hängen: ${full} (15 Taler)`,
@@ -332,7 +332,7 @@ const pl: typeof en = {
   workFallbackAnbau: "Przybudówka",
 
   opt: {
-    repair: (cost) => `Naprawić dom: załatać dach, wyrównać okiennice (${talary(cost)})`,
+    repair: (cost) => `Spróbować naprawić dom własnymi rękami: załatać dach, wyrównać okiennice (${talary(cost)} na gwoździe i deski)`,
     paint: "Pomalować na nowo okiennice i drzwi (12 talarów)",
     flowers: "Powiesić skrzynki z kwiatami przed oknami (5 talarów)",
     sign: (full) => `Powiesić nad drzwiami znak cechowy: ${full} (15 talarów)`,

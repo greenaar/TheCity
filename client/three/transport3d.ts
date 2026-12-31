@@ -344,7 +344,7 @@ export class TransportFx {
   private updateOx(dt: number, f: TransportFrame) {
     let n = 0, no = 0, nh = 0;
     const tmp = { x: 0, z: 0, yaw: 0 };
-    const isOx = (t: OxTrip) => t.trip.kind === "ox";
+    const isOx = (t: OxTrip) => t.trip.kind !== "hand";
     for (const t of this.trips) {
       const prog = (this.clock - t.start) / Math.max(1, t.trip.dur);
       if (prog >= 1) { t.done = true; continue; }
@@ -366,7 +366,7 @@ export class TransportFx {
       const cx = t.cx, cz = t.cz, cyaw = Math.atan2(tdx, tdz);
       const y = this.heightAt(cx, cz);
       const kind = t.trip.kind;
-      if (kind === "ox") {
+      if (kind !== "hand") {
         t.wheel -= moved / 0.24;
         this.tilt(this.tmpQ, cx, cz, cyaw, 0.45, 0.37);
         this.bodyM.compose(this.tmpP.set(cx, y, cz), this.tmpQ, this.tmpS.set(1, 1, 1));
@@ -379,7 +379,7 @@ export class TransportFx {
         }
         this.tilt(this.tmpQ, ax + fx * 0.55, az + fz * 0.55, t.yaw, 0.3, 0.15); // the animal follows the slope too
         // [Residents] the ox (or a horse for light goods) walks ahead with a real gait; the carter walks beside it
-        const light = t.trip.load === "tools" || t.trip.load === "nails" || t.trip.load === "flour";
+        const light = t.trip.kind === "horse" || t.trip.load === "tools" || t.trip.load === "nails" || t.trip.load === "flour";
         const walking = moved > 1e-4 ? 1 : 0;
         const ox = ax + fx * 0.55, oz = az + fz * 0.55;
         this.tmpM.compose(this.tmpP.set(ox, this.heightAt(ox, oz), oz), this.tmpQ, this.tmpS.set(1, 1, 1));

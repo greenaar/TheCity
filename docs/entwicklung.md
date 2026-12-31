@@ -11,7 +11,7 @@ All hooks in shared files carry the comment `[Development]`.
 ## 1. Knowledge tree
 
 The flat list of laws is now a tree. The old 6 laws (and the esotericist's 3 herb laws) are tier 1.
-On top come **40 new true laws** in tiers 2 to 6 and **8 new fallacies**.
+On top come **65 new true laws** in tiers 2 to 6 (the original 40 plus 25 historical additions below) and **8 new fallacies**.
 Each law has prerequisites (`requires`). Only when all of them have been discovered in the village (`sim.discovered`) can the law even be conjectured.
 
 Discovery remains a process as before (`knowledge.ts`): observe → conjecture → test → pass on → be convinced → chronicle. The College in the Mist can write laws into the book; fallacies get refuted.
@@ -42,6 +42,7 @@ New laws have **no** old `effect` field, so they don't change the old counters (
 | handel, karawane, zuzug | Merchants' prices, interval between caravans, chance that a guest stays |
 | bau | Progress of major projects |
 | weg | Walking speed on roads (`sim.speedAt`) |
+| forst | Planting and growth of trees (`server/forst.ts`) |
 | nacht | Protection at night (`life.nightWatch`, via `entw.nightBonus`) |
 | laune | Added to mood (+0.06 at most) |
 
@@ -92,6 +93,38 @@ New laws have **no** old `effect` field, so they don't change the old counters (
 
 Fallacies (believed, tested, refuted; no effect): bloodletting at full moon, the new-moon band pulls more easily, bread for the mill wheel, thunder leather tears, blue glass against plagues, names on paper lure evil, a dying light foretells death, juniper smoke against plagues.
 
+### Historical additions (tiers 2–6)
+
+Twenty-five more true laws, each grounded in what people actually learned historically and all working through the existing modifiers and prerequisites (71 true laws at that time). Texts in `server/text/wissensbaum.ts` in en/de/pl; validated by `tools/tree-check.ts` (ids, tiers, places, prerequisite cycle, levers, translations).
+
+| Tier | Law | requires | effect |
+|---|---|---|---|
+| 2 | `egge` — the drag harrow breaks clods and covers seed | brache | fieldwork ×1.06, harvest ×1.02 |
+| 2 | `saatgut` — brine separates light, hollow seed from good seed | mondsaat | harvest ×1.04 |
+| 2 | `mist` — stable dung feeds the field | brache | harvest ×1.05 |
+| 3 | `abtritt` — privy downhill and away from the well | quellfassung | mortality ×0.97, child mortality ×0.96 |
+| 3 | `essig` — sour beer/wine makes preserving vinegar | sudkessel | spoilage ×0.87 |
+| 3 | `netz` — wide net with cork floats and stone sinkers | fischreuse | fishing ×1.2 |
+| 3 | `hufbeschlag` — nailed iron horseshoes | buchenkohle | roads ×1.05, caravans ×1.05 |
+| 3 | `keller` — a cellar dug into the hill stays cool | trockenspeicher | spoilage ×0.92 |
+| 4 | `marla` — marl sweetens sour fields | aschduenger, kalkmoertel | harvest ×1.06 |
+| 4 | `kummet` — padded horse collar for the heavy plough | lederriemen, schwerer_pflug | fieldwork ×1.07 |
+| 4 | `schafpferch` — sheep folded on the stubble | kleeweide | livestock ×1.08, harvest ×1.03 |
+| 4 | `walkmuehle` — water hammers full the cloth | wasserrad, trittwebstuhl | weaving ×1.25 |
+| 4 | `kalkweiss` — lime wash on the walls | kalkmoertel | mortality ×0.97, child mortality ×0.96 |
+| 4 | `backofen` — domed stone bake oven | kalkmoertel | baking ×1.12 |
+| 4 | `winkelmass` — plumb line and square | kalkmoertel | building ×1.07 |
+| 5 | `vierfelder` — wheat, turnips, barley, clover in four fields | dreifelder, kleeweide | harvest ×1.08, livestock ×1.05 |
+| 5 | `saatdrill` — wooden seed drill sows in rows | schwerer_pflug, sense | growth ×1.05, harvest ×1.04 |
+| 5 | `ziffern` — ten figures and nought | rechenbrett, papier | teaching ×1.06, trade ×1.08, research ×1.05 |
+| 5 | `hydraulischer_kalk` — lime burned with clay sets under water | kalkmoertel, ziegelbrand | building ×1.1 |
+| 5 | `eisenfluss` — blast furnace with wheel-driven bellows | wasserrad, ziegelbrand, buchenkohle | tool wear ×0.9, building ×1.05 |
+| 5 | `nachtwache` — lantern-and-horn night watch | talglicht | night ×0.85 |
+| 6 | `fernrohr` — two lenses in a tube | linsen | exploration ×1.25, research ×1.1 |
+| 6 | `quadrant` — pole star height over a quarter circle | nordstein, rechenbrett | exploration ×1.2, caravans ×1.06 |
+| 6 | `impfung` — cowpox scratched into the arm | wundpflege, hebamme | mortality ×0.94, child mortality ×0.9 |
+| 6 | `wechselbrief` — written bill of exchange | papier, galltinte, rechenbrett | trade ×1.08, caravans ×1.06 |
+
 ### Eras
 
 The era follows from the number of discovered true laws and from key laws. A change goes into the chronicle (everyone learns of it), the report, the newspaper and the "Development" tab.
@@ -106,6 +139,32 @@ The era follows from the number of discovered true laws and from key laws. A cha
 | 6 | Age of Towns | 36 | Paper **and town charter** | Town hall, market, wall |
 
 The 9 laws the world already knows count too.
+
+### Roads, forest and household (tiers 2–5)
+
+Twelve true laws and one superstition, appended at the end of `TREE` because saves refer to laws by position. `reif` sets an own mean ripening time where the tier's default would be too slow.
+
+| Tier | Law | requires | effect |
+|---|---|---|---|
+| 2 | `wegebau` — ditches and a cambered road | quellwasser | **Gravel roads** |
+| 2 | `pfropfen` — grafted fruit trees | mondsaat | foraging ×1.3 |
+| 2 | `saegegrube` — two sawyers over a pit | eichenrinde | **Sawmill** |
+| 2 | `aufforsten` — a young tree for every one felled | aschduenger | **Forester's lodge** |
+| 3 | `fettgerbung` — greased hides | gerben | tannery ×1.35 |
+| 3 | `labkaese` — rennet cheese | trockenspeicher | livestock ×1.1, spoilage ×0.94 |
+| 3 | `hopfen` — hopped beer | sudkessel | spoilage ×0.95, mood |
+| 3 | `pflaster` — paving on a bed of sand | wegebau | **Stone paths** (with lime mortar) |
+| 4 | `kamin` — walled chimney | kalkmoertel | mortality ×0.96, child mortality ×0.94 |
+| 4 | `speichenrad` — spoked wheels | lederriemen | roads ×1.04, caravans ×1.08 |
+| 5 | `gattersaege` — several blades in one frame | saegemuehle, eisenfluss | **Gang saw** |
+| 5 | `forstordnung` — fell only what grows back | plenterschlag, aufforsten, papier | trees ×1.3, woodcutting ×1.1 |
+| 2 | `kreuzweg` (false) — a coin under the crossroads | wegebau | costs a coin |
+
+**Mud:** for a day after a storm, in the first 20 days of spring and the last 30 days of autumn the ground is wet. Walking speed is then ×0.82 on dirt roads, ×0.96 on gravel, unchanged on stone, and ×0.9 on open ground (`TUNING.matschWeg`, `matschLand`).
+
+**Living forest** (`server/forst.ts`): every 120 wood a tree near the woodcutter's hut falls and leaves a stump. Stumps sprout by themselves after about 1,500 days; a sapling needs 6 years to grow. The stand is compared with the first day; below 75% the woodcutters bring home less, down to 55%. The forester plants a tree per 900 working minutes and tends young trees in winter; the lever `forst` speeds up both planting and growth. Every ten days outside winter (`seed()`) gaps close and the forest seeds itself onto unused open land at its edge, about 1–2 % a year, three times that with a forester, less where wood is cut; never within three tiles of buildings, roads and fields, at most 1.35 × its first share of the land. Improvements (`ProjectDef.improves`) change the existing building (`Building.ausbau`) instead of placing a new one; meanwhile `Building.umbau` (0..1) shows the progress and the building stays in use. The church is improved the same way (`kirche2`, `kirche3`).
+
+Checks: `tools/roads-check.ts`, `tools/forest-check.ts` (both accept a world.json).
 
 ## 2. The village council invests (major projects)
 
@@ -134,7 +193,13 @@ How a construction proceeds:
 | Great Granary | 450 | 80 boards, 60 stone, 60 nails | 16,000 | Dry granary | Spoilage ×0.7 |
 | Tannery | 260 | 40 boards, 20 stone | 9,000 | Tanning | Tanner profession, leather |
 | Watermill | 700 | 100 boards, 80 stone, 6 iron, 120 nails | 22,000 | Waterwheel | Mill ×1.8, sawing ×1.25 |
-| Stone paths | 500 | 160 stone, 20 lime | 18,000 | Lime mortar | Paths ×1.2, mood; paving in 3D |
+| Gravel roads | 260 | 60 stone, 40 sand | 10,000 | Ditches and camber | Roads ×1.08, nearly mud-proof |
+| Stone paths | 500 | 160 stone, 20 lime | 18,000 | Paving, lime mortar, after gravel roads | Roads ×1.2, no mud, caravans ×1.1, mood; paving in 3D |
+| Sawmill | 240 | 20 boards, 20 stone, 2 iron, 40 nails | 8,000 | Saw pit | Sawing ×1.3, 10% more boards per log |
+| Water saw | 420 | 60 boards, 40 stone, 4 iron, 80 nails | 13,000 | Water-driven saw, after the sawmill | Sawing ×1.35, 20% more boards per log |
+| Gang saw | 650 | 60 boards, 12 iron, 120 nails | 16,000 | Gang saw, after the water saw | Sawing ×1.4, 35% more boards per log |
+| Forester's lodge | 200 | 40 boards, 15 stone, 40 nails | 7,000 | Replanting | Forester profession |
+| Tree nursery | 220 | 30 boards, 2 tools | 8,000 | Crop rotation, seed selection, after the lodge | Planting and growth ×1.5 |
 | Bathhouse | 380 | 50 boards, 40 stone, 30 bricks | 12,000 | Soap | Mortality risk ×0.9, mood |
 | Lanterns along the paths | 300 | 4 iron, 12 glass, 20 boards | 8,000 | Tallow candles | Night protection, mood; lanterns in 3D |
 | Aqueduct | 600 | 120 bricks, 40 lime, 40 stone | 20,000 | Clay pipes | Mortality risk ×0.88, children ×0.9 |
@@ -202,7 +267,7 @@ Whoever stays gets an empty house or the life goal "house". If necessary he chan
 ## 5. Town charter
 
 When it comes to a vote:
-- from `stadtPop` (190) inhabitants (guests excluded),
+- from `stadtPop` (160) inhabitants (guests excluded),
 - from era `stadtEra` (3),
 - when the treasury has ≥ `stadtGebuehr` + 100 (1,300) coins.
 
@@ -279,7 +344,7 @@ Guests are normal agents with the inn as their residence. If no guest is found a
 | `karawaneTage` | [28, 55] | interval between visits |
 | `besuchTage` | [3, 6] | duration of a visit |
 | `zollStufen` / `zollStart` | 3/5/8/12/15% / 8% | market toll |
-| `stadtPop` / `stadtEra` / `stadtGebuehr` | 190 / 3 / 1,200 | town charter |
+| `stadtPop` / `stadtEra` / `stadtGebuehr` | 160 / 3 / 1,200 | town charter |
 | `karawaneMax` | 2.2 | upper limit of the caravan modifier |
 | `bleiben` | 0.3 | base chance that a guest stays |
 | `projMax` / `projGap` / `bauChance` | 3 / 6 / 0.2 | simultaneous projects, days between proposals, communal-work chance |
@@ -304,7 +369,7 @@ Runs with `run.ts` (scratch directory), each with its own seed, snapshot per qua
 
 **r3 in detail (3 seeds × 12 years):**
 - Eras: Age of the Plow after 1–2 years, Mills after 2–3 years; in seeds 2 and 3 era 6 (Age of Towns) at the end, seed 1 stayed at 3 (vault missing).
-- Town charter in all seeds, after 4–6 years (at 190 inhabitants); 2–4 mayoral elections, offices filled.
+- Town charter in all seeds, after about 3–4 years (at 160 inhabitants); 2–4 mayoral elections, offices filled.
 - Major projects: 13–14 buildings per run (e.g. 4× farmland +144 fields, schoolhouse, granary, tannery, watermill, stone paths, bathhouse, lanterns, market square, town hall, town wall, infirmary, aqueduct, stone bridge, library).
 - Apprentices under 17: 30–31 at the start (26 under 15), then 5–16.
 - Visits: 137–147 in 12 years (≈ 278 guests), newcomers 52–63.

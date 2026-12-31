@@ -49,7 +49,7 @@ export interface SmithySave {
 
 // ---------------------------------------------------------------- tuning
 // [Economy] every producing trade needs a tool now (economy.ts); without one (quality 0) work runs at 35 %
-const TOOL_USERS: Job[] = ["farmer", "woodcutter", "miner", "charcoaler", "miller", "baker", "smith", "hunter", "weaver", "carpenter", "brickmaker", "limeburner", "glassmaker", "tanner"];
+const TOOL_USERS: Job[] = ["farmer", "woodcutter", "miner", "charcoaler", "miller", "baker", "smith", "hunter", "weaver", "carpenter", "brickmaker", "limeburner", "glassmaker", "tanner", "forester"];
 const WEAR = 0.005;                 // tool quality lost per working day (hardened: ×0.6)
 const STACK = 60;                   // wood units per stack batch
 const COAL_YIELD = 0.5;             // charcoal per wood unit
@@ -344,10 +344,10 @@ export class Smithy {
     if (this.goods.erz >= CAP.erz) {
       return outside(this.ring(mouth, 0, 1), "working", dur, T.oreFullWalk, T.oreFullDo, { kind: "work", carryWalk: "tools" });
     }
-    return outside(this.ring(mouth, 0, 1), "working", dur, T.oreWalk(T.pitRef(p.name)), r.pick(T.oreDo), { kind: "work", carryWalk: "tools", carryDo: "ore",
+    return outside(this.ring(mouth, 0, 1), "working", dur, T.oreWalk(T.pitRef(p.name)), r.pick(s.schacht.doing() ?? T.oreDo), { kind: "work", carryWalk: "tools", carryDo: "ore",
       onDone: (x) => {
         const sk = x.life?.skill ?? 0.3;
-        const ore = dur / 60 * ORE_PER_HOUR * this.toolMult(x) * (0.8 + sk * 0.4);
+        const ore = dur / 60 * ORE_PER_HOUR * s.schacht.ore() /* [Deep mine] */ * s.maschine.ore() /* [Steam] */ * s.eisenbahn.ore() /* [Railway] */ * this.toolMult(x) * (0.8 + sk * 0.4);
         this.add("erz", ore); this.cnt("ore", ore);
         this.wear(x, 0.002);
         if (x.life) x.life.skill = clamp(sk + 0.002);
@@ -515,7 +515,7 @@ export class Smithy {
     const adults = s.living().filter((a) => s.age(a) >= 16).length;
     const k = this.meiler ? 1 + (g.holzkohle < 8 && adults >= 28 && this.pitOpen ? 1 : 0) : 0;
     const m = this.pitOpen ? 1 + (g.erz < 4 && g.holzkohle >= 8 && adults >= 28 ? 1 : 0) : 0;
-    return { charcoaler: k, miner: m };
+    return { charcoaler: k, miner: m ? m + s.schacht.men() : 0 }; // [Deep mine]
   }
   private dailyStaff() {
     const s = this.s, r = this.r, d = this.day();

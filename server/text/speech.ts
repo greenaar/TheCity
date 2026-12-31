@@ -36,7 +36,7 @@ const en = {
     charcoaler: "charcoal burner", miner: "miner",
     pilgrim: "pilgrim", peddler: "travelling peddler",
     carpenter: "carpenter", brickmaker: "brickmaker", limeburner: "lime burner", glassmaker: "glassmaker",
-    tanner: "tanner",
+    tanner: "tanner", forester: "forester", explorer: "explorer", shepherd: "shepherd", potter: "potter", monk: "member of the order", brewer: "brewer", bather: "bath keeper",
   } as Record<string, string>,
   /** feminine overrides (empty: English job words have no gender) */
   jobF: {} as Record<string, string>,
@@ -145,7 +145,7 @@ const de: typeof en = {
     charcoaler: "Köhler", miner: "Bergmann",
     pilgrim: "Pilger", peddler: "Wanderhändler",
     carpenter: "Zimmermann", brickmaker: "Ziegler", limeburner: "Kalkbrenner", glassmaker: "Glasmacher",
-    tanner: "Gerber",
+    tanner: "Gerber", forester: "Förster", explorer: "Kundschafter", shepherd: "Hirte", potter: "Töpfer", monk: "Mönch", brewer: "Brauer", bather: "Bader",
   },
   jobF: {
     farmer: "Bäuerin", woodcutter: "Holzfällerin", miller: "Müllerin", baker: "Bäckerin", smith: "Schmiedin",
@@ -155,7 +155,7 @@ const de: typeof en = {
     charcoaler: "Köhlerin", miner: "Bergfrau",
     pilgrim: "Pilgerin", peddler: "Wanderhändlerin",
     carpenter: "Zimmerin", brickmaker: "Zieglerin", limeburner: "Kalkbrennerin", glassmaker: "Glasmacherin",
-    tanner: "Gerberin",
+    tanner: "Gerberin", forester: "Försterin", explorer: "Kundschafterin", shepherd: "Hirtin", potter: "Töpferin", monk: "Nonne", brewer: "Brauerin", bather: "Baderin",
   },
   jobM: { mystic: "Sterndeuter" },
   emotion: {
@@ -260,7 +260,7 @@ const pl: typeof en = {
     charcoaler: "węglarz", miner: "górnik",
     pilgrim: "pielgrzym", peddler: "wędrowny handlarz",
     carpenter: "cieśla", brickmaker: "cegielnik", limeburner: "wapiennik", glassmaker: "szklarz",
-    tanner: "garbarz",
+    tanner: "garbarz", forester: "leśniczy", explorer: "zwiadowca", shepherd: "pasterz", potter: "garncarz", monk: "mnich", brewer: "piwowar", bather: "łaziebny",
   },
   jobF: {
     farmer: "rolniczka", woodcutter: "drwalka", miller: "młynarka", baker: "piekarka", smith: "kowalka",
@@ -270,7 +270,7 @@ const pl: typeof en = {
     charcoaler: "węglarka", miner: "górniczka",
     pilgrim: "pielgrzymka", peddler: "wędrowna handlarka",
     carpenter: "cieśla", brickmaker: "cegielniczka", limeburner: "wapienniczka", glassmaker: "szklarka",
-    tanner: "garbarka",
+    tanner: "garbarka", forester: "leśniczyni", explorer: "zwiadowczyni", shepherd: "pasterka", potter: "garncarka", monk: "mniszka", brewer: "piwowarka", bather: "łaziebna",
   },
   jobM: { mystic: "astrolog" },
   emotion: {

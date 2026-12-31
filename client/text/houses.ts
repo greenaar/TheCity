@@ -4,6 +4,7 @@ const en = {
   tier: ["modest (thatched roof)", "plain", "stately", "wealthy"],
   deco: { trauer: "mourning crepe", kranz: "wedding wreath", taufe: "christening wreath", girlande: "festive garlands" } as Record<string, string>,
   sign: {
+    apothecary: "Bottle (apothecary)", bookbinder: "Book (bookbinder)", tailor: "Scissors (tailor)", goldsmith: "Ring (goldsmith)", hatter: "Hat (hat shop)", confectioner: "Cake (sweet shop)", clockmaker: "Clock face (clock shop)", chandler: "Candles (candle shop)", // [Town]
     schmied: "Horseshoe (smith)", baecker: "Pretzel (baker)", wirt: "Tavern sign", heiler: "Herb bundle (healing)", weber: "Spindle (weaver)",
     jaeger: "Antlers (hunter)", mueller: "Mill wheel (miller)", haendler: "Scales (merchant)", holz: "Crossed axes (woodcutter)", gelehrt: "Book (scholar)",
   } as Record<string, string>,
@@ -17,7 +18,7 @@ const en = {
   plain: "plain",
   twoStorey: ", two storeys",
   sign_: "Sign",
-  decoLabel: "Decoration",
+  extrasLabel: "Improvements", extras: { dach: "new roof", ofen: "good stove", fenster: "big windows" }, roofLabel: "Roof", leak: "it rains in", decoLabel: "Decoration",
   work: "In progress",
   condition: "Condition",
   stamp: (y: number, d: number) => `Y${y} D${d}`,
@@ -27,6 +28,7 @@ const de: typeof en = {
   tier: ["bescheiden (Strohdach)", "einfach", "stattlich", "wohlhabend"],
   deco: { trauer: "Trauerflor", kranz: "Hochzeitskranz", taufe: "Taufkranz", girlande: "Festgirlanden" },
   sign: {
+    apothecary: "Flasche (Apotheke)", bookbinder: "Buch (Buchbinderei)", tailor: "Schere (Schneiderei)", goldsmith: "Ring (Goldschmiede)", hatter: "Hut (Hutladen)", confectioner: "Torte (Zuckerbäckerei)", clockmaker: "Zifferblatt (Uhrenladen)", chandler: "Kerzen (Kerzenladen)", // [Town]
     schmied: "Hufeisen (Schmied)", baecker: "Brezel (Bäcker)", wirt: "Wirtshausschild", heiler: "Kräuterbund (Heilkunde)", weber: "Spindel (Weber)",
     jaeger: "Hirschgeweih (Jäger)", mueller: "Mühlrad (Müller)", haendler: "Waage (Händler)", holz: "Gekreuzte Äxte (Holzfäller)", gelehrt: "Buch (Gelehrte)",
   },
@@ -40,7 +42,7 @@ const de: typeof en = {
   plain: "einfach",
   twoStorey: ", zweistöckig",
   sign_: "Zeichen",
-  decoLabel: "Schmuck",
+  extrasLabel: "Verbessert", extras: { dach: "neues Dach", ofen: "guter Ofen", fenster: "große Fenster" }, roofLabel: "Dach", leak: "es regnet hinein", decoLabel: "Schmuck",
   work: "In Arbeit",
   condition: "Zustand",
   stamp: (y, d) => `J${y} T${d}`,
@@ -50,6 +52,7 @@ const pl: typeof en = {
   tier: ["skromny (strzecha)", "prosty", "dostojny", "zamożny"],
   deco: { trauer: "kirowa krepa", kranz: "wieniec weselny", taufe: "wieniec chrzcielny", girlande: "świąteczne girlandy" },
   sign: {
+    apothecary: "Butelka (apteka)", bookbinder: "Księga (introligatornia)", tailor: "Nożyce (pracownia krawiecka)", goldsmith: "Pierścień (pracownia złotnicza)", hatter: "Kapelusz (sklep z kapeluszami)", confectioner: "Tort (cukiernia)", clockmaker: "Tarcza zegara (sklep z zegarami)", chandler: "Świece (sklep ze świecami)", // [Town]
     schmied: "Podkowa (kowal)", baecker: "Precel (piekarz)", wirt: "Szyld karczmy", heiler: "Pęk ziół (zielarstwo)", weber: "Wrzeciono (tkacz)",
     jaeger: "Poroże (myśliwy)", mueller: "Koło młyńskie (młynarz)", haendler: "Waga (kupiec)", holz: "Skrzyżowane siekiery (drwal)", gelehrt: "Księga (uczony)",
   },
@@ -63,7 +66,7 @@ const pl: typeof en = {
   plain: "prosty",
   twoStorey: ", dwupiętrowy",
   sign_: "Znak",
-  decoLabel: "Ozdoba",
+  extrasLabel: "Ulepszenia", extras: { dach: "nowy dach", ofen: "dobry piec", fenster: "duże okna" }, roofLabel: "Dach", leak: "przecieka", decoLabel: "Ozdoba",
   work: "W trakcie",
   condition: "Stan",
   stamp: (y, d) => `R${y} D${d}`,

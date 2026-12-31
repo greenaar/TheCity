@@ -9,7 +9,7 @@ import * as THREE from "three";
 import type { Building, EntwView } from "../../shared/protocol.ts";
 
 const PENNANT = [0xb3362a, 0xe8b83c, 0xf4f0e6, 0x3a6ea8, 0x4a8a3a];
-const BLD: Record<string, string> = { schulhaus: "schulhaus", kornhaus: "kornhaus", gerberei: "gerberei", wassermuehle: "wassermuehle", badehaus: "badehaus", buecherei: "buecherei", spital: "spital", rathaus: "rathaus" };
+const BLD: Record<string, string> = { erfinderhaus: "erfinderhaus", fischteich: "fischteich", muehlteich: "muehlteich", kelterei: "kelterei", weinberg: "weinberg", posthaus: "posthaus", museum: "museum", therme: "therme", musikpavillon: "musikpavillon", faerberei: "faerberei", glashaus: "glashaus", berghuette: "berghuette", kaffeehaus: "kaffeehaus", akademie: "akademie", wetterwarte: "wetterwarte", kutschstation: "kutschstation", alchemie: "alchemie", malstube: "malstube", maschinenhaus: "maschinenhaus", spritzenhaus: "spritzenhaus", taubenhaus: "taubenhaus", bahnhof: "bahnhof", gaswerk: "gaswerk", theater: "theater", kassenhaus: "kassenhaus", telegrafenamt: "telegrafenamt", fotoatelier: "fotoatelier", sportplatz: "sportplatz", kleingarten: "kleingarten", barbierstube: "barbierstube", sendehaus: "sendehaus", garage: "garage", tischlerei: "tischlerei", badestelle: "badestelle", eiskeller: "eiskeller", zahnstube: "zahnstube", flugfeld: "flugfeld", kaeserei: "kaeserei", spielzeug: "spielzeug", fernsprechamt: "fernsprechamt", kino: "kino", remise: "remise", imkerei: "imkerei", zoo: "zoo", hotel: "hotel", schulhaus: "schulhaus", kornhaus: "kornhaus", gerberei: "gerberei", wassermuehle: "wassermuehle", badehaus: "badehaus", buecherei: "buecherei", spital: "spital", rathaus: "rathaus", saegewerk: "saegewerk", wassersaege: "saegewerk", gattersaege: "saegewerk", forsthaus: "forsthaus", baumschule: "forsthaus", anleger: "anleger", kahn: "anleger", obstgarten: "obstgarten", toepferei: "toepferei", kloster: "kloster", waschhaus: "waschhaus", brauhaus: "brauhaus", wirtskueche: "tavern", hafen: "hafen", leuchtturm: "leuchtturm", tiefschacht: "mine", pumpwerk: "mine", gildenbank: "bankhaus", druckerei: "druckerei", dom: "dom", hochschule: "hochschule", kraeutergarten: "kraeutergarten" };
 const hash = (x: number) => { const h = Math.sin(x * 127.1 + 311.7) * 43758.5453; return h - Math.floor(h); };
 
 export class EinweihungFx {
@@ -170,7 +170,7 @@ export class EinweihungFx {
     if (days < 5.5) this.garland(pos, col, a, c, fade);
     // pennant strings from the posts up to the front corners of the eaves
     const gy = this.heightAt(bx, bz);
-    const eave = gy + (b.kind === "gerberei" ? 0.72 : b.kind === "badehaus" || b.kind === "buecherei" ? 1.05 : b.kind === "kornhaus" ? 1.4 : 1.3);
+    const eave = gy + (b.kind === "gerberei" || b.kind === "saegewerk" || b.kind === "forsthaus" ? 0.72 : b.kind === "badehaus" || b.kind === "buecherei" ? 1.05 : b.kind === "kornhaus" ? 1.4 : 1.3);
     for (const s of [-1, 1]) {
       const corner = new THREE.Vector3(bx, eave, bz).addScaledVector(fwd, D / 2 - 0.25).addScaledVector(right, s * (W / 2 - 0.2));
       this.bunting(pos, col, s < 0 ? a : c, corner, fade, keep, s < 0 ? 3 : 11);

@@ -1,0 +1,19 @@
+// Checks firewood, frost and drought (server/jahreszeiten.ts): a young village never freezes, a grown one has to prepare; council, cisterns, save.
+// Usage: bun run tools/seasons-check.ts
+import "../server/config.ts";
+import { Sim } from "../server/sim.ts";
+const log = console.log; console.log = () => {};
+let fails = 0, c = Date.now(); const ok = (x: boolean, what: string) => { log(`  ${x ? "ok" : "FAIL"}: ${what}`); if (!x) fails++; };
+const run = (s: Sim, steps: number, each?: () => void) => { for (let i = 0; i < steps; i++) { s.advance(10, c += 1000); s.outbox.length = 0; each?.(); } };
+const s = new Sim(9); s.initFresh(); run(s, 144); const j = s.jahr as any, asked: string[] = []; (s.drama as any).motion = (q: any) => asked.push(q.ext);
+const days = (from: number, to: number, f?: () => void) => { for (let d = from; d < to; d++) { s.T = d * 1440 + 600; j.daily(); s.outbox.length = 0; f?.(); } };
+let icy = 0; j.fuel = 0; days(270, 360, () => { s.economy.take("holz", s.economy.stock().holz); icy += j.icy.size; }); ok(icy === 0 && j.cold === 0 && s.living().every((a) => j.hazard(a) === 0), "first winter without any firewood: mild, nobody freezes"); days(440, 520); ok(j.dry === 0, "and no drought in a small village");
+Object.assign(s.reife, { level: () => 1, open: () => true });
+s.T = 640 * 1440 + 600; const a = s.living().find((x) => s.age(x) > 20 && s.bById.get(x.info.homeId)?.kind === "house")!; let went = false; for (let i = 0; i < 80 && !went; i++) { s.T = (560) * 1440 + 14 * 60; went = j.freeTime(a) && a.task?.kind === "jahr_holz"; } ok(went, "people gather firewood in autumn"); const f0 = j.fuel; a.task?.onDone?.(a); ok(j.fuel > f0, "and the piles grow"); a.task = undefined;
+j.fuel = 1e6; days(630, 720); ok(j.cold > 0 && icy === 0 && !j.icy.size, `grown up: ${j.cold} hard frosts in a winter; with enough wood nobody is cold`);
+j.fuel = 0; j.frost = undefined; s.T = 640 * 1440 + 600; j.freeze(1); let cold = 0; asked.length = 0; for (let d = 641; d < 646; d++) { s.T = d * 1440 + 600; s.economy.take("holz", s.economy.stock().holz); j.daily(); cold = Math.max(cold, j.icy.size); } const old = s.living().find((x) => j.icy.has(x.info.id))!; ok(cold > 0 && j.hazard(old) > 0 && j.hazard(old) < 0.004, `without wood houses stay cold (${cold} people), the risk stays small`); ok(asked.includes("jahr_hilfe"), "the council is asked who gets wood first");
+(s.drama as any).extMotions.jahr_hilfe.apply({}, true); const H = j.homes(), weak = H.filter((b: any) => b.residents.some((id: string) => { const x = s.agents.get(id)!; return x.alive && (s.age(x) < 6 || s.age(x) > 65); })); let hit = 0; for (let i = 0; i < 20; i++) { j.icy.clear(); j.fuel = weak.length * 2; j.coldHouses(H, H.length * 2); hit += weak.filter((b: any) => b.residents.some((id: string) => j.icy.has(id))).length; } ok(j.first && hit === 0, "then children and old people stay warm");
+s.T = 830 * 1440; s.god("rain"); j.dryUp(1); const g = j.growth(); ok(g < 0.7 && g > 0.3, "a drought slows the crops"); j.asked = { dry: j.asked.dry }; s.treasury = 2000; s.economy.add("stein", 200); asked.length = 0; j.daily(); ok(asked.includes("jahr_zisterne"), "afterwards the council votes on cisterns"); (s.drama as any).extMotions.jahr_zisterne.apply({}, true); ok(j.cistern && j.growth() > g, "which take half of it away");
+const y = new Sim(3); y.initFresh(); y.god("frost"); y.god("drought"); ok(!!y.jahr.frost && !!y.jahr.drought, "god mode may do it on day 0"); y.T += 1440; (y.jahr as any).daily(); ok(!!y.jahr.frost, "even in spring");
+const again = new Sim(1); again.load(JSON.parse(JSON.stringify(s.save()))); ok(again.jahr.fuel === j.fuel && again.jahr.cistern && !!again.jahr.drought === !!j.drought, "saved"); const o = JSON.parse(JSON.stringify(s.save())); delete o.jahr; again.load(o); ok(again.jahr.fuel > 0, "old saves start with wood in the shed");
+log(fails ? `${fails} FAILED` : "all ok"); process.exit(fails ? 1 : 0);

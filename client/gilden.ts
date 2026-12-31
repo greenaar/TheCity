@@ -4,7 +4,7 @@
 import type { AgentDetail, Building, GildeView, GildenView, GodEvent } from "../shared/protocol.ts";
 import { T } from "./text/gilden.ts";
 
-export const GOD_GILDEN: { ev: GodEvent; label: string; tip: string }[] = (["gilde_gruenden", "gilde_diebe", "gilde_auftrag", "gilde_durchbruch"] as const).map((ev) => ({ ev, ...T.god[ev] }));
+export const GOD_GILDEN: { ev: GodEvent; label: string; tip: string }[] = (["gilde_gruenden", "gilde_diebe", "gilde_auftrag", "gilde_frieden", "gilde_durchbruch"] as const).map((ev) => ({ ev, ...T.god[ev] }));
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const COL: Record<GildeView["kind"], string> = { handwerk: "#d0a060", haendler: "#e0c070", diebe: "#9a8aa8", nachtwache: "#7aa0d0", witwen: "#b05050", kollegium: "#90b8e0" };

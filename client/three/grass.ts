@@ -6,6 +6,7 @@ import * as THREE from "three";
 import type { Building } from "../../shared/protocol.ts";
 import { LAYER } from "./texlib.ts";
 import { quality } from "./quality.ts";
+import { GUST } from "./sky.ts"; // [Weather]
 
 export interface GrassInputs {
   W: number; H: number; VW: number; VH: number; R: number;
@@ -14,25 +15,25 @@ export interface GrassInputs {
 }
 
 export class Grass {
-  readonly mesh: THREE.Mesh;
+  readonly mesh = new THREE.Group(); private parts: THREE.Mesh[] = [];
   private uni = {
     uCenter: { value: new THREE.Vector2() },
     uCam: { value: new THREE.Vector3() },
-    uTime: { value: 0 },
+    uTime: { value: 0 }, uGust: GUST, // [Weather]
     uFade: { value: 1 },
     uTint: { value: new THREE.Color(1, 1, 1) },
     uSnow: { value: 0 },
     uSpacing: { value: 0.15 },
     uRadius: { value: 12 },
   };
-  private heightTex: THREE.DataTexture;
+  private mat: THREE.Material; private heightTex: THREE.DataTexture;
   private maskTex: THREE.CanvasTexture;
   private maskCanvas: HTMLCanvasElement;
   private readonly spacing: number;
   private readonly n: number;
-  static readonly MASK_PX = 4;
+  static readonly MASK_PX = 8;
 
-  constructor(inp: GrassInputs, buildings: Building[]) {
+  constructor(inp: GrassInputs, buildings: Pick<Building, "x" | "y" | "w" | "h">[]) {
     const { W, H, VW, VH, hv, lv } = inp;
     this.spacing = quality === "hoch" ? 0.11 : 0.15;
     const radius = quality === "hoch" ? 15 : 11;
@@ -58,6 +59,7 @@ export class Grass {
     this.maskTex = new THREE.CanvasTexture(this.maskCanvas);
     this.maskTex.magFilter = this.maskTex.minFilter = THREE.LinearFilter;
     this.maskTex.generateMipmaps = false;
+    this.maskTex.flipY = false; // row 0 of the canvas is row 0 of the map, as in the other maps
 
     // one tuft: 5 tapered blades (1 triangle each) around the origin; attribute "bl" = (blade index, height 0..1)
     const BL = 5;
@@ -78,11 +80,6 @@ export class Grass {
     geo.setAttribute("normal", new THREE.Float32BufferAttribute(nrm, 3));
     geo.setAttribute("bl", new THREE.Float32BufferAttribute(bl, 2));
     const N = this.n;
-    const cell = new Float32Array(N * N * 2);
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { cell[(j * N + i) * 2] = i - N / 2; cell[(j * N + i) * 2 + 1] = j - N / 2; }
-    geo.setAttribute("cell", new THREE.InstancedBufferAttribute(cell, 2));
-    geo.instanceCount = N * N;
-    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
 
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
     const u = this.uni;
@@ -95,7 +92,7 @@ export class Grass {
       sh.vertexShader = sh.vertexShader
         .replace("#include <common>", `#include <common>
 attribute vec2 cell; attribute vec2 bl;
-uniform vec2 uCenter; uniform vec3 uCam; uniform float uTime, uFade, uSnow, uSpacing, uRadius, uR;
+uniform vec2 uCenter; uniform vec3 uCam; uniform float uTime, uGust, uFade, uSnow, uSpacing, uRadius, uR;
 uniform vec3 uTint;
 uniform sampler2D uHeight, uTypes, uRoad, uNoise, uMask, uKnown;
 uniform vec2 uMap, uVGrid;
@@ -111,10 +108,11 @@ vec4 gnz = texture2D(uNoise, gw * 0.09); vec4 gnz2 = texture2D(uNoise, gw * 0.31
 vec2 gjit = (vec2(gnz.r, gnz.b) - 0.5) * 1.1 + (gnz2.rg - 0.5) * 0.45;
 float gt = gType(gw + gjit);
 float dens = gt == ${LAYER.grass}.0 ? 1.0 : gt == ${LAYER.meadow}.0 ? 1.0 : gt == ${LAYER.forest_floor}.0 ? 0.45 : 0.0;
-vec2 rm = texture2D(uRoad, gw / uMap).rg;
+vec4 rm = texture2D(uRoad, gw / uMap);
 float enz = (gnz2.b - 0.5) * 0.38 + (gnz.r - 0.5) * 0.22;
 dens *= 1.0 - smoothstep(0.18, 0.4, rm.r + enz);
 dens *= 1.0 - smoothstep(0.25, 0.45, rm.g + enz * 1.3);
+dens *= 1.0 - smoothstep(0.12, 0.42, rm.a + enz * 0.5); // [Paths] trodden earth
 dens *= 1.0 - smoothstep(0.2, 0.5, texture2D(uMask, gw / uMap).r);
 vec2 hs = texture2D(uHeight, (gw * uR + 0.5) / uVGrid).rg;
 dens *= smoothstep(0.12, 0.3, hs.y + (gnz.g - 0.5) * 0.1);               // not on the wet bank
@@ -146,7 +144,7 @@ transformed.xz *= (0.55 + gh * 4.0) * step(0.001, gh);
 // wind: gusts travelling across the field
 float gust = sin(uTime * 1.3 + gw.x * 0.45 + gw.y * 0.3) * 0.5 + 0.5;
 float sway = (sin(uTime * 2.4 + h1 * 6.0 + gw.x * 1.7) * 0.35 + gust * 0.65) * bl.y * bl.y;
-transformed.xz += vec2(0.07, 0.035) * sway * (gh * 6.0);
+transformed.xz += vec2(0.07, 0.035) * sway * (gh * 6.0) * (1.0 + uGust * 2.2);
 transformed += vec3(gw.x, hs.x, gw.y);
 `);
       sh.fragmentShader = sh.fragmentShader
@@ -154,11 +152,14 @@ transformed += vec3(gw.x, hs.x, gw.y);
         .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= vGCol;");
     };
     mat.customProgramCacheKey = () => "welt-grass";
-    this.mesh = new THREE.Mesh(geo, mat);
-    this.mesh.frustumCulled = false;
-    this.mesh.receiveShadow = true;
-    this.mesh.castShadow = false;
-    this.mesh.name = "grass";
+    // [Performance] in PARTS × PARTS patches, so that the ones beside and behind the view are skipped; none in the corners outside the circle
+    const PARTS = 6, step = Math.ceil(N / PARTS);
+    for (let q = 0; q < N; q += step) for (let p = 0; p < N; p += step) {
+      const cell: number[] = []; for (let j = q; j < Math.min(N, q + step); j++) for (let i = p; i < Math.min(N, p + step); i++) if (Math.hypot(i - N / 2, j - N / 2) * this.spacing < radius) cell.push(i - N / 2, j - N / 2); if (!cell.length) continue;
+      const g = new THREE.InstancedBufferGeometry(); for (const k of ["position", "normal", "bl"]) g.setAttribute(k, geo.getAttribute(k)); g.setAttribute("cell", new THREE.InstancedBufferAttribute(new Float32Array(cell), 2)); g.instanceCount = cell.length / 2;
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3((p + step / 2 - N / 2) * this.spacing, 0, (q + step / 2 - N / 2) * this.spacing), step * this.spacing * 0.71 + 0.4); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.name = "grass"; this.parts.push(m); this.mesh.add(m);
+    }
+    this.mesh.name = "grass"; this.mat = mat;
   }
 
   /** extra no-grass circle (pond, …) */
@@ -166,6 +167,13 @@ transformed += vec3(gw.x, hs.x, gw.y);
     const g = this.maskCanvas.getContext("2d")!;
     const MP = Grass.MASK_PX;
     g.fillStyle = "#fff"; g.beginPath(); g.arc(x * MP, z * MP, r * MP, 0, Math.PI * 2); g.fill();
+    this.maskTex.needsUpdate = true;
+  }
+
+  /** no grass in this rectangle (a flower bed), rotated by rot around the vertical axis */
+  excludeRect(x: number, z: number, w: number, d: number, rot: number) {
+    const g = this.maskCanvas.getContext("2d")!, MP = Grass.MASK_PX;
+    g.save(); g.translate(x * MP, z * MP); g.rotate(-rot); g.fillStyle = "#fff"; g.fillRect(-w / 2 * MP, -d / 2 * MP, w * MP, d * MP); g.restore();
     this.maskTex.needsUpdate = true;
   }
 
@@ -181,14 +189,14 @@ transformed += vec3(gw.x, hs.x, gw.y);
     const ahead = u.uRadius.value * 0.25;
     const s = this.spacing;
     u.uCenter.value.set(Math.round((target.x + (fx / l) * ahead) / s) * s, Math.round((target.z + (fz / l) * ahead) / s) * s);
-    u.uCam.value.copy(cam.position);
+    this.mesh.position.set(u.uCenter.value.x, 0, u.uCenter.value.y); u.uCam.value.copy(cam.position);
     u.uTime.value = t;
     u.uTint.value.copy(tint);
     u.uSnow.value = snow;
   }
 
   dispose() {
-    this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose();
+    for (const m of this.parts) m.geometry.dispose(); this.mat.dispose();
     this.heightTex.dispose(); this.maskTex.dispose();
   }
 }

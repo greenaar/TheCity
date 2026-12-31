@@ -14,7 +14,10 @@ import type { Building, Season, Terrain, WorldMap } from "../../shared/protocol.
 import { rng, strSeed } from "./models/kit.ts";
 import type { TerrainData } from "./terrain3d.ts";
 import { natureExtras } from "./props.ts"; // [Nature]
-import { quality } from "./quality.ts";
+import { quality, shadows } from "./quality.ts";
+import { SWING_POSTS } from "./freizeit3d.ts";
+import { Nav, PERSON_RADIUS, WALK_MARGIN, separate, walkTo, type Body, type PersonCircle, type Vec2 } from "./nav.ts";
+import type { AgentView } from "../state.ts";
 
 // ---------------------------------------------------------------- templates (merged, vertex-coloured, non-indexed)
 type TPart = [THREE.BufferGeometry, number, THREE.Matrix4?];
@@ -61,6 +64,15 @@ const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
 const cyl = (a: number, b: number, h: number, s = 8, open = false) => new THREE.CylinderGeometry(a, b, h, s, 1, open);
 const sph = (r: number, w = 8, h = 6) => new THREE.SphereGeometry(r, w, h);
 const lathe = (pts: [number, number][], seg = 10) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
+/** a patch with an uneven edge that lies on a cylinder round y: angle, height, half width (radians), half height */
+function hide(r: number, ang: number, y: number, da: number, dy: number, seed: number, n = 14, rings = 4) {
+  const pos: number[] = [r * Math.sin(ang), y, r * Math.cos(ang)], idx: number[] = [];
+  for (let k = 1; k <= rings; k++) for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, q = k / rings * (0.82 + 0.13 * Math.sin(a * 2 + seed) + 0.1 * Math.sin(a * 3 + seed * 2.3)), u = ang + Math.cos(a) * q * da; pos.push(r * Math.sin(u), y + Math.sin(a) * q * dy, r * Math.cos(u)); }
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; idx.push(0, 1 + i, 1 + j); for (let k = 0; k < rings - 1; k++) { const o = 1 + k * n; idx.push(o + i, o + n + i, o + n + j, o + i, o + n + j, o + j); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+/** tiles from the camera from which a herd is drawn in its plain version */
+const HERD_NEAR = 13;
 function lumpy(r: number, detail: number, amp: number, seed: number) {
   const g = new THREE.IcosahedronGeometry(r, detail);
   const p = g.getAttribute("position"), v = new THREE.Vector3();
@@ -300,52 +312,71 @@ function templates(): Tpls {
     [sph(0.022, 7, 5), 0xffffff, M(0, 0.105, 0.04)],
     [new THREE.ConeGeometry(0.008, 0.02, 4), 0xe8a030, M(0, 0.103, 0.065, Math.PI / 2)],
     [sph(0.009, 5, 4), 0xd8282a, M(0, 0.128, 0.042, 0, 0, 0, 0.6, 1, 1.4)],
-    [cyl(0.004, 0.004, 0.04, 3), 0xe0a030, M(-0.015, 0.02, 0)], [cyl(0.004, 0.004, 0.04, 3), 0xe0a030, M(0.015, 0.02, 0)],
+    [cyl(0.004, 0.004, 0.06, 3), 0xe0a030, M(-0.015, 0.03, 0)], [cyl(0.004, 0.004, 0.06, 3), 0xe0a030, M(0.015, 0.03, 0)],
   ]);
   t.sheepBody = tpl([
     [lumpy(0.12, 1, 0.12, 3), 0xffffff, M(0, 0.2, 0, 0, 0, 0, 0.95, 0.8, 1.25)],
-    ...[[-0.06, -0.09], [0.06, -0.09], [-0.06, 0.09], [0.06, 0.09]].map(([x, z]) => [cyl(0.016, 0.014, 0.14, 5), 0x2e2a28, M(x, 0.07, z)] as TPart),
+    ...[[-0.06, -0.09], [0.06, -0.09], [-0.06, 0.09], [0.06, 0.09]].map(([x, z]) => [cyl(0.016, 0.014, 0.18, 5), 0x2e2a28, M(x, 0.09, z)] as TPart),
   ]);
   t.sheepHead = tpl([
     [new THREE.CapsuleGeometry(0.038, 0.05, 3, 7), 0x2e2a28, M(0, 0, 0.04, Math.PI / 2 - 0.3)],
     [lumpy(0.045, 0, 0.15, 5), 0xffffff, M(0, 0.03, 0.0)],
     [sph(0.02, 5, 4), 0x2e2a28, M(-0.045, 0.01, 0.02, 0, 0, 0, 1, 0.5, 1.4)], [sph(0.02, 5, 4), 0x2e2a28, M(0.045, 0.01, 0.02, 0, 0, 0, 1, 0.5, 1.4)],
   ]);
-  const cowC = 0x9a5a30;
-  t.cowBody = tpl([
-    [new THREE.CapsuleGeometry(0.115, 0.28, 4, 10), cowC, M(0, 0.28, 0, Math.PI / 2, 0, 0, 0.95, 1, 1.12)],
-    [sph(0.09, 8, 6), 0xf4f0e6, M(0.05, 0.3, 0.06, 0, 0, 0, 0.95, 1.05, 1.4)],
-    [sph(0.07, 8, 6), 0xf4f0e6, M(-0.06, 0.33, -0.12, 0, 0, 0, 0.9, 1, 1)],
-    [sph(0.06, 8, 6), 0xf4f0e6, M(0, 0.2, 0, 0, 0, 0, 1.4, 0.6, 2.2)],
-    [sph(0.035, 6, 4), 0xe8a0a0, M(0, 0.17, -0.1, 0, 0, 0, 1, 0.7, 1)],
-    ...[[-0.065, -0.17], [0.065, -0.17], [-0.065, 0.17], [0.065, 0.17]].map(([x, z]) => [cyl(0.03, 0.025, 0.18, 6), z! < 0 ? cowC : 0xf4f0e6, M(x, 0.09, z)] as TPart),
-    ...[[-0.065, -0.17], [0.065, -0.17], [-0.065, 0.17], [0.065, 0.17]].map(([x, z]) => [cyl(0.027, 0.03, 0.02, 6), 0x2a2420, M(x, 0.01, z)] as TPart),
-    [cyl(0.008, 0.006, 0.2, 4), cowC, M(0, 0.25, -0.3, 0.35)], [sph(0.016, 5, 4), 0x3a2a20, M(0, 0.15, -0.33)],
-  ]);
-  t.cowHead = tpl([
-    [new THREE.CapsuleGeometry(0.058, 0.08, 3, 8), cowC, M(0, 0, 0.07, Math.PI / 2 - 0.5)],
-    [sph(0.045, 7, 5), 0xf4f0e6, M(0, 0.02, 0.1, 0, 0, 0, 0.8, 1.1, 0.8)],
-    [sph(0.048, 7, 5), 0xe8b0a0, M(0, -0.05, 0.14, 0, 0, 0, 1.1, 0.8, 0.9)],
-    [new THREE.ConeGeometry(0.012, 0.06, 5), 0xf0ead8, M(-0.05, 0.05, 0.03, 0, 0, 0.9)], [new THREE.ConeGeometry(0.012, 0.06, 5), 0xf0ead8, M(0.05, 0.05, 0.03, 0, 0, -0.9)],
-    [sph(0.025, 5, 4), cowC, M(-0.07, 0.02, 0.03, 0, 0, 0, 1.4, 0.5, 0.8)], [sph(0.025, 5, 4), cowC, M(0.07, 0.02, 0.03, 0, 0, 0, 1.4, 0.5, 0.8)],
-  ]);
+  // cow: barrel, hips and shoulders in one line, patches that lie flush in the coat; the head piece starts with the neck at the withers, so that a grazing cow
+  // reaches the grass
+  const cowC = 0x9a5a30, cowW = 0xf4f0e6, hornC = 0xe8dcc0, L4 = [-1, 1];
+  // near ones in full, and a plain version (about a fifth of the triangles) for a herd that is far away
+  for (const far of [false, true]) {
+    const less = (n: number, min: number) => (far ? Math.max(min, Math.round(n * 0.5)) : n), sph = (r: number, w = 8, h = 6) => new THREE.SphereGeometry(r, less(w, 4), less(h, 3)), cyl = (a: number, b: number, h: number, n = 8) => new THREE.CylinderGeometry(a, b, h, less(n, 4), 1, far);
+    const coat = (r: number, ang: number, y: number, da: number, dy: number, seed: number) => (far ? hide(r + 0.004, ang, y, da, dy, seed, 7, 2) : hide(r, ang, y, da, dy, seed));
+    t[`cowBody${far ? "Far" : ""}`] = tpl([
+      [cyl(0.116, 0.12, 0.32, 14), cowC, M(0, 0.3, 0, Math.PI / 2, 0, 0, 0.94, 1, 1.02)],
+      [sph(0.118, 12, 9), cowC, M(0, 0.303, -0.16, 0, 0, 0, 0.96, 1.02, 0.9)], [sph(0.116, 12, 9), cowC, M(0, 0.298, 0.16, 0, 0, 0, 0.92, 1.05, 0.85)],
+      [sph(0.105, 10, 7), cowW, M(0, 0.255, -0.01, 0, 0, 0, 0.96, 0.86, 1.6)], [sph(0.05, 8, 6), cowC, M(0, 0.225, 0.225, 0, 0, 0, 0.75, 1.1, 0.9)],
+      // patches: pieces of the same surfaces, a hair larger
+      [coat(0.1225, 1.75, 0.035, 0.95, 0.1, 1), cowW, M(0, 0.3, 0, Math.PI / 2, 0, 0, 0.94, 1, 1.02)], [coat(0.1225, -1.9, -0.045, 0.75, 0.085, 4), cowW, M(0, 0.3, 0, Math.PI / 2, 0, 0, 0.94, 1, 1.02)],
+      [new THREE.SphereGeometry(far ? 0.125 : 0.1205, far ? 4 : 8, far ? 3 : 6, 2.2, 1.7, 0.5, 1.3), cowW, M(0, 0.303, -0.16, 0, 0, 0, 0.96, 1.02, 0.9)],
+      [new THREE.SphereGeometry(far ? 0.123 : 0.1185, far ? 4 : 8, far ? 3 : 6, -0.7, 1.5, 0.7, 1.2), cowW, M(0, 0.298, 0.16, 0, 0, 0, 0.92, 1.05, 0.85)],
+      ...L4.flatMap((s): TPart[] => [
+        [sph(0.026, 7, 5), cowC, M(s * 0.055, 0.386, -0.19, 0, 0, 0, 1.1, 0.7, 1.6)], [sph(0.06, 8, 6), cowC, M(s * 0.062, 0.235, -0.185, 0, 0, 0, 0.7, 1.35, 1)], [sph(0.05, 8, 6), cowC, M(s * 0.06, 0.235, 0.165, 0, 0, 0, 0.7, 1.3, 0.9)],
+        [cyl(0.03, 0.02, 0.13, 7), cowC, M(s * 0.062, 0.145, -0.195, 0.1)], [cyl(0.026, 0.02, 0.13, 7), cowC, M(s * 0.06, 0.145, 0.165)],
+        [cyl(0.019, 0.02, 0.09, 7), cowW, M(s * 0.062, 0.06, -0.2)], [cyl(0.019, 0.02, 0.09, 7), cowW, M(s * 0.06, 0.06, 0.165)],
+        [cyl(0.022, 0.027, 0.026, 7), 0x2a2420, M(s * 0.062, 0.013, -0.2)], [cyl(0.022, 0.027, 0.026, 7), 0x2a2420, M(s * 0.06, 0.013, 0.167)],
+        [cyl(0.007, 0.006, 0.026, 4), 0xe09a98, M(s * 0.018, 0.143, -0.1)], [cyl(0.007, 0.006, 0.026, 4), 0xe09a98, M(s * 0.018, 0.143, -0.135)],
+      ]),
+      [sph(0.045, 8, 6), 0xe8a8a4, M(0, 0.178, -0.115, 0, 0, 0, 0.95, 0.75, 1.1)],
+      [cyl(0.009, 0.007, 0.21, 5), cowC, M(0, 0.275, -0.278, 0.1)], [sph(0.017, 6, 5), 0x3a2a20, M(0, 0.16, -0.29, 0, 0, 0, 0.9, 1.9, 0.9)],
+    ]);
+    t[`cowHead${far ? "Far" : ""}`] = tpl([
+      [cyl(0.052, 0.088, 0.2, 10), cowC, M(0, 0.03, 0.065, 1.15)], [sph(0.045, 7, 5), cowC, M(0, -0.02, 0.075, 0.4, 0, 0, 0.42, 1, 1.5)],
+      [sph(0.054, 9, 7), cowC, M(0, 0.083, 0.17, 0, 0, 0, 0.95, 0.95, 1)], [cyl(0.036, 0.051, 0.13, 9), cowC, M(0, 0.058, 0.222, 2)],
+      [sph(0.024, 7, 5), cowW, M(0, 0.099, 0.212, 0.42, 0, 0, 0.75, 0.5, 2.1)],
+      [sph(0.041, 9, 7), 0xe8b0a0, M(0, 0.03, 0.287, 0, 0, 0, 1.08, 0.85, 0.75)],
+      ...(far ? [] : L4).flatMap((s): TPart[] => [
+        [sph(0.006, 5, 4), 0x7a4a44, M(s * 0.018, 0.04, 0.314)], [sph(0.0105, 6, 5), 0x1a1410, M(s * 0.045, 0.088, 0.202)],
+        [sph(0.025, 6, 5), cowC, M(s * 0.078, 0.088, 0.158, 0, 0, s * -0.25, 1.5, 0.5, 0.8)], [sph(0.016, 5, 4), 0xe8b0a0, M(s * 0.082, 0.085, 0.166, 0, 0, s * -0.25, 1.4, 0.4, 0.7)],
+        [cyl(0.009, 0.013, 0.045, 6), hornC, M(s * 0.05, 0.13, 0.16, 0, 0, s * -1)], [new THREE.ConeGeometry(0.009, 0.045, 6), hornC, M(s * 0.073, 0.158, 0.163, 0.1, 0, s * -0.25)],
+      ]),
+    ]);
+  }
   t.dog = tpl([
     [new THREE.CapsuleGeometry(0.045, 0.11, 3, 8), 0xffffff, M(0, 0.13, 0, Math.PI / 2)],
     [sph(0.045, 8, 6), 0xffffff, M(0, 0.19, 0.11)],
     [new THREE.CapsuleGeometry(0.022, 0.035, 3, 6), 0xffffff, M(0, 0.175, 0.16, Math.PI / 2)],
     [sph(0.011, 5, 4), 0x1a1414, M(0, 0.18, 0.193)],
     [sph(0.02, 5, 4), 0xa08060, M(-0.035, 0.22, 0.1, 0, 0, 0.5, 0.6, 1.3, 0.8)], [sph(0.02, 5, 4), 0xa08060, M(0.035, 0.22, 0.1, 0, 0, -0.5, 0.6, 1.3, 0.8)],
-    ...[[-0.03, -0.06], [0.03, -0.06], [-0.03, 0.07], [0.03, 0.07]].map(([x, z]) => [cyl(0.012, 0.011, 0.1, 5), 0xffffff, M(x, 0.05, z)] as TPart),
+    ...[[-0.03, -0.06], [0.03, -0.06], [-0.03, 0.07], [0.03, 0.07]].map(([x, z]) => [cyl(0.012, 0.011, 0.13, 5), 0xffffff, M(x, 0.065, z)] as TPart),
     [cyl(0.009, 0.006, 0.09, 4), 0xffffff, M(0, 0.18, -0.1, -0.7)],
   ]);
   t.duck = tpl([
     [sph(0.045, 8, 6), 0xffffff, M(0, 0.03, 0, 0, 0, 0, 0.85, 0.65, 1.3)],
     [sph(0.026, 7, 5), 0xd8e0d0, M(0, 0.075, 0.045)],
     [new THREE.BoxGeometry(0.02, 0.008, 0.03), 0xe8a030, M(0, 0.07, 0.075)],
-    [new THREE.ConeGeometry(0.02, 0.04, 4), 0xffffff, M(0, 0.05, -0.06, -1.1)],
+    [new THREE.ConeGeometry(0.02, 0.04, 4), 0xffffff, M(0, 0.05, -0.055, -1.1)],
   ]);
   t.bird = tpl([
-    [new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0.04, -0.16, 0.0, -0.02, 0, 0, -0.03, 0, 0, 0.04, 0, 0, -0.03, 0.16, 0.0, -0.02], 3)), 0x2a2622],
+    [new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0.04, -0.15, 0.07, -0.02, 0, 0, -0.03, 0, 0, 0.04, 0, 0, -0.03, 0.15, 0.07, -0.02], 3)), 0x2a2622],
     [sph(0.018, 5, 4), 0x2a2622, M(0, 0, 0.0, 0, 0, 0, 0.8, 0.7, 2)],
   ]);
   t.butterfly = tpl([
@@ -358,18 +389,32 @@ function templates(): Tpls {
 // ---------------------------------------------------------------- baking into layer/chunk buffers
 type Layer = "static" | "snow" | "hay" | "crops" | "flSpring" | "flSummer" | "flAutumn" | "laundry" | "reeds" | "glass" | "pool";
 const SWAY: Partial<Record<Layer, number>> = { flSpring: 0.02, flSummer: 0.02, flAutumn: 0.02, laundry: 0.06, reeds: 0.05 };
-const SHADOW: Partial<Record<Layer, boolean>> = { static: quality === "hoch", hay: quality !== "niedrig", laundry: quality === "hoch" }; // [Nature] small clutter casts no shadows below "hoch"
+const SHADOW: Partial<Record<Layer, boolean>> = { static: quality === "hoch" && shadows === "full", hay: quality !== "niedrig", laundry: quality === "hoch" && shadows === "full" }; // [Nature] small clutter casts no shadows below "hoch"
 class Buf {
   pos: number[] = []; nrm: number[] = []; col: number[] = []; sway: number[] = [];
 }
 const v3 = new THREE.Vector3(), n3 = new THREE.Vector3(), nm = new THREE.Matrix3();
 
 // ---------------------------------------------------------------- public object
+export interface VillageDetailCtx {
+  agents?: Map<string, AgentView>;
+  /** animal bodies of other systems (animals.ts) for cross-species separation */
+  bodies?: readonly Body[];
+}
+
 export interface VillageDetail {
   root: THREE.Group;
   /** draw calls / triangles of what is currently visible (approx.) */
   stats(): { meshes: number; tris: number; info: Record<string, unknown> };
-  update(dt: number, t: number, night: number, season: Season, camPos: THREE.Vector3): void;
+  /** static obstacle index built from buildings, fences, furniture and nature props */
+  nav: Nav;
+  /** currently active critter bodies (fresh positions each frame) for cross-system avoidance */
+  bodies(): Body[];
+  /** [Animals] every animal that can be seen now, for picking */
+  beasts(): { kind: string; x: number; z: number }[];
+  /** walkable land check (water/rock excluded, bridges crossable) shared with animals.ts */
+  land(x: number, z: number): boolean;
+  update(dt: number, t: number, night: number, season: Season, camPos: THREE.Vector3, ctx?: VillageDetailCtx): void;
   dispose(): void;
 }
 
@@ -390,14 +435,47 @@ export function createVillageDetail(map: WorldMap, buildings: Building[], terrai
   // ---- occupancy: 1 building (+margin), 2 blocked by a prop (tree/stone/bush), 3 used by us
   const occ = new Uint8Array(W * Hh);
   const bldg = new Uint8Array(W * Hh);
+  const nav = new Nav();
   for (const b of buildings) {
     const m = b.kind === "house" || b.kind === "farm" ? 1 : b.kind === "graveyard" || b.kind === "well" || b.kind === "market" ? 0 : 1;
     for (let y = b.y - m; y < b.y + b.h + m; y++) for (let x = b.x - m; x < b.x + b.w + m; x++) if (x >= 0 && y >= 0 && x < W && y < Hh) occ[y * W + x] = 1;
     for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) if (x >= 0 && y >= 0 && x < W && y < Hh) bldg[y * W + x] = 1;
     if (b.door.x >= 0 && b.door.y >= 0 && b.door.x < W && b.door.y < Hh) occ[b.door.y * W + b.door.x] = 1;
+    nav.addRect(b.x, b.y, b.x + b.w, b.y + b.h); // exact building footprint (animals walk around it)
   }
   for (const p of map.props) if (p.kind !== "flowers" && p.kind !== "wheat") { const x = Math.floor(p.x), y = Math.floor(p.y); if (x >= 0 && y >= 0 && x < W && y < Hh && !occ[y * W + x]) occ[y * W + x] = 2; }
-  for (const i of natureExtras(map, buildings).blocked) if (!occ[i]) occ[i] = 2; // [Nature] fruit trees / willows from props.ts
+  for (const [kx, ky, kw, kh] of map.keep ?? []) for (let y = ky; y < ky + kh; y++) for (let x = kx; x < kx + kw; x++) if (x >= 0 && y >= 0 && x < W && y < Hh && !occ[y * W + x]) occ[y * W + x] = 3; // [Beneath] [Saints] [Water works]
+  // [Leisure] the playground stays free; the posts of the swings are in the way of animals
+  if (map.play) {
+    for (let y = map.play.y - 1; y <= map.play.y + 1; y++) for (let x = map.play.x - 3; x <= map.play.x + 3; x++) if (x >= 0 && y >= 0 && x < W && y < Hh && !occ[y * W + x]) occ[y * W + x] = 3;
+    for (const [px, pz] of SWING_POSTS) nav.addCircle(map.play.x + 0.5 + px, map.play.y + 0.5 + pz, 0.05);
+  }
+  for (const k of map.trodden ?? []) if ((k & 3) >= 2 && !occ[k >> 2]) occ[k >> 2] = 3; // [Paths] no fence across a clear path
+  /** flower beds and pots: no tall grass in front of them, as long as somebody lives there */
+  const beds: { x: number; z: number; w: number; d: number; rot: number }[] = [];
+  const nat = natureExtras(map, buildings);
+  for (const i of nat.blocked) if (!occ[i]) occ[i] = 2; // [Nature] fruit trees / willows from props.ts
+  // solid nature props/trees are circles too: land animals walk around trunks/bushes/boulders
+  for (const p of map.props) {
+    let pr = 0;
+    if (p.kind === "tree_oak") pr = 0.18; else if (p.kind === "tree_pine") pr = 0.16; else if (p.kind === "bush") pr = 0.2;
+    else if (p.kind === "stone") pr = 0.18; else if (p.kind === "stump") pr = 0.13;
+    if (pr > 0) nav.addCircle(p.x, p.y, pr * (p.g !== undefined ? 0.4 + 0.6 * p.g : 1));
+  }
+  for (const it of nat.items) {
+    let pr = 0;
+    switch (it.k) {
+      case "oak": case "beech": case "birch": pr = 0.18; break;
+      case "willow": case "fruit": pr = 0.16; break;
+      case "pine": case "spruce": pr = 0.15; break;
+      case "bush": pr = 0.2; break;
+      case "boulder": pr = 0.24; break;
+      case "stone": pr = 0.12; break;
+      case "stump": case "log": pr = 0.14; break;
+      default: pr = 0;
+    }
+    if (pr > 0) nav.addCircle(it.x, it.y, pr);
+  }
   const isGreen = (x: number, y: number) => { const t = ter(x, y); return t === "grass" || t === "meadow"; };
   const free = (x: number, y: number) => isGreen(x, y) && !occ[y * W + x] && known(x, y);
   const use = (x: number, y: number) => { if (x >= 0 && y >= 0 && x < W && y < Hh) occ[y * W + x] = 3; };
@@ -413,12 +491,57 @@ export function createVillageDetail(map: WorldMap, buildings: Building[], terrai
   const bufs = new Map<string, Buf>();
   let triCount = 0;
   const tmp = new THREE.Matrix4();
+  // ---- static obstacle recording: fences become segments, solid furniture/props become rectangles
+  const KNOWN_TPL = new Set<Tpl>(Object.values(tp));
+  const FENCE_LIKE = new Set<Tpl>([tp.fence!, tp.stoneWall!, tp.picket!, tp.wattle!]);
+  const NON_SOLID = new Set<Tpl>([
+    tp.stems!, tp.blooms!, tp.cloth!, tp.shirt!, tp.reed!, tp.lanternGlass!, tp.apples!, tp.cabbages!,
+    tp.crops!, tp.bed!, tp.flowerBed!, tp.crossFlowers!, tp.woodSnow!, tp.cartHay!, tp.cartSacks!, tp.cartLogs!,
+    tp.signBoard!,
+  ]);
+  const tplBoxes = new Map<Tpl, { cx: number; cz: number; hx: number; hz: number }>();
+  const tplBox = (t: Tpl) => {
+    let b = tplBoxes.get(t);
+    if (b) return b;
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let i = 0; i < t.pos.length; i += 3) {
+      const px = t.pos[i]!, pz = t.pos[i + 2]!;
+      if (px < x0) x0 = px; if (px > x1) x1 = px;
+      if (pz < z0) z0 = pz; if (pz > z1) z1 = pz;
+    }
+    b = { cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, hx: (x1 - x0) / 2, hz: (z1 - z0) / 2 };
+    tplBoxes.set(t, b);
+    return b;
+  };
   function add(layer: Layer, t: Tpl, x: number, z: number, rotY = 0, s = 1, tint?: number | THREE.Color, y?: number, extra?: THREE.Matrix4) {
     const key = layer === "static" ? `${layer}|${Math.floor(x / CH)},${Math.floor(z / CH)}` : `${layer}|all`; // big static layer chunked for culling
     let b = bufs.get(key);
     if (!b) bufs.set(key, (b = new Buf()));
     const gy = y ?? hAt(x, z);
     if (LOOSE.has(t)) rotY += (fract(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) - 0.5) * 0.9; // [Free orientation] loose items stand at natural angles (±26°)
+    // obstacle geometry (same final placement transform as the mesh)
+    if (KNOWN_TPL.has(t)) {
+      if (FENCE_LIKE.has(t)) {
+        const sx = extra ? Math.hypot(extra.elements[0]!, extra.elements[1]!, extra.elements[2]!) : 1;
+        const len = s * sx;
+        nav.addSegment(x, z, x + Math.cos(rotY) * len, z - Math.sin(rotY) * len, 0.04);
+      } else if (!NON_SOLID.has(t)) {
+        const bb = tplBox(t);
+        if (Math.max(bb.hx, bb.hz) * s >= 0.05) {
+          const c = Math.cos(rotY), sn = Math.sin(rotY);
+          let wx0 = Infinity, wx1 = -Infinity, wz0 = Infinity, wz1 = -Infinity;
+          for (let k = 0; k < 4; k++) {
+            const lx = (k & 1 ? bb.hx : -bb.hx) * s, lz = (k & 2 ? bb.hz : -bb.hz) * s;
+            // local (lx, 0, lz) → rotate around Y by rotY → translate
+            const px = x + bb.cx * s * c + bb.cz * s * sn + c * lx + sn * lz;
+            const pz = z - bb.cx * s * sn + bb.cz * s * c - sn * lx + c * lz;
+            if (px < wx0) wx0 = px; if (px > wx1) wx1 = px;
+            if (pz < wz0) wz0 = pz; if (pz > wz1) wz1 = pz;
+          }
+          nav.addRect(wx0, wz0, wx1, wz1);
+        }
+      }
+    }
     tmp.compose(v3.set(x, gy, z), new THREE.Quaternion().setFromAxisAngle(n3.set(0, 1, 0), rotY), new THREE.Vector3(s, s, s));
     if (extra) tmp.multiply(extra);
     nm.getNormalMatrix(tmp);
@@ -546,7 +669,7 @@ export function createVillageDetail(map: WorldMap, buildings: Building[], terrai
 
   // ---- farms: pasture with animals, haystacks, vegetable patch, barrels, chickens
   const farms = buildings.filter((b) => b.kind === "farm");
-  const pastures: { x0: number; z0: number; x1: number; z1: number; kind: "sheep" | "cow" }[] = [];
+  const pastures: { x0: number; z0: number; x1: number; z1: number; kind: "sheep" | "cow"; n?: number }[] = [];
   const chickenSpots: [number, number][] = [];
   const findRect = (cx: number, cz: number, w: number, h: number, dmin: number, dmax: number): [number, number] | null => {
     let best: [number, number] | null = null, bd = 1e9;
@@ -574,7 +697,7 @@ export function createVillageDetail(map: WorldMap, buildings: Building[], terrai
       const [x0, z0] = pr;
       for (let y = z0; y < z0 + ph; y++) for (let x = x0; x < x0 + pw; x++) use(x, y);
       fenceRect(x0, z0, pw, ph, Math.floor(fr() * 18));
-      pastures.push({ x0: x0 + 0.35, z0: z0 + 0.35, x1: x0 + pw - 0.35, z1: z0 + ph - 0.35, kind: fi % 2 ? "cow" : "sheep" });
+      pastures.push({ x0: x0 + 0.35, z0: z0 + 0.35, x1: x0 + pw - 0.35, z1: z0 + ph - 0.35, kind: fi % 2 ? "cow" : "sheep", n: f.herd && (fi % 2 ? f.herd.cows : f.herd.sheep) }); // [Herds] as many as the farm has
       add("static", tp.trough!, x0 + 0.5, z0 + 0.3, 0); // [Nature] water trough
     }
     // vegetable patch
@@ -681,9 +804,9 @@ export function createVillageDetail(map: WorldMap, buildings: Building[], terrai
       const along = s * (fw.len / 2 - 0.5);
       const x = fw.cx + fw.ax * along + fx * 0.16, z = fw.cz + fw.az * along + fz * 0.16;
       if (Math.hypot(x - dcx + fx * 0.5, z - dcz + fz * 0.5) < 0.45 || !okTile(x, z)) continue;
-      if (r() < 0.75) add("crops", tp.flowerBed!, x, z, fw.rot + (fz < 0 || fx > 0 ? Math.PI : 0), 1);
+      if (r() < 0.75) { add("crops", tp.flowerBed!, x, z, fw.rot + (fz < 0 || fx > 0 ? Math.PI : 0), 1); if (h.abandoned === undefined) beds.push({ x: x + fx * 0.14, z: z + fz * 0.14, w: 1.1, d: 0.62, rot: fw.rot }); }
     }
-    if (r() < 0.6) { const s = r() < 0.5 ? -0.5 : 0.5; const x = dcx - fx * 0.3 + (fz ? s : 0), z = dcz - fz * 0.3 + (fx ? s : 0); if (okTile(x, z)) add("crops", tp.pots!, x, z, r() * 6, 0.9); }
+    if (r() < 0.6) { const s = r() < 0.5 ? -0.5 : 0.5; const x = dcx - fx * 0.3 + (fz ? s : 0), z = dcz - fz * 0.3 + (fx ? s : 0); if (okTile(x, z)) { add("crops", tp.pots!, x, z, r() * 6, 0.9); if (h.abandoned === undefined) beds.push({ x, z, w: 0.6, d: 0.6, rot: 0 }); } }
     if (r() < 0.3) { const s = r() < 0.5 ? -0.85 : 0.85; const x = dcx - fx * 0.28 + (fz ? s : 0), z = dcz - fz * 0.28 + (fx ? s : 0); if (okTile(x, z)) add("static", tp.bench!, x, z, Math.atan2(fx, fz)); }
     // firewood against a side wall
     if (r() < 0.55) {
@@ -755,7 +878,7 @@ export function createVillageDetail(map: WorldMap, buildings: Building[], terrai
   const lines: { x: number; z: number; rot: number }[] = [];
   for (const h of houses) {
     const r = rng(strSeed(h.id + ":wash"));
-    if (r() > 0.42 || lines.length >= 9) continue;
+    if (r() > 0.42 || lines.length >= 9 || h.abandoned !== undefined) continue;
     const d = h.door;
     const cands: [number, number, number][] = [];
     const back: [number, number, number] = d.y >= h.y + h.h ? [h.x + h.w / 2, h.y - 1.5, 0] : d.y < h.y ? [h.x + h.w / 2, h.y + h.h + 1.5, 0] : d.x >= h.x + h.w ? [h.x - 1.5, h.y + h.h / 2, Math.PI / 2] : [h.x + h.w + 1.5, h.y + h.h / 2, Math.PI / 2];
@@ -982,8 +1105,17 @@ export function createVillageDetail(map: WorldMap, buildings: Building[], terrai
   interface Critter {
     x: number; z: number; yaw: number; tx: number; tz: number; walk: boolean; timer: number; phase: number;
     speed: number; tint: THREE.Color; area: (x: number, z: number) => boolean; pick: () => [number, number]; head: number; water: boolean;
+    /** body radius for collision / separation */
+    r: number;
+    /** sticky avoidance side used when steering around static obstacles */
+    side: number;
+    /** seconds without progress while walking (re-target when stuck) */
+    stuck: number;
+    /** ground it may cross on a way round a fence, outside its own patch */
+    range?: (x: number, z: number) => boolean;
+    way?: Vec2[]; goal?: Vec2; retry?: number; lost?: number;
   }
-  const species: { name: string; body: THREE.InstancedMesh; head?: THREE.InstancedMesh; headOff?: THREE.Vector3; list: Critter[]; night: boolean; winter: boolean; peck?: boolean }[] = [];
+  const species: { name: string; body: THREE.InstancedMesh; head?: THREE.InstancedMesh; headOff?: THREE.Vector3; list: Critter[]; night: boolean; winter: boolean; peck?: boolean; /** body and head, near and far */ lod?: [THREE.BufferGeometry, THREE.BufferGeometry][]; far?: boolean }[] = [];
   const mkInst = (t: Tpl, n: number, shadow: boolean, mat = animMat) => {
     const m = new THREE.InstancedMesh(tplGeo(t), mat, Math.max(1, n));
     m.count = n; m.castShadow = shadow; m.receiveShadow = false;
@@ -998,15 +1130,15 @@ export function createVillageDetail(map: WorldMap, buildings: Building[], terrai
     return [cx, cz];
   };
   const AR = rng(strSeed("animals" + W));
-  const mkCritter = (x: number, z: number, speed: number, tint: number, area: (x: number, z: number) => boolean, pick: () => [number, number], water = false): Critter =>
-    ({ x, z, yaw: AR() * 6.28, tx: x, tz: z, walk: false, timer: AR() * 4, phase: AR() * 10, speed, tint: new THREE.Color(tint), area, pick, head: 0, water });
+  const mkCritter = (x: number, z: number, speed: number, tint: number, area: (x: number, z: number) => boolean, pick: () => [number, number], r: number, water = false, range?: (x: number, z: number) => boolean): Critter =>
+    ({ range, x, z, yaw: AR() * 6.28, tx: x, tz: z, walk: false, timer: AR() * 4, phase: AR() * 10, speed, tint: new THREE.Color(tint), area, pick, head: 0, water, r, side: 1, stuck: 0 });
   // chickens
   {
     const list: Critter[] = [];
     for (const [cx, cz] of chickenSpots) for (let i = 0; i < 6; i++) {
       const ok = (x: number, z: number) => walkable(x, z) && Math.hypot(x - cx, z - cz) < 2.2;
       const p = roam(cx, cz, 1.6, ok, AR)();
-      list.push(mkCritter(p[0], p[1], 0.35, [0xffffff, 0xf4ece0, 0xa86a3a, 0x8a4a2a, 0x3a3434, 0xd8c8a8][Math.floor(AR() * 6)]!, ok, roam(cx, cz, 1.8, ok, AR)));
+      list.push(mkCritter(p[0], p[1], 0.35, [0xffffff, 0xf4ece0, 0xa86a3a, 0x8a4a2a, 0x3a3434, 0xd8c8a8][Math.floor(AR() * 6)]!, ok, roam(cx, cz, 1.8, ok, AR), 0.07, false, walkable));
     }
     if (list.length) species.push({ name: "chicken", body: mkInst(tp.chicken!, list.length, false), list, night: false, winter: true, peck: true });
   }
@@ -1016,17 +1148,17 @@ export function createVillageDetail(map: WorldMap, buildings: Building[], terrai
     for (const p of pastures.filter((q) => q.kind === kind)) {
       const ok = (x: number, z: number) => x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1;
       const pick = () => [p.x0 + AR() * (p.x1 - p.x0), p.z0 + AR() * (p.z1 - p.z0)] as [number, number];
-      const n = kind === "sheep" ? 7 : 4;
+      const n = Math.min(kind === "sheep" ? 14 : 8, p.n ?? (kind === "sheep" ? 7 : 4));
       for (let i = 0; i < n; i++) {
         const [x, z] = pick();
         const tint = kind === "sheep" ? (AR() < 0.15 ? 0x4a4040 : AR() < 0.5 ? 0xf4efe4 : 0xe8e0d0) : [0xffffff, 0xd8c8b8, 0xf0e0d0, 0xb8a090][Math.floor(AR() * 4)]!;
-        list.push(mkCritter(x, z, kind === "sheep" ? 0.22 : 0.18, tint, ok, pick));
+        list.push(mkCritter(x, z, kind === "sheep" ? 0.22 : 0.18, tint, ok, pick, kind === "sheep" ? 0.18 : 0.24));
       }
     }
     if (list.length) {
       const body = mkInst(kind === "sheep" ? tp.sheepBody! : tp.cowBody!, list.length, true);
       const head = mkInst(kind === "sheep" ? tp.sheepHead! : tp.cowHead!, list.length, true);
-      species.push({ name: kind, body, head, headOff: kind === "sheep" ? new THREE.Vector3(0, 0.25, 0.16) : new THREE.Vector3(0, 0.34, 0.27), list, night: false, winter: false });
+      species.push({ name: kind, body, head, headOff: kind === "sheep" ? new THREE.Vector3(0, 0.25, 0.16) : new THREE.Vector3(0, 0.325, 0.19), list, night: false, winter: false, ...(kind === "cow" ? { lod: [[body.geometry, head.geometry], [tplGeo(tp.cowBodyFar!), tplGeo(tp.cowHeadFar!)]] } : {}) });
     }
   }
   // dogs: trotting around a few houses and the plaza
@@ -1037,7 +1169,7 @@ export function createVillageDetail(map: WorldMap, buildings: Building[], terrai
     spots.push([plaza.x, plaza.z + 1]);
     for (const [cx, cz] of spots) {
       const ok = (x: number, z: number) => walkable(x, z) && Math.hypot(x - cx, z - cz) < 4;
-      list.push(mkCritter(cx, cz, 0.7, [0x8a5a30, 0x3a302a, 0xd8b880, 0xf0e8dc, 0x6a4a30][Math.floor(AR() * 5)]!, ok, roam(cx, cz, 3.5, ok, AR)));
+      list.push(mkCritter(cx, cz, 0.7, [0x8a5a30, 0x3a302a, 0xd8b880, 0xf0e8dc, 0x6a4a30][Math.floor(AR() * 5)]!, ok, roam(cx, cz, 3.5, ok, AR), 0.12, false, walkable));
     }
     species.push({ name: "dog", body: mkInst(tp.dog!, list.length, true), list, night: false, winter: true });
   }
@@ -1051,12 +1183,12 @@ export function createVillageDetail(map: WorldMap, buildings: Building[], terrai
     for (const w of wet) { if (groups.length >= 2) break; if (groups.every((g) => Math.hypot(g[0] - w[0], g[1] - w[1]) > 8)) groups.push(w); }
     for (const [cx, cz] of groups) {
       const ok = (x: number, z: number) => terrain.isWaterTile(Math.floor(x), Math.floor(z)) && Math.hypot(x - cx, z - cz) < 4;
-      for (let i = 0; i < 4; i++) list.push(mkCritter(cx + (AR() - 0.5), cz + (AR() - 0.5), 0.15, i === 0 ? 0xffffff : 0xe0d0b8, ok, roam(cx, cz, 3, ok, AR), true));
+      for (let i = 0; i < 4; i++) list.push(mkCritter(cx + (AR() - 0.5), cz + (AR() - 0.5), 0.15, i === 0 ? 0xffffff : 0xe0d0b8, ok, roam(cx, cz, 3, ok, AR), 0.09, true));
     }
     if (pond) {
       const p = pond;
       const ok = (x: number, z: number) => Math.hypot((x - p.x) / p.r, (z - p.z) / (p.r * 0.8)) < 0.75;
-      for (let i = 0; i < 3; i++) list.push(mkCritter(p.x + (AR() - 0.5) * 0.5, p.z + (AR() - 0.5) * 0.4, 0.1, i === 0 ? 0xffffff : 0xe0d0b8, ok, roam(p.x, p.z, 0.8, ok, AR), true));
+      for (let i = 0; i < 3; i++) list.push(mkCritter(p.x + (AR() - 0.5) * 0.5, p.z + (AR() - 0.5) * 0.4, 0.1, i === 0 ? 0xffffff : 0xe0d0b8, ok, roam(p.x, p.z, 0.8, ok, AR), 0.09, true));
     }
     if (list.length) species.push({ name: "duck", body: mkInst(tp.duck!, list.length, false), list, night: false, winter: false });
   }
@@ -1084,14 +1216,59 @@ export function createVillageDetail(map: WorldMap, buildings: Building[], terrai
   root.add(fireflies);
 
   for (const s of species) {
+    s.body.name = `detail-${s.name}`;
     s.list.forEach((c, i) => { s.body.setColorAt(i, c.tint); s.head?.setColorAt(i, c.tint); });
     if (s.body.instanceColor) s.body.instanceColor.needsUpdate = true;
     if (s.head?.instanceColor) s.head.instanceColor.needsUpdate = true;
   }
 
+  // ---- resolve spawned overlaps: push critters out of obstacles / water edges and separate initial overlaps
+  const spawnOut: Vec2 = { x: 0, z: 0 };
+  const allCritters: Critter[] = [];
+  for (const s of species) for (const c of s.list) allCritters.push(c);
+  const critterWater: Critter[] = allCritters.filter((c) => c.water);
+  const settleCritter = (c: Critter) => {
+    if (!c.water) {
+      if (nav.pushOut(c.x, c.z, c.r, spawnOut)) { c.x = spawnOut.x; c.z = spawnOut.z; }
+      if (!c.area(c.x, c.z) || nav.blocked(c.x, c.z, c.r)) {
+        for (let k = 0; k < 24; k++) {
+          const p = c.pick();
+          if (c.area(p[0], p[1]) && !nav.blocked(p[0], p[1], c.r)) { c.x = p[0]; c.z = p[1]; break; }
+        }
+      }
+    }
+    c.tx = c.x; c.tz = c.z; c.walk = false; c.stuck = 0;
+  };
+  for (const c of allCritters) settleCritter(c);
+  for (let iter = 0; iter < 4; iter++) {
+    for (const c of allCritters) {
+      const list: readonly Body[] = c.water ? critterWater : allCritters;
+      const valid = (x: number, z: number) => c.area(x, z);
+      separate(c.x, c.z, c.r, list, null, { nav: c.water ? null : nav, valid, skip: c, margin: WALK_MARGIN }, spawnOut);
+      c.x = spawnOut.x; c.z = spawnOut.z;
+    }
+  }
+
   // ================================================================ per-frame
   const m4 = new THREE.Matrix4(), hm = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sv = new THREE.Vector3(), pv = new THREE.Vector3();
   const staticTris = triCount;
+  const land = (x: number, z: number): boolean => {
+    const tx = Math.floor(x), tz = Math.floor(z);
+    const t = ter(tx, tz);
+    if (t === null || t === "rock") return false;
+    return t !== "water" || onBridge(x, z);
+  };
+  const peoplePool: PersonCircle[] = [];
+  const peopleList: PersonCircle[] = [];
+  let peoplePoolN = 0;
+  const dynBodies: Body[] = [];
+  const activeCritters: Critter[] = [];
+  const duckCritters: Critter[] = [];
+  const activeBodies: Body[] = [];
+  const sepOut: Vec2 = { x: 0, z: 0 };
+  for (const c of allCritters) activeBodies.push(c); // visible list for cross-system queries before first update
+  const speciesVis = (s: { name: string; winter: boolean }, sn: Season, day: boolean) =>
+    (day || s.name === "duck") && (sn !== "winter" || s.winter) && !(s.name === "duck" && sn === "winter");
   const visible = (layer: Layer, sn: Season, night: number) => {
     switch (layer) {
       case "snow": return sn === "winter";
@@ -1105,21 +1282,30 @@ export function createVillageDetail(map: WorldMap, buildings: Building[], terrai
       default: return true;
     }
   };
-  const step = (c: Critter, dt: number, ground: (x: number, z: number) => number) => {
+  const step = (c: Critter, dt: number, ground: (x: number, z: number) => number, dyn: readonly Body[], people: readonly PersonCircle[], ducks: readonly Body[]) => {
     if (c.walk) {
       const dx = c.tx - c.x, dz = c.tz - c.z, d = Math.hypot(dx, dz);
-      if (d < 0.05) { c.walk = false; c.timer = 1.5 + AR() * 6; }
+      if (d < 0.05) { c.walk = false; c.timer = 1.5 + AR() * 6; c.stuck = 0; }
       else {
-        const want = Math.atan2(dx, dz);
-        let dy = want - c.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-        c.yaw += dy * Math.min(1, dt * 5);
-        const v = Math.min(d, c.speed * dt * (Math.abs(dy) < 0.8 ? 1 : 0.3));
-        const nx = c.x + Math.sin(c.yaw) * v, nz = c.z + Math.cos(c.yaw) * v;
-        if (c.area(nx, nz)) { c.x = nx; c.z = nz; } else { c.walk = false; c.timer = 0.5; }
+        const moved = walkTo(c, c.tx, c.tz, {
+          nav: c.water ? null : nav, r: c.r, speed: c.speed, dt, turnRate: 5, margin: WALK_MARGIN,
+          valid: c.area, pathValid: c.range, others: c.water ? ducks : dyn, skip: c, people,
+        });
+        if (moved) c.stuck = 0;
+        else { c.stuck += dt; if (c.stuck > 2.5) { c.walk = false; c.timer = 0.4 + AR() * 0.8; c.stuck = 0; c.way = undefined; } }
       }
     } else {
       c.timer -= dt;
-      if (c.timer <= 0) { [c.tx, c.tz] = c.pick(); c.walk = true; }
+      if (c.timer <= 0) {
+        let picked = false;
+        for (let k = 0; k < 12; k++) {
+          const p = c.pick();
+          if (!c.area(p[0], p[1])) continue;
+          if (!c.water && nav.blocked(p[0], p[1], c.r)) continue;
+          c.tx = p[0]; c.tz = p[1]; c.walk = true; c.stuck = 0; picked = true; break;
+        }
+        if (!picked) { c.tx = c.x; c.tz = c.z; c.timer = 0.5 + AR(); }
+      }
     }
     c.phase += dt;
     return ground(c.x, c.z);
@@ -1130,9 +1316,13 @@ export function createVillageDetail(map: WorldMap, buildings: Building[], terrai
     stats() {
       let n = 0;
       root.traverse((o) => { if ((o as THREE.Mesh).isMesh || (o as THREE.Points).isPoints) if (o.visible) n++; });
-      return { meshes: n, tris: staticTris, info: { pond, pastures, lanterns: lanterns.length, lines: lines.length, critters: species.map((s) => `${s.name}:${s.list.length}`).join(" ") } };
+      return { meshes: n, tris: staticTris, info: { pond, beds, pastures, lanterns: lanterns.length, lines: lines.length, critters: species.map((s) => `${s.name}:${s.list.length}`).join(" ") } };
     },
-    update(dt: number, t: number, night: number, sn: Season, _cam: THREE.Vector3) {
+    nav,
+    bodies() { return activeBodies; },
+    beasts() { return species.flatMap((s) => (s.body.visible ? s.list.map((c) => ({ kind: s.name, x: c.x, z: c.z })) : [])); },
+    land,
+    update(dt: number, t: number, night: number, sn: Season, cam: THREE.Vector3, ctx?: VillageDetailCtx) {
       dt = Math.min(dt, 0.1);
       uTime.value = t;
       for (const { mesh, layer } of meshes) mesh.visible = visible(layer, sn, night);
@@ -1145,12 +1335,44 @@ export function createVillageDetail(map: WorldMap, buildings: Building[], terrai
       if (pondMesh) { const ice = sn === "winter"; pondMat.color.setHex(ice ? 0xcfe0ea : 0x3f6f7a); pondMat.roughness = ice ? 0.5 : 0.08; pondMat.opacity = ice ? 1 : 0.88; }
       // animals
       const day = night < 0.55;
+      // pack visible people (agents indoors are skipped); animals treat them as obstacles
+      peoplePoolN = 0;
+      if (ctx?.agents) {
+        for (const [id, v] of ctx.agents) {
+          if (!v || !v.seen || v.st?.inside) continue;
+          let p = peoplePool[peoplePoolN];
+          if (!p) p = peoplePool[peoplePoolN] = { x: 0, z: 0, r: PERSON_RADIUS, id: "" };
+          p.x = v.x; p.z = v.y; p.id = id;
+          peoplePoolN++;
+        }
+      }
+      peopleList.length = 0;
+      for (let i = 0; i < peoplePoolN; i++) peopleList.push(peoplePool[i]!);
+      // active critters, water-only duck list and combined cross-system body list
+      activeCritters.length = 0; duckCritters.length = 0; activeBodies.length = 0;
       for (const s of species) {
-        const vis = (day || s.name === "duck") && (sn !== "winter" || s.winter) && !(s.name === "duck" && sn === "winter");
+        const vis = speciesVis(s, sn, day);
         s.body.visible = vis; if (s.head) s.head.visible = vis;
         if (!vis) continue;
+        for (const c of s.list) { activeCritters.push(c); activeBodies.push(c); if (c.water) duckCritters.push(c); }
+      }
+      dynBodies.length = 0;
+      if (ctx?.bodies) for (const b of ctx.bodies) dynBodies.push(b);
+      for (const c of activeCritters) dynBodies.push(c);
+      for (const s of species) {
+        const vis = speciesVis(s, sn, day);
+        if (!vis) continue;
+        if (s.lod) { const near = HERD_NEAR + (s.far ? 0 : 2), far = !s.list.some((c) => (c.x - cam.x) ** 2 + (c.z - cam.z) ** 2 + cam.y ** 2 < near * near); if (far !== !!s.far) { s.far = far; [s.body.geometry, s.head!.geometry] = s.lod[far ? 1 : 0]!; } }
         s.list.forEach((c, i) => {
-          const gy = step(c, dt, c.water ? (x, z) => (pond && Math.hypot(x - pond.x, z - pond.z) < pond.r ? pond.y : terrain.waterLevelAt(x, z)) : hAt);
+          const ground = c.water ? (x: number, z: number) => (pond && Math.hypot(x - pond.x, z - pond.z) < pond.r ? pond.y : terrain.waterLevelAt(x, z)) : hAt;
+          step(c, dt, ground, dynBodies, peopleList, duckCritters);
+          // soft separation: land animals avoid all bodies; ducks only each other; never into obstacles/water edges
+          for (let pass = 0; pass < 2; pass++) {
+            const others: readonly Body[] = c.water ? duckCritters : dynBodies;
+            separate(c.x, c.z, c.r, others, peopleList, { nav: c.water ? null : nav, valid: c.way && c.range ? c.range : c.area, skip: c, margin: WALK_MARGIN }, sepOut);
+            c.x = sepOut.x; c.z = sepOut.z;
+          }
+          const gy = ground(c.x, c.z);
           let pitch = 0, bob = 0;
           if (s.peck && !c.walk) pitch = Math.max(0, Math.sin(c.phase * 3.1)) > 0.85 ? 0.7 : 0.05;
           if (c.walk) bob = Math.abs(Math.sin(c.phase * (s.name === "chicken" ? 18 : s.name === "dog" ? 14 : 8))) * (s.name === "dog" ? 0.015 : 0.008);
@@ -1159,7 +1381,7 @@ export function createVillageDetail(map: WorldMap, buildings: Building[], terrai
           m4.compose(pv.set(c.x, gy + bob, c.z), q.setFromEuler(e), sv.set(1, 1, 1));
           s.body.setMatrixAt(i, m4);
           if (s.head && s.headOff) {
-            c.head += ((c.walk ? 0 : 0.9 + Math.sin(c.phase * 0.7) * 0.15) - c.head) * Math.min(1, dt * 3); // graze: head down
+            c.head += ((c.walk ? 0 : (s.name === "cow" ? 1.2 : 0.9) + Math.sin(c.phase * 0.7) * 0.15) - c.head) * Math.min(1, dt * 3); // graze: head down
             hm.compose(s.headOff, q.setFromEuler(e.set(c.head, Math.sin(c.phase * 0.5) * 0.2, 0)), sv.set(1, 1, 1));
             s.head.setMatrixAt(i, hm.premultiply(m4));
           }
@@ -1178,7 +1400,7 @@ export function createVillageDetail(map: WorldMap, buildings: Building[], terrai
             const x = f.cx + Math.cos(a) * rr, z = f.cz + Math.sin(a) * rr, y = f.h + Math.sin(t * 0.7 + i) * 0.5 + hAt(f.cx, f.cz);
             const flap = Math.sin(t * 9 + i * 1.7);
             e.set(0, -a, 0, "YXZ");
-            m4.compose(pv.set(x, y, z), q.setFromEuler(e), sv.set(1.6, Math.abs(flap) > 0.3 ? 1.6 * flap : 0.5, 1.6));
+            m4.compose(pv.set(x, y, z), q.setFromEuler(e), sv.set(1.6, 1.6 * (Math.abs(flap) > 0.06 ? flap : 0.06), 1.6));
             birds.setMatrixAt(k, m4);
           }
         }
@@ -1211,6 +1433,7 @@ export function createVillageDetail(map: WorldMap, buildings: Building[], terrai
     },
     dispose() {
       root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh || (o as THREE.Points).isPoints) m.geometry.dispose(); });
+      for (const s of species) for (const G of s.lod ?? []) for (const g of G) g.dispose();
       for (const m of [solidMat, swayMat, glassMat, pondMat, animMat, birdMat]) m.dispose();
       if (glow) (glow.material as THREE.Material).dispose();
       if (pools) (pools.material as THREE.Material).dispose();

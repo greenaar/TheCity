@@ -33,15 +33,12 @@ const en = {
   aboutLoss: "a loss",
   aboutMisc: "this and that",
   agreed: (a: string, b: string, place: string, about: string) => `${a} and ${b} came to an agreement about ${about} ${place}.`,
-  quarrel: (a: string, b: string, place: string, about: string) => `${a} and ${b} fall into a quarrel about ${about} ${place}.`,
   comforts: (other: string, sad: string) => `${other} comforts ${sad}.`,
   outcome: { einigung: "we agreed", streit: "we quarrelled", trost: "a comforting talk", neutral: "a chat" } as Record<string, string>,
   talkedA: (other: string, about: string, label: string, said?: string) =>
     `Talked with ${other} about ${about} – ${label}${said ? `. I said: “${said}”` : ""}`,
   talkedB: (other: string, about: string, label: string) => `Talked with ${other} about ${about} – ${label}.`,
-  friends: (a: string, b: string) => `${a} and ${b} have become good friends.`,
-  fellOut: (a: string, b: string) => `${a} and ${b} parted in anger.`,
-  argue: (a: string, b: string, place: string, belief: string) => `${a} and ${b} are arguing about ${belief} ${place}.`,
+  paths: "Nobody planned them, and still they are there: where everybody walks, dirt paths now run through the grass.",
   consoles: (li: string, sp: string, spFemale: boolean, mourned: string) => `${li} comforts ${sp}, who is mourning ${mourned}.`,
   heardFrom: (sp: string, text: string) => `Heard from ${sp}: ${text}`,
   /** what a conversation topic is "about" in a memory line */
@@ -59,6 +56,7 @@ const en = {
   placeUnderway: "on the road",
   placeVillage: "in the village",
   placeAt: {
+    kapelle: "at the chapel",
     market: "at the market", church: "in front of the church", tavern: "at the inn", well: "at the well", farm: "on the farm",
     mill: "at the mill", smithy: "in the smithy", bakery: "outside the bakery", school: "outside the school", graveyard: "in the graveyard",
     woodcutter: "at the woodcutter's",
@@ -66,9 +64,7 @@ const en = {
   placeHouse: (name: string) => `outside ${name}`,
 
   // ---- everyday stories
-  seeksCounsel: (name: string, priest?: string) => `${name} seeks counsel in the church${priest ? ` from Father ${priest}` : ""}.`,
   drownsSorrows: (name: string, female: boolean) => `${name} drowns ${female ? "her" : "his"} sorrows at the inn.`,
-  fullInn: (inn: string, n: number) => `A full house at ${inn}: ${n} people sitting together.`,
   sundayService: (n: number, priest?: string) => `Sunday service: ${n} people listen to the sermon${priest ? ` by ${priest}` : ""}.`,
   explorerStory: (name: string, intent: string) => `${name} ${intent}.`,
   season: {
@@ -78,7 +74,6 @@ const en = {
     winter: "Winter has come. The village draws closer together in the cosy parlours.",
   } as Record<Season, string>,
   downcast: (name: string) => `${name} has seemed downcast for days.`,
-  happy: (name: string) => `${name} is in the best of spirits these days.`,
   masked: (name: string, shown: string, actual: string, female: boolean) =>
     `${name} acts ${shown}, but in truth ${female ? "she" : "he"} is ${actual}.`,
 
@@ -107,14 +102,13 @@ const en = {
   cameOfAgeMemory: (job: string) => `Came of age and now work as ${an(job)} ${job}.`,
   cameOfAge: (name: string, job: string) => `${name} has come of age and now works as ${an(job)} ${job}.`,
   takesOver: (name: string, job: string) => `${name} takes over as ${an(job)} ${job}.`,
-  birth: (f: string, m: string, baby: string) => `${f} and ${m} have had a child: ${baby}.`,
   died: (name: string, age: number, cause: string) => `${name} died at the age of ${age} (${cause}).`,
   diedMemory: (name: string) => `${name} has died.`,
   buried: (name: string, n: number) => `${name} was laid to rest in the graveyard. ${n} people came to the funeral.`,
 
   // ---- causes of death / departure (stored in the world state)
   cause: {
-    plague: "plague", hunger: "hunger", oldAge: "old age", other: ["accident", "fever", "illness"],
+    plague: "plague", hunger: "hunger", oldAge: "old age", other: ["accident", "fever", "illness"], /** [Maturity] while serious illness is not possible yet */ young: ["accident", "a weak heart"],
     movedAway: "moved away", banished: "banished", movedOn: "moved on",
   },
   leftVillage: (cause: string) => `→ Has left the village (${cause}).`,
@@ -122,10 +116,13 @@ const en = {
 
   // ---- god events
   harvestFail: "Failed harvest! Most of the stores have spoiled. Everyone worries whether the grain will last until spring.",
+  harvestBless: "A blessed harvest! The fields stand heavy with grain and the stores are fuller than they have been in years.",
   strangerChron: (name: string, job: string) => `A stranger has come to the village: ${name}, ${an(job)} ${job} by trade.`,
   storm: "A fierce storm sweeps over the village. Everyone seeks shelter.",
+  fairWeather: "The storm breaks and the sky clears. Sun and mild wind dry the fields, and everyone breathes more easily.",
   festival: "Village festival! There is dancing, drinking and laughter on the village square.",
   plague: "A plague has broken out. The old and the children are in danger.",
+  healing: "A blessing of health! The plague subsides, the sick recover and strength returns to the village.",
   oldPriestMemory: "A new priest has taken over my parish.",
   stance: { share: "preaches charity and sharing", effort: "preaches diligence and self-reliance", order: "preaches moderation and order" },
   newPriest: (name: string, stance: string, old?: string) => `A new priest has arrived: ${name}. He ${stance}.${old ? ` ${old} retires.` : ""}`,
@@ -258,6 +255,41 @@ const en = {
     home_out: "Potter about in front of the house",
     home: "Go home and rest",
   } as Record<string, string>,
+  // ---- dreams (sim.dream: a sleeper may dream in the night)
+  dream: {
+    dead: (n: string, _f: boolean) => `I dreamed of ${n} and woke at peace.`,
+    love: (n: string, _f: boolean) => `I dreamed of ${n} and woke with a smile.`,
+    nightmare: [
+      (_f: boolean) => "I dreamed I was sinking in mud and woke in a cold sweat.",
+      (_f: boolean) => "I dreamed the wolves stood at our door and woke with a hammering heart.",
+      (_f: boolean) => "I dreamed our house was empty and nobody was to be found.",
+      (_f: boolean) => "I dreamed a storm tore the roof away and woke trembling.",
+      (_f: boolean) => "I dreamed I stood alone in the dark forest and nobody came.",
+    ],
+    faith: [
+      (_f: boolean) => "I dreamed of a light lying warm over the village and woke with a quiet heart.",
+      (_f: boolean) => "I dreamed a voice told me to keep good courage.",
+      (_f: boolean) => "I dreamed of heaven and felt small and safe at once.",
+    ],
+    vision: [
+      (_f: boolean) => "I dreamed of a wheel turning by itself and woke with an idea I must try.",
+      (_f: boolean) => "I dreamed of dancing signs and numbers and woke with a clear head.",
+      (_f: boolean) => "I dreamed of a hidden spring beneath the hill and woke full of questions.",
+    ],
+    good: [
+      (_f: boolean) => "I dreamed of a warm meal and woke content.",
+      (_f: boolean) => "I dreamed of the harvest and woke happy.",
+      (_f: boolean) => "I dreamed of dancing at the festival and woke smiling.",
+      (_f: boolean) => "I dreamed I could fly over the village and woke light-hearted.",
+    ],
+    strange: [
+      (_f: boolean) => "I dreamed of a place I have never seen and woke puzzled.",
+      (_f: boolean) => "I dreamed every house stood on its head and woke confused.",
+      (_f: boolean) => "I dreamed a stranger called my name and woke with a start.",
+      (_f: boolean) => "I dreamed the river ran backwards and woke wondering.",
+    ],
+  },
+  dreamStory: (who: string, text: string) => `${who} wakes from a dream and says: “${text}”`,
 };
 
 const de: typeof en = {
@@ -276,14 +308,11 @@ const de: typeof en = {
   aboutLoss: "einen Verlust",
   aboutMisc: "dies und das",
   agreed: (a, b, place, about) => `${a} und ${b} sind sich ${place} über ${about} einig geworden.`,
-  quarrel: (a, b, place, about) => `${a} und ${b} geraten ${place} über ${about} in Streit.`,
   comforts: (other, sad) => `${other} spendet ${sad} Trost.`,
   outcome: { einigung: "wir waren uns einig", streit: "es gab Streit", trost: "ein tröstendes Gespräch", neutral: "ein Gespräch" },
   talkedA: (other, about, label, said) => `Mit ${other} über ${about} geredet – ${label}${said ? `. Ich sagte: „${said}“` : ""}`,
   talkedB: (other, about, label) => `Mit ${other} über ${about} geredet – ${label}.`,
-  friends: (a, b) => `${a} und ${b} sind gute Freunde geworden.`,
-  fellOut: (a, b) => `${a} und ${b} sind im Streit auseinandergegangen.`,
-  argue: (a, b, place, belief) => `${a} und ${b} streiten ${place} über ${belief}.`,
+  paths: "Niemand hat sie geplant, und doch sind sie da: Wo alle gehen, ziehen sich jetzt Trampelpfade durchs Gras.",
   consoles: (li, sp, spFemale, mourned) => `${li} tröstet ${sp}, ${spFemale ? "die" : "der"} um ${mourned} trauert.`,
   heardFrom: (sp, text) => `Von ${sp} gehört: ${text}`,
   topicAbout: {
@@ -298,15 +327,14 @@ const de: typeof en = {
   placeUnderway: "unterwegs",
   placeVillage: "im Dorf",
   placeAt: {
+    kapelle: "an der Kapelle",
     market: "auf dem Markt", church: "vor der Kirche", tavern: "im Gasthaus", well: "am Brunnen", farm: "auf dem Hof",
     mill: "an der Mühle", smithy: "in der Schmiede", bakery: "vor der Bäckerei", school: "vor der Schule", graveyard: "auf dem Friedhof",
     woodcutter: "beim Holzfäller",
   },
   placeHouse: (name) => `vor ${name.startsWith("Haus") ? "dem " + name : name}`,
 
-  seeksCounsel: (name, priest) => `${name} sucht in der Kirche Rat${priest ? ` bei Pfarrer ${priest}` : ""}.`,
   drownsSorrows: (name, female) => `${name} ertränkt im Gasthaus ${female ? "ihre" : "seine"} Sorgen.`,
-  fullInn: (inn, n) => `Volles Haus im ${inn}: ${n} Leute sitzen beisammen.`,
   sundayService: (n, priest) => `Sonntagsgottesdienst: ${n} Menschen hören die Predigt${priest ? ` von ${priest}` : ""}.`,
   explorerStory: (name, intent) => `${name} ${intent}.`,
   season: {
@@ -316,7 +344,6 @@ const de: typeof en = {
     winter: "Der Winter ist da. Das Dorf rückt in den Stuben näher zusammen.",
   },
   downcast: (name) => `${name} wirkt seit Tagen niedergeschlagen.`,
-  happy: (name) => `${name} ist dieser Tage bester Laune.`,
   masked: (name, shown, actual, female) => `${name} gibt sich ${shown}, doch in Wahrheit ist ${female ? "sie" : "er"} ${actual}.`,
 
   sharedA: (b) => `Habe in der Not mit ${b} geteilt.`,
@@ -341,23 +368,25 @@ const de: typeof en = {
   cameOfAgeMemory: (job) => `Bin erwachsen geworden und arbeite jetzt als ${job}.`,
   cameOfAge: (name, job) => `${name} ist erwachsen und arbeitet nun als ${job}.`,
   takesOver: (name, job) => `${name} übernimmt die Aufgabe als ${job}.`,
-  birth: (f, m, baby) => `${f} und ${m} haben ein Kind bekommen: ${baby}.`,
   died: (name, age, cause) => `${name} ist im Alter von ${age} Jahren gestorben (${cause}).`,
   diedMemory: (name) => `${name} ist gestorben.`,
   buried: (name, n) => `${name} wurde auf dem Friedhof beigesetzt. ${n} Menschen kamen zur Beerdigung.`,
 
   cause: {
-    plague: "Seuche", hunger: "Hunger", oldAge: "Altersschwäche", other: ["Unfall", "Fieber", "Krankheit"],
+    plague: "Seuche", hunger: "Hunger", oldAge: "Altersschwäche", other: ["Unfall", "Fieber", "Krankheit"], /** [Maturity] while serious illness is not possible yet */ young: ["Unfall", "schwaches Herz"],
     movedAway: "weggezogen", banished: "verbannt", movedOn: "weitergezogen",
   },
   leftVillage: (cause) => `→ Hat das Dorf verlassen (${cause}).`,
   deceased: (cause) => `† Gestorben (${cause}).`,
 
   harvestFail: "Missernte! Der Großteil der Vorräte ist verdorben. Die Sorge geht um, ob das Korn bis zum Frühjahr reicht.",
+  harvestBless: "Eine gesegnete Ernte! Die Felder stehen voller Korn, und die Vorräte sind reicher als seit Jahren.",
   strangerChron: (name, job) => `Ein Fremder ist ins Dorf gekommen: ${name}, ${job} von Beruf.`,
   storm: "Ein schweres Unwetter zieht über das Dorf. Alle suchen Schutz.",
+  fairWeather: "Das Unwetter bricht ab, der Himmel klart auf. Sonne und milder Wind trocknen die Felder, und allen atmet leichter.",
   festival: "Dorffest! Auf dem Dorfplatz wird getanzt, getrunken und gelacht.",
   plague: "Eine Seuche bricht aus. Die Alten und die Kinder sind in Gefahr.",
+  healing: "Ein Segen der Gesundheit! Die Seuche weicht, die Kranken genesen und die Kraft kehrt ins Dorf zurück.",
   oldPriestMemory: "Ein neuer Pfarrer hat meine Gemeinde übernommen.",
   stance: { share: "predigt Nächstenliebe und Teilen", effort: "predigt Fleiß und Eigenverantwortung", order: "predigt Maß und Ordnung" },
   newPriest: (name, stance, old) => `Ein neuer Pfarrer ist da: ${name}. Er ${stance}.${old ? ` ${old} geht in den Ruhestand.` : ""}`,
@@ -485,6 +514,41 @@ const de: typeof en = {
     home_out: "Vor dem Haus werkeln",
     home: "Nach Hause gehen und ausruhen",
   },
+  // ---- dreams (sim.dream: a sleeper may dream in the night)
+  dream: {
+    dead: (n, _f) => `Ich träumte von ${n} und erwachte in Frieden.`,
+    love: (n, _f) => `Ich träumte von ${n} und erwachte mit einem Lächeln.`,
+    nightmare: [
+      (_f) => "Ich träumte, im Schlamm zu versinken, und erwachte in kaltem Schweiß.",
+      (_f) => "Ich träumte, die Wölfe stünden vor unserer Tür, und das Herz klopfte mir bis zum Hals.",
+      (_f) => "Ich träumte, unser Haus sei leer und niemand wäre zu finden.",
+      (_f) => "Ich träumte, ein Sturm risse das Dach fort, und erwachte zitternd.",
+      (_f) => "Ich träumte, allein im dunklen Wald zu stehen, und niemand kam.",
+    ],
+    faith: [
+      (_f) => "Ich träumte von einem Licht, das warm über dem Dorf lag, und erwachte mit ruhigem Herzen.",
+      (_f) => "Ich träumte, eine Stimme hieße mich, guten Mutes zu sein.",
+      (_f) => "Ich träumte vom Himmel und fühlte mich zugleich klein und geborgen.",
+    ],
+    vision: [
+      (_f) => "Ich träumte von einem Rad, das sich von selbst dreht, und erwachte mit einer Idee.",
+      (_f) => "Ich träumte von tanzenden Zeichen und Zahlen und erwachte mit klarem Kopf.",
+      (_f) => "Ich träumte von einer verborgenen Quelle unter dem Hügel und erwachte voller Fragen.",
+    ],
+    good: [
+      (_f) => "Ich träumte von einer warmen Mahlzeit und erwachte zufrieden.",
+      (_f) => "Ich träumte von der Ernte und erwachte glücklich.",
+      (_f) => "Ich träumte vom Tanz beim Fest und erwachte lächelnd.",
+      (_f) => "Ich träumte, ich könne über das Dorf fliegen, und erwachte leicht.",
+    ],
+    strange: [
+      (_f) => "Ich träumte von einem Ort, den ich nie gesehen habe, und erwachte ratlos.",
+      (_f) => "Ich träumte, alle Häuser stünden kopf, und erwachte verwirrt.",
+      (_f) => "Ich träumte, ein Fremder riefe meinen Namen, und erwachte erschrocken.",
+      (_f) => "Ich träumte, der Fluss liefe rückwärts, und erwachte wundernd.",
+    ],
+  },
+  dreamStory: (who, text) => `${who} erwacht aus einem Traum und erzählt: „${text}“`,
 };
 
 const pl: typeof en = {
@@ -503,14 +567,11 @@ const pl: typeof en = {
   aboutLoss: "stracie",
   aboutMisc: "tym i owym",
   agreed: (a, b, place, about) => `${a} i ${b} porozumieli się o ${about} ${place}.`,
-  quarrel: (a, b, place, about) => `${a} i ${b} pokłócili się o ${about} ${place}.`,
   comforts: (other, sad) => `${other} pociesza ${sad}.`,
   outcome: { einigung: "doszliśmy do porozumienia", streit: "pokłóciliśmy się", trost: "pocieszająca rozmowa", neutral: "zwykła pogawędka" },
   talkedA: (other, about, label, said) => `Rozmawiałem z ${other} o ${about} – ${label}${said ? `. Powiedziałem: „${said}”` : ""}`,
   talkedB: (other, about, label) => `Rozmawiałem z ${other} o ${about} – ${label}.`,
-  friends: (a, b) => `${a} i ${b} zostali dobrymi przyjaciółmi.`,
-  fellOut: (a, b) => `${a} i ${b} rozeszli się w gniewie.`,
-  argue: (a, b, place, belief) => `${a} i ${b} spierają się ${place} o ${belief}.`,
+  paths: "Nikt ich nie planował, a jednak są: tam, gdzie wszyscy chodzą, przez trawę biegną teraz wydeptane ścieżki.",
   consoles: (li, sp, spFemale, mourned) => `${li} pociesza ${sp}, ${spFemale ? "która" : "który"} opłakuje ${mourned}.`,
   heardFrom: (sp, text) => `Usłyszałem od ${sp}: ${text}`,
   topicAbout: {
@@ -525,15 +586,14 @@ const pl: typeof en = {
   placeUnderway: "w drodze",
   placeVillage: "we wsi",
   placeAt: {
+    kapelle: "przy kaplicy",
     market: "na targu", church: "przed kościołem", tavern: "w karczmie", well: "przy studni", farm: "na gospodarstwie",
     mill: "przy młynie", smithy: "w kuźni", bakery: "przed piekarnią", school: "przed szkołą", graveyard: "na cmentarzu",
     woodcutter: "u drwala",
   },
   placeHouse: (name) => `przed ${name}`,
 
-  seeksCounsel: (name, priest) => `${name} szuka rady w kościele${priest ? ` u księdza ${priest}` : ""}.`,
   drownsSorrows: (name) => `${name} topi swoje smutki w karczmie.`,
-  fullInn: (inn, n) => `Pełny dom w ${inn}: ${n} osób siedzi razem.`,
   sundayService: (n, priest) => `Niedzielna msza: ${n} osób słucha kazania${priest ? ` ks. ${priest}` : ""}.`,
   explorerStory: (name, intent) => `${name} ${intent}.`,
   season: {
@@ -543,7 +603,6 @@ const pl: typeof en = {
     winter: "Przyszła zima. Wieś zbliża się do siebie w przytulnych izbach.",
   },
   downcast: (name) => `${name} od kilku dni wydaje się przygnębiony.`,
-  happy: (name) => `${name} jest tych dni w najlepszym humorze.`,
   masked: (name, shown, actual) => `${name} udaje ${shown}, a w prawdzie jest ${actual}.`,
 
   sharedA: (b) => `Podzieliłem się z ${b} w czasie potrzeby.`,
@@ -568,23 +627,25 @@ const pl: typeof en = {
   cameOfAgeMemory: (job) => `Dorosłem i pracuję teraz jako ${job}.`,
   cameOfAge: (name, job) => `${name} stał się dorosły i pracuje teraz jako ${job}.`,
   takesOver: (name, job) => `${name} przejmuje zawód: ${job}.`,
-  birth: (f, m, baby) => `${f} i ${m} doczekali się dziecka: ${baby}.`,
   died: (name, age, cause) => `${name} zmarł w wieku ${age} lat (${cause}).`,
   diedMemory: (name) => `${name} zmarł.`,
   buried: (name, n) => `${name} spoczął na cmentarzu. Na pogrzeb przyszło ${n} ${plural(n, "osoba", "osoby", "osób")}.`,
 
   cause: {
-    plague: "zaraza", hunger: "głód", oldAge: "starość", other: ["wypadek", "gorączka", "choroba"],
+    plague: "zaraza", hunger: "głód", oldAge: "starość", other: ["wypadek", "gorączka", "choroba"], /** [Maturity] while serious illness is not possible yet */ young: ["wypadek", "słabe serce"],
     movedAway: "przeprowadzka", banished: "wygnanie", movedOn: "wyjazd",
   },
   leftVillage: (cause) => `→ Opuścił wieś (${cause}).`,
   deceased: (cause) => `† Zmarł (${cause}).`,
 
   harvestFail: "Nieurodzaj! Większość zapasów się zepsuła. Wszyscy martwią się, czy zboże wystarczy do wiosny.",
+  harvestBless: "Błogosławione żniwo! Pola uginają się od zboża, a zapasy są pełniejsze niż od lat.",
   strangerChron: (name, job) => `Do wsi przybył obcy: ${name} (zawód: ${job}).`,
   storm: "Nad wsią przechodzi gwałtowna burza. Wszyscy szukają schronienia.",
+  fairWeather: "Burza ustaje, niebo się przejaśnia. Słońce i łagodny wiatr suszą pola, a wszystkim lżej się oddycha.",
   festival: "Święto wiejskie! Na placu wiejskim tańczą, piją i śmieją się.",
   plague: "Wybuchła zaraza. Starcy i dzieci są w niebezpieczeństwie.",
+  healing: "Błogosławieństwo zdrowia! Zaraza ustępuje, chorzy wracają do zdrowia, a siły wracają do wsi.",
   oldPriestMemory: "Nowy ksiądz przejął moją parafię.",
   stance: { share: "naucza miłosierdzia i dzielenia się", effort: "naucza pilności i samodzielności", order: "naucza umiarkowania i porządku" },
   newPriest: (name, stance, old) => `Przybył nowy ksiądz: ${name}. On ${stance}.${old ? ` ${old} przechodzi na emeryturę.` : ""}`,
@@ -712,6 +773,41 @@ const pl: typeof en = {
     home_out: "Krzątać się przed domem",
     home: "Wrócić do domu i odpocząć",
   },
+  // ---- dreams (sim.dream: a sleeper may dream in the night)
+  dream: {
+    dead: (n, _f) => `Śniło mi się o ${n} – obudziło mnie poczucie spokoju.`,
+    love: (n, _f) => `Śniło mi się o ${n} – obudziło mnie poczucie szczęścia.`,
+    nightmare: [
+      (_f) => "Śniło mi się, że tonę w błocie i nie mogę się wydostać – obudziło mnie to z zimnym potem.",
+      (_f) => "Śniło mi się, że wilki stoją pod naszymi drzwiami – obudziło mnie to z walącym sercem.",
+      (_f) => "Śniło mi się, że nasz dom stoi pusty i nie ma nikogo w pobliżu.",
+      (_f) => "Śniło mi się, że burza zerwała dach – obudziło mnie to z dreszczem.",
+      (_f) => "Śniło mi się, że stoję w ciemnym lesie i nikt nie nadchodzi.",
+    ],
+    faith: [
+      (_f) => "Śniło mi się, że nad wsią leży ciepłe światło – obudziło mnie to z spokojnym sercem.",
+      (_f) => "Śniło mi się, że jakiś głos dodaje mi otuchy i każe nie tracić serca.",
+      (_f) => "Sen o niebie – obudziło mnie poczucie małości i bezpieczeństwa.",
+    ],
+    vision: [
+      (_f) => "Śniło mi się koło, które obraca się samo – obudziło mnie to z myślą, którą trzeba wypróbować.",
+      (_f) => "Śniło mi się, że tańczą znaki i liczby – obudziło mnie to z bystrym umysłem.",
+      (_f) => "Śniło mi się ukryte źródło pod wzgórzem – w głowie zostały mi same pytania.",
+    ],
+    good: [
+      (_f) => "Śniło mi się ciepłe jedzenie i obudziło się we mnie zadowolenie.",
+      (_f) => "Śniło mi się żniwo i obudziło się we mnie szczęście.",
+      (_f) => "Śniło mi się, że tańczę na festynie – obudziło się we mnie rozbawienie.",
+      (_f) => "Śniło mi się, że mogę latać nad wsią – obudziło się we mnie uczucie lekkości.",
+    ],
+    strange: [
+      (_f) => "Śniło mi się miejsce, którego nie znam – obudziło we mnie zdziwienie.",
+      (_f) => "Śniło mi się, że wszystkie domy stoją do góry nogami – obudziło we mnie zmieszanie.",
+      (_f) => "Śniło mi się, że obcy woła moje imię – obudziło mnie to z lękiem.",
+      (_f) => "Śniło mi się, że rzeka płynie w tył – obudziło mnie to z ciekawością.",
+    ],
+  },
+  dreamStory: (who, text) => `${who} budzi się ze snu i opowiada: „${text}”`,
 };
 
 export const T = tx({ en, de, pl });
@@ -723,3 +819,5 @@ export const isDeparture = (cause?: string) => cause === T.cause.movedAway || ca
 export const MEMORY_PREFIX_RE: RegExp = T.memoryPrefixRe;
 /** strip the prefix of a memory line */
 export const stripMemoryPrefix = (memory: string) => memory.replace(MEMORY_PREFIX_RE, "");
+/** travelling merchants and other guests who only passed through */
+export const MOVED_ON = T.cause.movedOn;

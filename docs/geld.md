@@ -60,6 +60,8 @@ It is paid every month (day 12 of each 30-day period) as one twelfth; 30% of it 
 
 **3D:** worn council buildings get rubble heaps, fallen boards and moss patches; a decaying wall gets rubble along the ring; decaying stone paths get tufts of grass and holes.
 
+**Upgrades take time:** a council-approved upgrade runs for cost / 14 days, between 8 and 90 (`ausbauTaler`, `ausbauTage`); the effect starts when it is finished.
+
 ## 2. Liege lord and levy
 
 An outside liege lord (random: count, baron or landgrave of Falkenau, Rabenstein, Wolfsegg, Hohenwart, Eichberg, Lindenfels, Schwarzach or Greifenhain) demands the **Martinmas levy** every year on day 283 (after the harvest):

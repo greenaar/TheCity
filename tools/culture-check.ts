@@ -1,0 +1,18 @@
+// Checks legends, songs, customs and sayings (server/sagen.ts): from real events, they change with every telling, the origin is kept, save.
+// Usage: bun run tools/culture-check.ts
+import "../server/config.ts";
+import { Sim } from "../server/sim.ts";
+const log = console.log; console.log = () => {};
+let fails = 0, c = Date.now(); const ok = (x: boolean, what: string) => { log(`  ${x ? "ok" : "FAIL"}: ${what}`); if (!x) fails++; };
+const run = (s: Sim, steps: number, each?: () => void) => { for (let i = 0; i < steps; i++) { s.advance(10, c += 1000); s.outbox.length = 0; each?.(); } };
+const s = new Sim(11); s.initFresh(); run(s, 144); const g = s.sagen as any, L = s.living().filter((a) => s.age(a) >= 20); s.T = 70 * 1440 + 600; const hero = L[4]!;
+s.addChron("event", `${hero.info.name} drives 3 wolves away from the sheep with nothing but a burning branch.`, [hero.info.id], 0); for (let i = 0; i < 40 && !g.legends.length; i++) g.find(); const l = g.legends[0]; ok(!!l && s.chronicle.some((e) => e.text === l.origin), `a real event becomes a story: ${l?.origin}`);
+g.legends = [{ id: 99, origin: "", text: `${hero.info.name} drives 3 wolves away.`, hero: hero.info.id, name: hero.info.name, year: s.year(), doy: 75, tells: 0, grown: 0 }]; const x = g.legends[0]; x.origin = x.text; g.evening(L[1]!, L.slice(1, 7)); g.told = s.dayAbs(); const t0 = x.tells; g.evening(L[1]!, L.slice(1, 7)); ok(x.tells === t0, "a story rests for a few days");
+for (let i = 0; i < 90; i++) { g.told = 0; g.evening(L[1]!, L.slice(1, 7)); }
+ok(x.tells > 40 && x.text !== x.origin && x.origin.includes(" 3 "), `it grows with every telling: ${g.telling(x)}`); ok(!!x.song && x.custom !== undefined, `it becomes a song and a custom: ${x.song}`); ok((x.text.match(/\d+/)?.[0]?.length ?? 1) <= 2, "without getting completely out of hand");
+const c0 = s.nextChron; for (let d = 70; d < 80; d++) { s.T = d * 1440 + 600; g.daily(); } ok(s.chronicle.some((e) => e.id >= c0 && e.kind === "festival" && e.agentIds.includes(hero.info.id)), "the custom is kept on its day"); const c1 = s.nextChron; for (let d = 76; d < 90; d++) { s.T = d * 1440 + 600; g.daily(); } ok(!s.chronicle.some((e) => e.id >= c1 && e.kind === "festival"), "once a year");
+hero.info.temperament.stubbornness = 1; hero.birthAbs = s.T - 60 * 360 * 1440; for (let i = 0; i < 20 && !g.sayings.length; i++) g.onDeath(hero); ok(g.sayings.length === 1, `a strong character leaves a saying: ${g.sayings[0]?.text}`);
+s.die(hero, "x"); const asked: any[] = []; (s.drama as any).motion = (q: any) => asked.push(q); s.treasury = 2000; g.daily(); ok(asked.some((q) => q.ext === "sage_stein"), "the council votes on a memorial"); (s.drama as any).extMotions.sage_stein.apply({ arg: "99" }, true); ok(x.memorial && s.treasury < 2000, "and it is set up");
+s.year = () => 5; const kid = s.living().find((a) => a.info.parents.length === 2)!; const z: any = { id: 7, origin: "o", text: `${kid.info.name} finds a spring.`, hero: kid.info.id, name: kid.info.name, year: 1, doy: 1, tells: 3, grown: 1, wonder: 0 }; g.change(z); ok(!!z.as && z.text.includes(z.as) && !z.text.includes(kid.info.name), "years later it was one of the parents");
+const v = s.stats().culture!; ok(v.legends[0]!.origin === x.origin && JSON.stringify(v).length < 3000, "the clients also get what really happened"); const again = new Sim(1); again.load(JSON.parse(JSON.stringify(s.save()))); ok(JSON.stringify(again.sagen.legends) === JSON.stringify(g.legends) && JSON.stringify(again.sagen.sayings) === JSON.stringify(g.sayings), "saved");
+log(fails ? `${fails} FAILED` : "all ok"); process.exit(fails ? 1 : 0);

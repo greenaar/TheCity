@@ -13,9 +13,12 @@
 // updateNeeds (farm yield × farmYield(a)), eat() → portion(), workTask() → workTask(), decide() →
 // freeTime(), leisure exploreTask → explorePool(), placeOf → placeName(), stats() → view().
 // life.ts hunter: huntPool(). Council motions use drama.extMotions / drama.motion (village council).
+import { shoreX } from "../shared/landscape.ts"; // [Beginnings]
 import { DAYS_PER_YEAR, MINUTES_PER_DAY, type LandView, type PlaceKind, type Prop, type Terrain, type WorldMap } from "../shared/protocol.ts";
 import { Rng, clamp } from "./rng.ts";
+import { jobLabel } from "./speech.ts";
 import { astar } from "./astar.ts";
+import { GROW, HAZARDS, growWorld, mendRoads, nextSize, rollFinds, type Hazard } from "./wachstum.ts";
 import { riverX } from "./world.ts";
 import type { Agent, Sim } from "./sim.ts";
 import { T } from "./text/land.ts";
@@ -27,6 +30,8 @@ const CX = 26, CY = 22; // village centre
 const GRAIN_PRICE = 0.4;
 /** exploration budget: tiles per day on average (no new trips to the edge while it is used up) */
 const DAILY_REVEAL = 13;
+/** [Explorer] tiles each explorer adds to that per day; how far they see; one explorer per so many people */
+export const EXPLORER = { reveal: 20, sight: 3.5, first: 40, per: 90, most: 4 };
 /** worker-minutes to turn one tile into a field */
 const CLEAR_COST = { open: 950, forest: 1900 };
 
@@ -42,6 +47,7 @@ export interface Place {
   by?: string;               // discoverer's name
   tiles?: number[];          // fertile: convertible tiles (nearest first)
   cleared?: boolean;
+  /** [Finds] a danger that keeps people from using the place, working minutes against it so far */ hazard?: Hazard; fought?: number;
 }
 interface Clearing { place: string; tiles: number[]; done: number; converted: number; work: number; started: number; road: boolean; lastPush: number }
 export interface LandSave {
@@ -49,10 +55,14 @@ export interface LandSave {
   grain?: { at: number; amount: number; cost: number; how: string };
   lastBuy: number; asked: Record<string, number>; rejected: Record<string, number>;
   ration: 0 | 1 | 2; famineYear: Record<string, number>; stats: Record<string, number>;
+  /** [Growth] times the map grew, day of the last time */ grown?: number; grownAt?: number;
+  /** [Finds] the unknown land has been rolled for finds; the people out against a danger */ rolled?: boolean; party?: Party;
 }
+/** [Finds] villagers who set out to clear a dangerous place */
+interface Party { place: string; ids: string[]; skilled?: string; /** [Explorer] who leads; how many it takes */ lead?: string; need?: number; since: number }
 
 // ---------------------------------------------------------------- generation helpers
-function valueNoise(rng: Rng, w: number, h: number, scale: number) {
+export function valueNoise(rng: Rng, w: number, h: number, scale: number) {
   const gw = Math.ceil(w / scale) + 2, gh = Math.ceil(h / scale) + 2;
   const grid = Array.from({ length: gw * gh }, () => rng.next());
   const s = (t: number) => t * t * (3 - 2 * t);
@@ -97,6 +107,7 @@ export function extendWorld(map: WorldMap, seed: number): Place[] {
     if (old(x, y)) continue;
     let e = n1(x, y) * 0.6 + n2(x, y) * 0.3 + n3(x, y) * 0.1;
     const pass = Math.exp(-((y - 22) ** 2) / 20);
+    if (map.land === "hills") e += 0.2 * n2(x, y) + 0.05; else if (map.land === "coast") e *= clamp((x - shoreX(y)) / 12, 0.1, 1); // [Beginnings]
     if (y < 72) e += 0.36 * Math.exp(-((x - ridgeX(y)) ** 2) / 10) * (1 - 0.9 * pass) * sstep((x - 66) / 4);
     e += 0.5 * Math.exp(-((x - 112) ** 2 + (y - 85) ** 2) / 140);     // Rock Head (south-east)
     e += 0.32 * Math.exp(-((x - 12) ** 2 + (y - 74) ** 2) / 110);     // wooded hill (south-west)
@@ -112,6 +123,7 @@ export function extendWorld(map: WorldMap, seed: number): Place[] {
   }
   // ---- terrain
   const water = (x: number, y: number) => {
+    if (map.land === "coast" && x < shoreX(y)) return true; // [Beginnings] the sea
     if (lakeD(x, y) < 1 + 0.22 * (n3(x, y) - 0.5)) return true;
     if (Math.abs(x - riverX(y)) < 1.35) return true;
     if (x > 80 && Math.abs(x - brookX(y)) < 0.8) return true;
@@ -127,10 +139,12 @@ export function extendWorld(map: WorldMap, seed: number): Place[] {
     if (x > 84 && y > 3 && y < 72 && db < 15) f -= 0.24;               // open East Valley
     if (dl < 2.3) f -= 0.16;
     if (x > 64 && x < 82 && y > 30 && y < 70) f += 0.12;               // wooded ridge
+    if (map.land === "forest") f += 0.14; else if (map.land === "hills") f -= 0.04; else if (map.land === "coast" && x < 14) f -= 0.3; // [Beginnings]
     let t: Terrain = "grass";
     if (meadowN(x, y) > (db < 15 || dl < 2.5 ? 0.5 : 0.57)) t = "meadow";
     if (f > 0.66) t = "forest";
-    if (elevation[i]! > 0.8) t = "rock";
+    if (elevation[i]! > (map.land === "hills" ? 0.72 : 0.8)) t = "rock";
+    if (map.land === "coast" && x < shoreX(y) + 2.2) t = "sand";
     if (water(x, y)) t = "water";
     else if ((dr < 2.4 || db < 1.7 || dl < 1.28) && sandN(x, y) > 0.47) t = "sand";
     // seam: continue the old board's ground cover for a few tiles
@@ -297,7 +311,15 @@ export class Land {
   private trip = new Map<string, number>();
   /** exploration budget (tiles); refilled daily, spent by revealing — keeps the pace steady */
   budget = 30;
+  /** [Explorer] the same for the explorers */
+  scout = 20;
   private registered = false;
+  /** [Growth] how often the map grew, and when last */
+  grown = 0; grownAt = -999;
+  private rolled = false;
+  party?: Party;
+  private reachCache?: { key: string; d: Uint8Array };
+  private useCache?: { day: number; use: number };
 
   constructor(private s: Sim) {}
 
@@ -318,6 +340,8 @@ export class Land {
       for (let y = 0; y < LAND_H; y++) for (let x = 0; x < LAND_W; x++) if (isOld(x, y) || distOld(x, y) <= edge(x, y)) this.known[y * LAND_W + x] = 1;
       m.known = packBits(this.known);
       this.cnt("extended");
+      mendRoads(m);
+      this.rollUnknown();
       return;
     }
     const n = m.width * m.height;
@@ -333,11 +357,21 @@ export class Land {
     this.ration = d?.ration ?? 0;
     this.famineYear = d?.famineYear ?? {};
     this.stats = d?.stats ?? {};
+    this.grown = d?.grown ?? 0; this.grownAt = d?.grownAt ?? -999;
+    this.party = d?.party; this.rolled = d?.rolled ?? false;
+    mendRoads(m); // the bridge over Alder Brook had a gap: everything east of it was out of reach
+    if (!this.rolled) this.rollUnknown(); // older saves: what nobody has seen yet may still hold surprises
+  }
+  /** [Finds] finds and dangers for all land nobody has entered */
+  private rollUnknown() {
+    this.rolled = true;
+    const m = this.s.map, W = m.width;
+    this.places.push(...rollFinds(m, new Rng((this.s.seed * 6151 + 31) | 0), (x, y) => !this.known[y * W + x] && !isOld(x, y), this.places));
   }
   save(): LandSave {
     return {
       v: 1, known: packBits(this.known), places: this.places, clearing: this.clearing, newFields: this.newFields, grain: this.grain,
-      lastBuy: this.lastBuy, asked: this.asked, rejected: this.rejected, ration: this.ration, famineYear: this.famineYear, stats: this.stats,
+      lastBuy: this.lastBuy, asked: this.asked, rejected: this.rejected, ration: this.ration, famineYear: this.famineYear, stats: this.stats, grown: this.grown, grownAt: this.grownAt, rolled: this.rolled, party: this.party,
     };
   }
 
@@ -345,6 +379,93 @@ export class Land {
   isKnown(i: number) { return this.known[i] !== 0; }
   /** generic tile pools (explore, play, healers, wolves, flood helpers …) only cover the home range */
   inHome(x: number, y: number) { return isOld(x, y) || (distOld(x, y) <= 8 && this.known[y * this.W + x] === 1); }
+  /** [Growth] steps from every tile to the nearest building or field (255 = further than anyone looks) */
+  private reach(): Uint8Array {
+    const s = this.s, W = this.W, H = s.map.height, key = `${W}:${s.buildings.length}:${s.tiles?.fields.length ?? 0}`;
+    if (this.reachCache?.key === key) return this.reachCache.d;
+    const d = new Uint8Array(W * H).fill(255), q: number[] = [];
+    const seed = (x: number, y: number) => { const i = y * W + x; if (x >= 0 && y >= 0 && x < W && y < H && d[i]) { d[i] = 0; q.push(i); } };
+    for (const b of s.buildings) for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) seed(x, y);
+    for (const f of s.tiles?.fields ?? []) seed(f.x, f.y);
+    for (let k = 0; k < q.length; k++) {
+      const i = q[k]!, x = i % W, y = (i / W) | 0, n = d[i]! + 1;
+      if (n > 20) continue;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy, j = yy * W + xx; if (xx >= 0 && yy >= 0 && xx < W && yy < H && d[j]! > n) { d[j] = n; q.push(j); } }
+    }
+    this.reachCache = { key, d };
+    return d;
+  }
+  /** [Growth] may somebody build or plough here? the old board, and known land next to what is already settled — so the town can creep to the edge of the map */
+  canBuild(x: number, y: number) { if (this.s.freizeit?.onPlay(x, y)) return false; const i = y * this.W + x; return isOld(x, y) || (this.known[i] === 1 && this.reach()[i]! <= GROW.creep); }
+  /** how many days the food in store lasts */
+  storeDays(): number { return this.s.food / Math.max(1, this.s.living().length * 1.8); }
+  /** [Growth] land and bread to spare: the town may grow past the size at which a village stops taking people in */
+  thrives(): boolean { const n = this.s.living().length; return n < GROW.people && this.reserve >= 25 && (this.s.tiles?.fields.length ?? 0) / Math.max(1, n) >= 3.2; }
+  /** [Growth] share of the usable land (no water, no rock) that is built on, farmed, travelled or worked, 0..1 */
+  inUse(): number {
+    const d = this.day();
+    if (this.useCache?.day === d) return this.useCache.use;
+    const s = this.s, W = this.W, H = s.map.height, T = s.map.terrain, R = this.reach();
+    const places = this.places.filter((p) => p.found !== undefined && !p.hazard);
+    let n = 0, u = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x, t = T[i];
+      if (t === "water" || t === "rock") continue;
+      n++;
+      if (t === "road" || t === "plaza" || R[i]! <= GROW.around || (t === "forest" && s.forst?.near({ x, y })) || places.some((p) => Math.abs(p.x - x) <= p.r && Math.abs(p.y - y) <= p.r)) u++;
+    }
+    this.useCache = { day: d, use: n ? u / n : 0 };
+    return this.useCache.use;
+  }
+  /** [Growth] the map gets 20 % more area to the east and south; stored tile numbers follow the new width */
+  grow(why: "used" | "tamed" = "used"): boolean {
+    const s = this.s, m = s.map, ow = m.width, oh = m.height, to = nextSize(ow, oh);
+    if (!to) return false;
+    const fresh = growWorld(m, s.seed + this.grown * 7919, to.w, to.h, this.places);
+    const W = to.w, move = (i: number) => ((i / ow) | 0) * W + (i % ow);
+    const known = new Uint8Array(W * to.h);
+    this.known.forEach((k, i) => { if (k) known[move(i)] = 1; });
+    // one sees a little way into the new land from ground one knows
+    for (let y = 0; y < to.h; y++) for (let x = 0; x < W; x++) if ((x >= ow || y >= oh) && Math.hypot(Math.max(0, x - ow + 1), Math.max(0, y - oh + 1)) <= 2.5 && known[Math.min(y, oh - 1) * W + Math.min(x, ow - 1)]) known[y * W + x] = 1;
+    this.known = known; m.known = packBits(known);
+    for (const p of this.places) if (p.tiles) p.tiles = p.tiles.map(move);
+    if (this.clearing) this.clearing.tiles = this.clearing.tiles.map(move);
+    this.newFields = this.newFields.map(move);
+    s.dorf?.moveTiles(move); // [Village life]
+    s.pfade?.moveTiles(move); // [Paths]
+    s.economy?.moveTiles(move);
+    this.places.push(...fresh);
+    this.grown++; this.grownAt = this.day();
+    this.frontier = undefined; this.reachCache = undefined; this.useCache = undefined; this.tameCache = undefined; this.exploredCache = undefined; this.viewCache = undefined;
+    s.indexWorld();
+    s.addChron("discovery", (why === "tamed" ? T.grownTamed : T.grown)(this.grown), [], 0);
+    s.outbox.push(s.initMsg()); // clients rebuild the world
+    return true;
+  }
+  /** [Growth] share of the usable land (no water, no rock) that is explored and not under the threat of a danger, 0..1 */
+  tamed(): number {
+    const d = this.day();
+    if (this.tameCache?.day === d) return this.tameCache.share;
+    const W = this.W, H = this.s.map.height, T = this.s.map.terrain, bad = this.places.filter((p) => p.hazard);
+    let n = 0, k = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x, t = T[i];
+      if (t === "water" || t === "rock") continue;
+      n++;
+      if ((this.known[i] || isOld(x, y)) && !bad.some((p) => Math.hypot(p.x - x, p.y - y) <= p.r + GROW.menace)) k++;
+    }
+    this.tameCache = { day: d, share: n ? k / n : 0 };
+    return this.tameCache.share;
+  }
+  private tameCache?: { day: number; share: number };
+  /** [Neighbours] share of the whole map (without water and rock) that is explored, 0..1 */
+  exploredShare(): number {
+    const d = this.day(); if (this.exploredCache?.day === d) return this.exploredCache.share;
+    let n = 0, k = 0;
+    this.s.map.terrain.forEach((t, i) => { if (t === "water" || t === "rock") return; n++; if (this.known[i] || isOld(i % this.W, (i / this.W) | 0)) k++; });
+    this.exploredCache = { day: d, share: n ? k / n : 0 }; return this.exploredCache.share;
+  }
+  private exploredCache?: { day: number; share: number };
   /** share of the new land that is explored, 0..1 */
   knownShare() {
     let n = 0, k = 0;
@@ -390,31 +511,71 @@ export class Land {
     this.frontier = out;
     return out;
   }
-  private exploring() { let n = 0; for (const id of this.trip.keys()) { const a = this.s.agents.get(id); if (a?.alive && a.task?.kind === "explore") n++; else this.trip.delete(id); } return n; }
+  private exploring() { let n = 0; for (const id of this.trip.keys()) { const a = this.s.agents.get(id); if (a?.alive && a.task?.kind === "explore") { if (a.info.job !== "explorer") n++; } else this.trip.delete(id); } return n; }
 
   /** leisure "explores the area": sometimes a trip to the edge of the known land (tiles to wander), else undefined */
   explorePool(a: Agent): Pt[] | undefined {
     const s = this.s, r = s.rng;
     if (s.age(a) < 14 || a.info.job === "child" || s.age(a) > 68) return undefined;
+    const nice = [...this.found("scenic", a, 60), ...this.found("spring", a, 60)];
+    if (nice.length && r.chance(0.1)) return this.placeTiles(r.pick(nice)); // [Finds] an outing to a pretty place
     const fr = this.frontierTiles();
     if (!fr.length || this.budget <= 0 || this.exploring() >= 2) return undefined;
     const p = 0.02 + a.info.temperament.curiosity * 0.05 + Math.max(0, a.beliefs.Neues ?? 0) * 0.03 + (this.ration ? 0.03 : 0);
     if (!r.chance(p)) return undefined;
-    // prefer the near edge of the known world
+    this.trip.set(a.info.id, 0);
+    this.cnt("trips");
+    return this.edgePool(fr);
+  }
+
+  // ------------------------------------------------------------ [Explorer] the trade that scouts the land and tames it
+  explorers() { return this.s.living().filter((a) => a.info.job === "explorer"); }
+  /** how many explorers there is work for: none once the largest map is explored and safe */
+  explorersWanted(): number {
+    const n = this.s.living().length;
+    if (n < EXPLORER.first || (!nextSize(this.s.map.width, this.s.map.height) && this.tamed() > 0.97)) return 0;
+    return Math.min(EXPLORER.most, 1 + Math.floor(n / EXPLORER.per));
+  }
+  /** no explorer yet: somebody curious and brave takes it up (more of them come through the labour market) */
+  private dailyExplorers() {
+    const s = this.s;
+    if (this.explorers().length || !this.explorersWanted() || this.ration || !s.rng.chance(0.15)) return;
+    const count = (j: string) => s.living().filter((a) => a.info.job === j).length;
+    const a = s.living().filter((x) => this.fit(x) && s.age(x) >= 18 && s.age(x) < 50 && !s.entw?.isVisitor(x) && !x.life?.apprentice && ((x.info.job === "farmer" && count("farmer") > 6) || (["scholar", "hunter", "merchant", "woodcutter"].includes(x.info.job) && count(x.info.job) > 1)))
+      .map((x) => ({ x, v: x.info.temperament.curiosity * 1.2 - x.info.temperament.anxiety * 0.6 + Math.max(0, x.beliefs.Neues ?? 0) * 0.4 })).sort((p, q) => q.v - p.v)[0]?.x;
+    if (!a) return;
+    s.economy.becomes(a, "explorer");
+    s.addChron("event", T.firstExplorer(a.info.name), [a.info.id], 0);
+  }
+  /** working hours: out to the edge of the known land, and maps to draw when enough has been seen for the day */
+  private explorerTask(a: Agent, dur: number): Task | undefined {
+    const fr = this.frontierTiles();
+    if (this.scout > 0 && fr.length && this.ration < 2 && this.s.hour() < 16) {
+      const pool = this.edgePool(fr);
+      this.trip.set(a.info.id, this.trip.get(a.info.id) ?? 0);
+      this.cnt("explorerTrips");
+      return this.mk(a, "explore", pool, dur, T.scoutWalk, T.scoutDo, undefined, undefined, "exploring");
+    }
+    const desk = this.s.bById.get(a.workId ?? "");
+    return desk && { kind: "work", activity: "learning", duration: dur, intentWalk: T.mapWalk, intentDo: T.mapDo, dest: desk.door, enter: desk.id };
+  }
+  /** tiles to wander at the edge of the known land, rather near the village */
+  private edgePool(fr: Pt[]): Pt[] {
+    const s = this.s, r = s.rng;
     let tgt = fr[0]!, bd = Infinity;
     for (let k = 0; k < 14; k++) {
       const c = r.pick(fr);
       const d = Math.hypot(c.x - CX, c.y - CY) * r.range(0.7, 1.35);
       if (d < bd) { bd = d; tgt = c; }
     }
-    const W = this.W, H = this.s.map.height, pool: Pt[] = [];
+    const W = this.W, H = s.map.height, pool: Pt[] = [];
     for (let y = Math.max(0, tgt.y - 4); y <= Math.min(H - 1, tgt.y + 4); y++) for (let x = Math.max(0, tgt.x - 4); x <= Math.min(W - 1, tgt.x + 4); x++)
       if (s.walkable(y * W + x) && Math.hypot(x - tgt.x, y - tgt.y) <= 4.2) pool.push({ x, y });
-    this.trip.set(a.info.id, 0);
-    this.cnt("trips");
     return pool.length ? pool : [tgt];
   }
 
+  /** [Gas light] what somebody sees from the balloon */
+  spy(x: number, y: number, rad: number, by: Agent) { return this.reveal(x, y, rad, by); }
   /** reveal tiles around (x, y); returns the number of newly known tiles */
   private reveal(cx: number, cy: number, rad: number, by: Agent) {
     const W = this.W, H = this.s.map.height;
@@ -429,7 +590,7 @@ export class Land {
     this.frontier = undefined;
     this.fogDirty = true;
     this.cnt("revealed", n);
-    this.budget -= n;
+    if (by.info.job === "explorer") this.scout -= n; else this.budget -= n; // [Explorer] a budget of their own
     this.trip.set(by.info.id, (this.trip.get(by.info.id) ?? 0) + n);
     for (const p of this.places) if (p.found === undefined && this.known[p.y * W + p.x]) this.discover(p, by);
     return n;
@@ -438,21 +599,86 @@ export class Land {
   private discover(p: Place, a: Agent) {
     const s = this.s;
     p.found = this.day(); p.by = a.info.name;
-    this.cnt("found:" + p.kind);
+    this.cnt("found:" + p.kind); s.obst.onPlace(p.kind, a); // [Craft] wild fruit trees
+    if (!p.name) { // named after the finder
+      const base = T.namedAfter[p.kind](a.info.name.split(" ").slice(1).join(" ") || a.info.name); let n = 1;
+      do p.name = n > 1 ? `${base} ${["II", "III", "IV", "V", "VI", "VII", "VIII"][n - 2] ?? n}` : base; while (n++ < 99 && this.places.some((q) => q !== p && q.name === p.name));
+      p.at = T.namedAt(p.name);
+    }
     const first = this.places.filter((q) => q.kind === p.kind && q.found !== undefined).length === 1;
     const kind = T.kind[p.kind];
-    if (first || p.kind === "fertile" || p.kind === "ruins") s.addChron("discovery", T.discoveredChron[p.kind](a.info.name, p.name), [a.info.id], 0);
+    if (p.hazard) s.addChron("discovery", T.dangerChron(a.info.name, kind, p.name, T.hazard[p.hazard].there), [a.info.id], 0);
+    else if (Number(p.id.slice(1)) >= 14) { if (first) s.addChron("discovery", T.discoveredStory(a.info.name, kind, p.name), [a.info.id], 0); else s.story(`ort:${p.id}`, 1, "discovery", T.discoveredStory(a.info.name, kind, p.name), [a.info.id], 0); }
+    else if (first || p.kind === "fertile" || p.kind === "ruins") s.addChron("discovery", T.discoveredChron[p.kind]?.(a.info.name, p.name) ?? T.discoveredStory(a.info.name, kind, p.name), [a.info.id], 0);
     else s.story(`ort:${p.id}`, 1, "discovery", T.discoveredStory(a.info.name, kind, p.name), [a.info.id], 0);
     s.remember(a, T.discoveredMemory(kind, p.name));
-    s.setEmotion(a, "joy", 0.6);
-    if (p.kind === "ruins") {
+    s.setEmotion(a, p.hazard ? "fear" : "joy", 0.6);
+    if (p.kind === "ruins" && !p.hazard) this.loot(a);
+    if (!p.hazard) for (const o of s.living()) if (o !== a && o.info.homeId === a.info.homeId) s.remember(o, T.discoveredHousehold(a.info.name, kind, p.name));
+  }
+  private loot(a: Agent) {
+    const s = this.s; {
       const c = Math.round(s.rng.range(15, 40));
       a.coins += c;
       s.remember(a, T.ruinCoins(c));
       s.know.observe(a, 3);
     }
-    for (const o of s.living()) if (o !== a && o.info.homeId === a.info.homeId) s.remember(o, T.discoveredHousehold(a.info.name, kind, p.name));
   }
+
+  // ------------------------------------------------------------ [Finds] dangers
+  private fit(a: Agent | undefined): a is Agent { return !!a?.alive && a.info.job !== "child" && a.info.job !== "elder" && !this.s.krank.of(a) && !(this.s.drama as unknown as { injured?: Record<string, number> }).injured?.[a.info.id]; }
+  /** daily: who goes against the nearest danger? one with the right trade, otherwise a group of brave ones */
+  private dailyParty() {
+    const s = this.s, d = this.day();
+    if (this.party) {
+      const p = this.places.find((q) => q.id === this.party!.place), P = this.party, left = P.ids.filter((id) => this.fit(s.agents.get(id)));
+      if (p?.hazard && d - P.since < 25 && (P.skilled ? left.includes(P.skilled) : left.length >= (P.need ?? HAZARDS[p.hazard].group))) { P.ids = left; return; }
+      this.party = undefined; // too few left, or it drags on: others try later, the work done so far counts
+    }
+    const lead = s.rng.shuffle(this.explorers().filter((x) => this.fit(x) && s.age(x) >= 18 && s.age(x) < 60))[0]; // [Explorer]
+    const p = this.places.filter((q) => q.found !== undefined && q.hazard && d - q.found >= 2 && (lead || Math.hypot(q.x - CX, q.y - CY) < 120)).sort((a, b) => Math.hypot(a.x - CX, a.y - CY) - Math.hypot(b.x - CX, b.y - CY))[0];
+    if (!p || !s.rng.chance(lead ? 0.6 : 0.25)) return;
+    const h = HAZARDS[p.hazard!], can = s.living().filter((a) => this.fit(a) && s.age(a) >= 18 && s.age(a) < 60 && !s.entw?.isVisitor(a));
+    const pro = s.rng.shuffle(can.filter((a) => h.skills.includes(a.info.job)))[0];
+    const brave = can.filter((a) => a !== pro && a !== lead && !["priest", "innkeeper", "pilgrim", "peddler"].includes(a.info.job)).map((a) => ({ a, v: a.info.temperament.curiosity - a.info.temperament.anxiety * 1.5 + (a.beliefs.Teilen ?? 0) * 0.4 + s.rng.range(0, 0.8) })).sort((x, y) => y.v - x.v).map((x) => x.a);
+    // [Explorer] an explorer knows the ground: they lead, and one person fewer is enough
+    const need = lead ? Math.max(2, h.group - 1) : h.group;
+    const who = pro ? [pro, ...(lead ? [lead] : brave.slice(0, 1))] : lead ? [lead, ...brave.slice(0, need - 1)] : brave.slice(0, need);
+    if (!pro && (who.length < need || can.length < h.group * 4)) return; // a village that small does not risk it
+    this.party = { place: p.id, ids: who.map((a) => a.info.id), skilled: pro?.info.id, ...(lead ? { lead: lead.info.id } : {}), need, since: d };
+    this.cnt("parties");
+    s.addChron("event", pro ? T.partySkilled(pro.info.name, jobLabel(pro.info.job, pro.info.sex), T.hazard[p.hazard!].clear, p.name) : lead ? T.partyLed(who.length, lead.info.name, T.hazard[p.hazard!].clear, p.name) : T.partyGroup(who.length, who[0]!.info.name, T.hazard[p.hazard!].clear, p.name), who.map((a) => a.info.id), 0);
+  }
+  /** work and free hours of the people who set out */
+  partyTask(a: Agent, dur: number): Task | undefined {
+    const P = this.party, p = P?.ids.includes(a.info.id) ? this.places.find((q) => q.id === P.place) : undefined;
+    if (!P || !p?.hazard || !this.fit(a) || dur < 50) return undefined;
+    const X = T.hazard[p.hazard];
+    return this.mk(a, "land_party", this.placeTiles(p), Math.min(150, Math.max(80, dur)), T.partyWalk(p.at), X.doing, (x) => this.partyWork(x, p, 120));
+  }
+  private partyWork(a: Agent, p: Place, min: number) {
+    const s = this.s, P = this.party;
+    if (!p.hazard || !P?.ids.includes(a.info.id)) return;
+    const h = HAZARDS[p.hazard], pro = h.skills.includes(a.info.job);
+    p.fought = (p.fought ?? 0) + min * (pro ? 2 : a.info.job === "explorer" ? 1.5 : 1);
+    if (s.rng.chance(pro ? 0.01 : 0.03)) { // it is dangerous after all
+      const inj = (s.drama as unknown as { injured?: Record<string, number> }).injured; if (inj) inj[a.info.id] = s.T + s.rng.int(3, 8) * MINUTES_PER_DAY;
+      s.setEmotion(a, "fear", 0.7); s.remember(a, T.partyHurtMem(p.name)); this.cnt("partyHurt");
+      s.story(`verletzt:${a.info.id}`, 15, "event", T.partyHurt(a.info.name, p.name), [a.info.id], 1);
+    }
+    if (p.fought < h.work) return;
+    const X = T.hazard[p.hazard], who = P.ids.map((id) => s.agents.get(id)).filter((x): x is Agent => !!x?.alive);
+    p.hazard = undefined; p.fought = undefined; this.party = undefined; this.viewCache = undefined; this.useCache = undefined; this.tameCache = undefined;
+    this.cnt("hazardsCleared");
+    s.addChron("event", T.partyDone(who.map((x) => x.info.name.split(" ")[0]!), X.gone, p.name, T.kind[p.kind]), who.map((x) => x.info.id), 0);
+    for (const x of who) { s.setEmotion(x, "joy", 0.7); s.remember(x, T.partyDoneMem(p.name)); for (const y of who) if (x !== y) s.setRel(x, y, (x.rel[y.info.id] ?? 0) + 0.08); }
+    if (p.kind === "ruins") this.loot(a);
+  }
+  private good(kind: PlaceKind) { return this.places.filter((p) => p.kind === kind && p.found !== undefined && !p.hazard).length; }
+  /** clean spring water keeps people healthier (factor on the risk of dying) */
+  health() { return 0.985 ** Math.min(4, this.good("spring")); }
+  /** pretty places nearby make life a little nicer */
+  beauty() { return Math.min(0.02, this.good("scenic") * 0.005); }
 
   // ------------------------------------------------------------ per step
   step() {
@@ -462,7 +688,7 @@ export class Land {
       for (const a of s.agents.values()) {
         if (!a.alive || a.inside || !a.task) continue;
         const t = a.task;
-        const rad = t.kind === "explore" ? (this.trip.has(a.info.id) ? 2.5 : 1.8) : t.activity === "exploring" ? 1.5 : t.kind.startsWith("land_") ? 1.2 : 0;
+        const rad = t.kind === "explore" ? (a.info.job === "explorer" ? EXPLORER.sight : this.trip.has(a.info.id) ? 2.5 : 1.8) : t.activity === "exploring" ? 1.5 : t.kind.startsWith("land_") ? 1.2 : 0;
         if (rad) { const n = this.reveal(a.x, a.y, rad, a); if (n) this.cnt("rv:" + t.kind + (this.trip.has(a.info.id) ? "*" : ""), n); }
       }
     }
@@ -479,7 +705,7 @@ export class Land {
   private near(c: Pt, rad: number, list: Pt[]) { return list.filter((p) => Math.abs(p.x - c.x) <= rad && Math.abs(p.y - c.y) <= rad); }
   private placeTiles(p: Place, water = false) {
     const W = this.W, H = this.s.map.height, out: Pt[] = [];
-    for (let y = Math.max(0, p.y - p.r); y <= Math.min(H - 1, p.y + p.r); y++) for (let x = Math.max(0, p.x - p.r); x <= Math.min(W - 1, p.x + p.r); x++) {
+    for (let y = Math.max(0, Math.ceil(p.y - p.r)); y <= Math.min(H - 1, p.y + p.r); y++) for (let x = Math.max(0, Math.ceil(p.x - p.r)); x <= Math.min(W - 1, p.x + p.r); x++) { // whole tiles only: r may be a fraction
       const i = y * W + x;
       if (!this.s.walkable(i)) continue;
       if (water && ![i + 1, i - 1, i + W, i - W].some((j) => this.s.map.terrain[j] === "water")) continue;
@@ -488,7 +714,7 @@ export class Land {
     return out.length ? out : [{ x: p.x, y: p.y }];
   }
   private found(kind: PlaceKind, from: Pt, maxD = 90) {
-    return this.places.filter((p) => p.kind === kind && p.found !== undefined && Math.hypot(p.x - from.x, p.y - from.y) < maxD);
+    return this.places.filter((p) => p.kind === kind && p.found !== undefined && !p.hazard && Math.hypot(p.x - from.x, p.y - from.y) < maxD);
   }
   private mk(a: Agent, kind: string, tiles: Pt[], dur: number, intentWalk: string, intentDo: string, onDone?: (x: Agent) => void, carry?: Task["carryDo"], activity: Task["activity"] = "working"): Task {
     const dest = this.s.rng.pick(tiles);
@@ -561,10 +787,11 @@ export class Land {
   private stoneTask(a: Agent, dur: number): Task | undefined {
     const s = this.s, r = s.rng;
     const home = s.bById.get(a.info.homeId)?.door ?? { x: CX, y: CY };
-    const sites = [...this.found("stone", home), ...this.found("clay", home)];
+    const sites = [...this.found("stone", home), ...this.found("clay", home), ...this.found("ore", home)];
     if (!sites.length) return undefined;
     const p = r.pick(sites);
     const stone = p.kind === "stone";
+    if (p.kind === "ore") return this.mk(a, "land_stone", this.placeTiles(p), dur, T.oreWalk(p.at), T.oreDo, (x) => { x.coins += r.range(2, 4); if (s.economy && s.economy.stock().erz! < 60) s.economy.add("erz", (dur / 60) * 0.8, "erzader"); this.cnt("ore"); }, "tools");
     return this.mk(a, "land_stone", this.placeTiles(p), dur, stone ? T.quarryWalk : T.clayWalk, stone ? T.quarryDo : T.clayDo, (x) => {
       const c = r.range(2, 5);
       x.coins += c; s.treasury += c * 0.6; this.cnt("stoneTaler", c * 1.6);
@@ -577,6 +804,7 @@ export class Land {
     const s = this.s, r = s.rng, job = a.info.job, season = s.season();
     const left = Math.max(15, (workEnd - s.hour()) * 60);
     const dur = Math.min(left, r.range(70, 150));
+    if (job === "explorer") return this.explorerTask(a, Math.max(30, dur)); // [Explorer]
     if (left < 60) return undefined; // too late for a long walk
     const hunger = this.ration > 0;
     if (job === "farmer") {
@@ -593,10 +821,12 @@ export class Land {
     }
     if (job === "woodcutter") {
       if (this.clearing && r.chance(0.35)) { const t = this.clearTask(a, dur); if (t) return t; }
+      const groves = this.found("timber", s.bById.get(a.info.homeId)?.door ?? { x: CX, y: CY });
+      if (groves.length && r.chance(0.2)) { const p = r.pick(groves); return this.mk(a, "land_wood", this.placeTiles(p), dur, T.groveWalk(p.at), T.groveDo, () => { s.economy?.add("holz", (dur / 60) * 6, "hain"); this.cnt("grove"); }, "tools"); } // [Finds] tall timber far out spares the wood by the village
       if (r.chance(0.06)) return this.stoneTask(a, dur);
       return undefined;
     }
-    if (job === "smith" && r.chance(0.05)) return this.stoneTask(a, dur);
+    if ((job === "smith" && r.chance(0.05)) || (job === "miner" && r.chance(0.15))) return this.stoneTask(a, dur);
     if (hunger && ["weaver", "merchant", "scholar", "watchman", "smith", "teacher"].includes(job) && r.chance(0.2))
       return r.chance(0.5) ? this.fishTask(a, dur) : this.gatherTask(a, dur, false);
     return undefined;
@@ -606,6 +836,7 @@ export class Land {
   freeTime(a: Agent): boolean {
     const s = this.s, r = s.rng, h = s.hour(), age = s.age(a);
     if (age < 9 || age > 72 || h < 8 || h > 17.5) return false;
+    if (this.party && r.chance(0.5)) { const t = this.partyTask(a, 120); if (t) { s.assign(a, t); return true; } }
     const d = this.day() % DAYS_PER_YEAR;
     const season = d >= 120 && d < 280;
     const p = (season ? 0.04 : 0) + (this.ration ? 0.18 : 0);
@@ -670,7 +901,7 @@ export class Land {
       }
       if (bestI >= 0) {
         let from = tiles[0] ?? p.y * W + p.x;
-        const path = astar(W, H, (i) => (s.blocked[i] ? Infinity : TER[i] === "road" || TER[i] === "plaza" ? 1 : TER[i] === "water" ? 40 : TER[i] === "field" ? 2 : TER[i] === "forest" ? 6 : TER[i] === "rock" ? 14 : 3), from, bestI, 1);
+        const path = astar(W, H, (i) => (s.blocked[i] || s.freizeit?.playTile(i) ? Infinity : TER[i] === "road" || TER[i] === "plaza" ? 1 : TER[i] === "water" ? 40 : TER[i] === "field" ? 2 : TER[i] === "forest" ? 6 : TER[i] === "rock" ? 14 : 3), from, bestI, 1);
         for (const i of path ?? []) if (TER[i] !== "plaza" && TER[i] !== "field") TER[i] = "road";
         s.map.props = s.map.props.filter((pr) => TER[Math.floor(pr.y) * W + Math.floor(pr.x)] !== "road");
         void from;
@@ -766,7 +997,8 @@ export class Land {
   daily() {
     const s = this.s, d = this.day(), doy = d % DAYS_PER_YEAR;
     this.register();
-    this.budget = Math.min(this.budget + DAILY_REVEAL * (this.s.entw?.mult("erkunden") ?? 1), DAILY_REVEAL * 4); // [Development] Nordstein
+    this.budget = Math.min(this.budget + DAILY_REVEAL * Math.max(1, this.s.living().length / 70) * (this.s.entw?.mult("erkunden") ?? 1), DAILY_REVEAL * 4); // [Development] Nordstein
+    { const n = this.explorers().length, per = EXPLORER.reveal * (this.s.entw?.mult("erkunden") ?? 1); this.scout = Math.min(this.scout + per * n, Math.max(20, per * n * 3)); } // [Explorer]
     const { farmers } = this.computeFactor();
     const living = s.living();
     const pop = living.length;
@@ -813,11 +1045,15 @@ export class Land {
     }
     // clearing fertile land (the village council decides)
     if (!this.clearing && d - (this.rejected["rodung"] ?? -999) >= 40 && d - (this.asked["land_rodung"] ?? -999) >= 12) {
-      const p = this.places.filter((q) => q.kind === "fertile" && q.found !== undefined && !q.cleared).sort((a, b) => Math.hypot(a.x - CX, a.y - CY) - Math.hypot(b.x - CX, b.y - CY))[0];
+      const p = this.places.filter((q) => q.kind === "fertile" && q.found !== undefined && !q.hazard && !q.cleared).sort((a, b) => Math.hypot(a.x - CX, a.y - CY) - Math.hypot(b.x - CX, b.y - CY))[0];
       if (p && d - p.found! >= 3) {
         if (!this.motion("land_rodung", p.id, 2)) this.startClearing(p);
       }
     }
+    this.dailyParty(); // [Finds]
+    this.dailyExplorers(); // [Explorer]
+    // [Growth] most of the land is populated, or nearly all of it explored and subjugated: the known world gets bigger
+    if (d - this.grownAt >= GROW.pause) { if (this.inUse() > GROW.at) this.grow(); else if (this.tamed() > GROW.tamed) this.grow("tamed"); }
     // routine exploration news
     for (const [id, n] of this.trip) {
       const a = s.agents.get(id);
@@ -838,12 +1074,13 @@ export class Land {
     this.viewCache = {
       known: Math.round(this.knownShare() * 1000) / 1000,
       fields: s.tiles?.fields.length ?? 0,
+      width: s.map.width, height: s.map.height, used: Math.round(this.inUse() * 100), tamed: Math.round(this.tamed() * 100), explorers: this.explorers().length, ...(nextSize(s.map.width, s.map.height) ? {} : { full: true }), // [Growth]
       newFields: this.newFields.length,
       farmers: s.living().filter((a) => a.info.job === "farmer").length,
       fieldFactor: Math.round(this.factor * 100) / 100,
       ration: this.ration,
       reserveDays: Math.round(s.food / Math.max(1, s.living().length * 1.8)),
-      places: this.places.filter((p) => p.found !== undefined).map((p) => ({ name: p.name, kind: p.kind, x: p.x, y: p.y })),
+      places: this.places.filter((p) => p.found !== undefined).map((p) => ({ name: p.name, kind: p.kind, x: p.x, y: p.y, ...(p.hazard ? { hazard: T.hazard[p.hazard].label, done: Math.round(clamp((p.fought ?? 0) / HAZARDS[p.hazard].work) * 100) } : {}) })),
       ...(c && cp ? { clearing: { name: cp.name, done: c.done, total: c.tiles.length } } : {}),
       ...(this.grain ? { grain: T.grainCart(this.grain.amount) } : {}),
     };

@@ -179,7 +179,7 @@ function tavern(c: BCtx, W: number, D: number) {
   void h;
 }
 
-function church(c: BCtx, W: number, D: number) {
+function church(c: BCtx, W: number, D: number, stage = 1, next?: number) {
   // [Building] plastered nave on an ashlar plinth with buttresses and stained-glass windows, apse, west tower with
   // louvred belfry, four clock faces, octagonal spire with golden ball and cross
   const { kit, snow } = c;
@@ -229,7 +229,7 @@ function church(c: BCtx, W: number, D: number) {
     pos: [0, 0.1 + naveH * 0.85 + 0.43, az], color: 0xffffff,
   });
   // tower at the front
-  const tS = 1.0, tH = 3.2, tz = naveZ + naveL / 2 + tS / 2 - 0.15;
+  const tS = 1.0, tH = stage >= 3 ? 4.1 : 3.2, tz = naveZ + naveL / 2 + tS / 2 - 0.15;
   kit.add("ashlar", box(tS + 0.14, 0.3, tS + 0.14, 0.02), { pos: [0, 0.05, tz], color: plinth });
   kit.add("plaster", box(tS, tH, tS, 0.02), { pos: [0, tH / 2 + 0.1, tz], color: white });
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (let i = 0; i < 12; i++) {
@@ -270,7 +270,7 @@ function church(c: BCtx, W: number, D: number) {
     kit.add("ashlar", box(0.3, 0.03, 0.06, 0.006), { pos: [0, by - 0.16, 0.02], color: stoneCol, matrix: f });
   }
   // octagonal spire with a ring of small gables at the foot
-  const spH = 1.9;
+  const spH = stage >= 3 ? 2.7 : 1.9;
   kit.add("slate", new THREE.ConeGeometry(tS * 0.72, spH, 8, 1), { pos: [0, tH + 0.14 + spH / 2, tz], rot: [0, Math.PI / 8, 0], color: 0x4f6a6a });
   for (let i = 0; i < 4; i++) {
     const a = i * Math.PI / 2;
@@ -284,7 +284,65 @@ function church(c: BCtx, W: number, D: number) {
   kit.add("gold", sphere(0.065, 12, 8), { pos: [0, top + 0.03, tz], color: 0xe0bc52 });
   kit.add("gold", box(0.03, 0.34, 0.03), { pos: [0, top + 0.21, tz], color: 0xe0bc52 });
   kit.add("gold", box(0.18, 0.03, 0.03), { pos: [0, top + 0.27, tz], color: 0xe0bc52 });
+  // [Church] second stage: side aisles of stone; third: a transept under clay tiles and a higher tower. What is being built
+  // grows with the progress `next`: first the walls, from 70 % on the roof
+  const grown = (s: number) => (stage >= s ? 1 : stage === s - 1 && next !== undefined ? next : 0), up = (p: number, h: number) => Math.max(0.06, h * Math.min(1, p / 0.7)), TILE = 0xa8543a;
+  const a2 = grown(2), aw = Math.min(0.55, (W - naveW) / 2 - 0.12), aH = 0.8, aL = naveL - 0.5;
+  if (a2 > 0) for (const s of [-1, 1]) {
+    const x = s * (naveW / 2 + aw / 2 + 0.02), h = up(a2, aH);
+    kit.add("ashlar", box(aw + 0.08, 0.2, aL + 0.08, 0.02), { pos: [x, 0.03, naveZ - 0.1], color: plinth });
+    kit.add("stone", box(aw, h, aL, 0.015), { pos: [x, 0.1 + h / 2, naveZ - 0.1], color: stoneCol });
+    if (a2 < 0.7) continue;
+    const AW = boxFaces(aw, aL, 0.1, x, naveZ - 0.1);
+    for (const z of [-0.8, -0.27, 0.27, 0.8]) windowAt(kit, s < 0 ? AW.left : AW.right, z, 0.42, { ...st, winW: 0.13, winH: 0.3 });
+    const rise = 0.36, ang = Math.atan2(rise, aw + 0.1);
+    kit.add("roof", box(Math.hypot(aw + 0.14, rise), 0.05, aL + 0.12, 0.01), { pos: [x, 0.1 + aH + rise / 2 + 0.02, naveZ - 0.1], rot: [0, 0, -s * ang], color: TILE });
+    snow.add("snow", box(Math.hypot(aw + 0.1, rise), 0.03, aL + 0.08), { pos: [x, 0.1 + aH + rise / 2 + 0.06, naveZ - 0.1], rot: [0, 0, -s * ang], color: 0xffffff });
+  }
+  const a3 = grown(3), tw = Math.min(W - 0.15, naveW + 1.5), td = 0.95, tz3 = naveZ - 0.75;
+  if (a3 > 0) {
+    const h = up(a3, naveH);
+    kit.add("ashlar", box(tw + 0.1, 0.24, td + 0.1, 0.02), { pos: [0, 0.03, tz3], color: plinth });
+    kit.add("stone", box(tw, h, td, 0.015), { pos: [0, 0.1 + h / 2, tz3], color: stoneCol });
+    if (a3 >= 0.7) {
+      gableRoof(kit, snow, { key: "roof", color: TILE, length: tw, span: td, eaveY: 0.1 + naveH, pitch: 1.3, alongZ: false, cx: 0, cz: tz3, gableColor: stoneCol, gableTimber: null, overhang: 0.08, gableOverhang: 0.05, trim: 0x8a8070, gutter: true });
+      const TW = boxFaces(tw, td, 0.1, 0, tz3);
+      for (const f of [TW.left, TW.right]) {
+        windowAt(kit, f, 0, 0.7, { ...st, winW: 0.26, winH: 0.62 });
+        kit.add("glassLit", cyl(0.15, 0.15, 0.01, 16), { pos: [0, 1.4, 0.004], rot: [Math.PI / 2, 0, 0], matrix: f, stained: true, win: [1.1, 0.1] });
+        kit.add("ashlar", new THREE.TorusGeometry(0.165, 0.03, 6, 18), { pos: [0, 1.4, 0.012], color: 0xfaf4e8, matrix: f });
+      }
+    }
+  }
   void D;
+}
+
+/** [Villages] chapel of a hamlet: whitewashed nave under shingles, open bell turret with a cross, arched door and windows */
+function kapelle(c: BCtx, W: number, D: number) {
+  const { kit, snow } = c;
+  const w = Math.min(1.15, W - 0.5), l = Math.min(1.6, D - 0.3), h = 0.85, white = 0xf1eadc, stone = 0xb4a990, y0 = 0.08;
+  kit.add("ashlar", box(w + 0.1, 0.18, l + 0.1, 0.02), { pos: [0, 0.03, 0], color: stone });
+  kit.add("plaster", box(w, h, l, 0.02), { pos: [0, y0 + h / 2, 0], color: white });
+  const F = boxFaces(w, l, y0, 0, 0);
+  const st: WallStyle = { timber: false, timberCol: 0, frameCol: stone, shutterCol: null, flowerBoxes: false, litChance: 1, rnd: c.rnd, winW: 0.13, winH: 0.3, arched: true };
+  for (const f of [F.left, F.right]) for (const z of [-0.4, 0.2]) windowAt(kit, f, z, 0.45, st);
+  gableRoof(kit, snow, { key: "roof", color: 0x7a4a34, length: l, span: w, eaveY: y0 + h, pitch: 1.25, alongZ: true, cx: 0, cz: 0, gableColor: white, gableTimber: null, overhang: 0.09, gableOverhang: 0.07 });
+  // arched door with two steps, round window above
+  const z1 = l / 2, ridge = y0 + h + (w / 2) * 1.25;
+  kit.add("ashlar", box(0.36, 0.5, 0.03, 0.01), { pos: [0, y0 + 0.24, z1 + 0.005], color: stone });
+  kit.add("wood", box(0.26, 0.42, 0.03), { pos: [0, y0 + 0.21, z1 + 0.018], color: 0x5e3f26 });
+  kit.add("wood", new THREE.CylinderGeometry(0.13, 0.13, 0.03, 14, 1, false, -Math.PI / 2, Math.PI), { pos: [0, y0 + 0.42, z1 + 0.018], rot: [Math.PI / 2, 0, 0], color: 0x5e3f26 });
+  kit.add("ashlar", box(0.46, 0.05, 0.18, 0.01), { pos: [0, 0.03, z1 + 0.1], color: stone });
+  kit.add("ashlar", cyl(0.1, 0.1, 0.02, 14), { pos: [0, y0 + h + 0.12, z1 + 0.012], rot: [Math.PI / 2, 0, 0], color: stone });
+  kit.add("paint", cyl(0.075, 0.075, 0.02, 14), { pos: [0, y0 + h + 0.12, z1 + 0.02], rot: [Math.PI / 2, 0, 0], color: 0x4a6a9a });
+  // open bell turret on the ridge, golden bell and cross
+  const tz = z1 - 0.28, ty = ridge - 0.06;
+  kit.add("wood", box(0.3, 0.1, 0.3), { pos: [0, ty, tz], color: 0x6b4a2e });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) kit.add("wood", box(0.035, 0.3, 0.035), { pos: [sx * 0.11, ty + 0.2, tz + sz * 0.11], color: 0x6b4a2e });
+  kit.add("metal", new THREE.ConeGeometry(0.065, 0.11, 12), { pos: [0, ty + 0.2, tz], color: 0xc9a13a });
+  kit.add("roof", new THREE.ConeGeometry(0.25, 0.3, 4), { pos: [0, ty + 0.49, tz], rot: [0, Math.PI / 4, 0], color: 0x7a4a34 });
+  kit.add("metal", box(0.022, 0.2, 0.022), { pos: [0, ty + 0.72, tz], color: 0xd4af45 });
+  kit.add("metal", box(0.11, 0.022, 0.022), { pos: [0, ty + 0.75, tz], color: 0xd4af45 });
 }
 
 function school(c: BCtx, W: number, D: number) {
@@ -482,7 +540,7 @@ export function mill(c: BCtx, W: number, D: number) {
 }
 
 function farm(c: BCtx, W: number, D: number) {
-  const { kit, snow, rnd } = c;
+  const { kit } = c;
   const wallW = W - 0.4, wallD = 1.25, cz = -D / 2 + 0.2 + wallD / 2;
   const plaster = 0xf0e2c6;
   houseBody(c, {
@@ -500,25 +558,53 @@ function farm(c: BCtx, W: number, D: number) {
   fence(c.kit, W / 2 - 0.08, fz + 0.1, W / 2 - 0.08, yz);
   fence(c.kit, -W / 2 + 0.08, yz, -0.25, yz);
   fence(c.kit, 0.25, yz, W / 2 - 0.08, yz);
-  // hay bales
-  for (let i = 0; i < 3; i++) {
-    const x = -W / 2 + 0.4 + i * 0.25, z = yz - 0.3 - (i % 2) * 0.05;
-    kit.add("thatch", cyl(0.11, 0.11, 0.17, 14), { pos: [x, 0.11, z], rot: [Math.PI / 2, 0, rnd() * 0.3], color: 0xd9b45e });
-  }
-  kit.add("thatch", cyl(0.11, 0.11, 0.17, 14), { pos: [-W / 2 + 0.52, 0.31, yz - 0.32], rot: [Math.PI / 2, 0, 0], color: 0xd9b45e });
-  // hand cart
-  const kx = W / 2 - 0.55, kz = yz - 0.35;
-  kit.add("wood", box(0.4, 0.06, 0.28, 0.01), { pos: [kx, 0.17, kz], color: 0x8b5e3a });
-  for (const s of [-1, 1]) {
-    kit.add("wood", box(0.4, 0.08, 0.02), { pos: [kx, 0.23, kz + s * 0.13], color: 0x7a5232 });
-    kit.add("wood", new THREE.TorusGeometry(0.1, 0.018, 5, 12), { pos: [kx, 0.1, kz + s * 0.16], color: 0x5e3f26 });
-  }
-  kit.add("wood", box(0.35, 0.02, 0.02), { pos: [kx - 0.35, 0.16, kz], rot: [0, 0, 0.3], color: 0x7a5232 });
-  kit.add("paint", sphere(0.06, 8, 6), { pos: [kx, 0.25, kz], scale: [1.3, 0.8, 1], color: 0xd9b45e });
-  // trough
-  kit.add("wood", box(0.4, 0.1, 0.14, 0.01), { pos: [0.1, 0.05, yz - 0.25], color: 0x7a5232 });
-  kit.add("water", box(0.36, 0.01, 0.1), { pos: [0.1, 0.095, yz - 0.25], color: 0x4f7a8a });
-  void snow;
+  farmYard(c, W, D, wallW, wallD, cz, fz, yz);
+}
+
+/** [Farms] a yard with a life of its own. The same for every farm: hay, cart, trough, wood pile, tools at the wall, the loft with its pulley, the
+ *  weather vane. Each farm also has two things of its own out of five: dovecote, hen house, bee skeps, drying rack, pumpkin patch. */
+function farmYard(c: BCtx, W: number, D: number, wallW: number, wallD: number, cz: number, fz: number, yz: number) {
+  const { kit, rnd } = c, POST = 0x5e3f26, WOOD = 0x8b5e3a, IRON = 0x3a3d42, F = new THREE.Matrix4().makeTranslation(0, 0.1, fz);
+  for (let i = 0; i < 3; i++) kit.add("thatch", cyl(0.11, 0.11, 0.17, 14), { pos: [-W / 2 + 0.3 + i * 0.24, 0.11, yz - 0.2 - (i % 2) * 0.05], rot: [Math.PI / 2, 0, rnd() * 0.3], color: 0xd9b45e });
+  kit.add("thatch", cyl(0.11, 0.11, 0.17, 14), { pos: [-W / 2 + 0.42, 0.31, yz - 0.22], rot: [Math.PI / 2, 0, 0], color: 0xd9b45e });
+  // hand cart with turnips
+  const kx = W / 2 - 0.5, kz = yz - 0.3; kit.add("wood", box(0.4, 0.06, 0.28, 0.01), { pos: [kx, 0.17, kz], color: WOOD });
+  for (const s of [-1, 1]) { kit.add("wood", box(0.4, 0.08, 0.02), { pos: [kx, 0.23, kz + s * 0.13], color: 0x7a5232 }); kit.add("wood", new THREE.TorusGeometry(0.1, 0.018, 5, 12), { pos: [kx, 0.1, kz + s * 0.16], color: POST }); for (let i = 0; i < 4; i++) kit.add("wood", box(0.19, 0.012, 0.01), { pos: [kx, 0.1, kz + s * 0.16], rot: [0, 0, i * Math.PI / 4], color: POST }); kit.add("wood", box(0.35, 0.018, 0.018), { pos: [kx - 0.34, 0.16, kz + s * 0.1], rot: [0, 0, 0.25], color: 0x7a5232 }); }
+  for (let i = 0; i < 8; i++) kit.add("paint", sphere(0.045, 7, 5), { pos: [kx - 0.14 + (i % 4) * 0.09, 0.23 + (i > 5 ? 0.04 : 0), kz - 0.06 + (i >> 2) * 0.1], color: i % 3 ? 0xe0c8d4 : 0xb86a8a });
+  // trough with water, a pump beside it
+  kit.add("wood", box(0.4, 0.1, 0.14, 0.01), { pos: [0.14, 0.05, yz - 0.5], color: 0x7a5232 }); kit.add("water", box(0.36, 0.01, 0.1), { pos: [0.14, 0.095, yz - 0.5], color: 0x4f7a8a });
+  kit.add("wood", box(0.06, 0.34, 0.06), { pos: [0.4, 0.17, yz - 0.5], color: POST }); kit.add("metal", box(0.12, 0.022, 0.022), { pos: [0.33, 0.25, yz - 0.5], color: IRON }); kit.add("metal", box(0.02, 0.16, 0.02), { pos: [0.45, 0.29, yz - 0.5], rot: [0, 0, 0.5], color: IRON });
+  // the loft: hatch, beam with a pulley and a sack on the way up
+  const lx = wallW / 2 - 0.4; kit.add("planks", box(0.26, 0.2, 0.03), { pos: [lx, 0.73, 0.02], color: 0x6b3a24, matrix: F }); kit.add("wood", box(0.035, 0.035, 0.34), { pos: [lx, 0.9, 0.12], color: POST, matrix: F }); kit.add("metal", cyl(0.03, 0.03, 0.02, 10), { pos: [lx, 0.86, 0.26], rot: [0, 0, Math.PI / 2], color: IRON, matrix: F });
+  kit.add("wood", box(0.007, 0.26, 0.007), { pos: [lx, 0.73, 0.26], color: 0xc8b080, matrix: F }); kit.add("cloth", sphere(0.065, 8, 6).scale(0.85, 1.2, 0.85), { pos: [lx, 0.55, 0.26], color: 0xd8c49a, matrix: F });
+  // tools along the wall, milk churns, a horseshoe over the barn door, a lantern
+  kit.details(() => {
+    const T0 = -wallW / 2 + 0.16; for (let i = 0; i < 3; i++) kit.add("wood", cyl(0.008, 0.008, 0.52, 5), { pos: [T0 + i * 0.075, 0.18, 0.06], rot: [-0.13, 0, 0.05 - i * 0.05], color: 0xa98058, matrix: F });
+    for (let i = -1; i <= 1; i++) kit.add("metal", box(0.007, 0.09, 0.007), { pos: [T0 + 0.012 + i * 0.02, 0.47, 0.025], color: IRON, matrix: F }); for (let i = 0; i < 6; i++) kit.add("wood", box(0.006, 0.03, 0.006), { pos: [T0 + 0.05 + i * 0.012, 0.43, 0.035], color: POST, matrix: F }); kit.add("metal", box(0.15, 0.022, 0.006), { pos: [T0 + 0.2, 0.44, 0.03], rot: [0, 0, -0.35], color: 0x9aa2aa, matrix: F });
+    for (const x of [0.06, 0.17]) { kit.add("metal", cyl(0.032, 0.042, 0.11, 10), { pos: [x, 0.055, fz + 0.09], color: 0xa8b0b4 }); kit.add("metal", cyl(0.02, 0.028, 0.035, 10), { pos: [x, 0.125, fz + 0.09], color: 0xa8b0b4 }); }
+    kit.add("metal", new THREE.TorusGeometry(0.03, 0.008, 4, 10, Math.PI * 1.4), { pos: [lx, 0.59, 0.035], rot: [0, 0, -0.63], color: IRON, matrix: F });
+  }); lantern(kit, F, wallW / 2 - 0.08, 0.5);
+  // firewood under the eaves on the gable side, cut ends to the front
+  for (let r = 0; r < 4; r++) for (let i = 0; i < 6 - (r > 2 ? 2 : 0); i++) kit.add("wood", cyl(0.034, 0.034, 0.2, 7), { pos: [-wallW / 2 - 0.1, 0.035 + r * 0.062, cz - wallD * 0.36 + i * 0.07 + (r % 2) * 0.033], rot: [0, 0, Math.PI / 2], color: (i + r) % 3 ? 0xb08a5a : 0x9a7448 });
+  // weather vane: a cock on the ridge
+  const vy = 1.66, vx = -wallW * 0.36; kit.add("metal", cyl(0.007, 0.009, 0.34, 5), { pos: [vx, vy, cz], color: IRON }); kit.add("metal", box(0.2, 0.01, 0.01), { pos: [vx, vy + 0.05, cz], color: IRON }); kit.add("metal", box(0.01, 0.01, 0.2), { pos: [vx, vy + 0.05, cz], color: IRON }); kit.add("metal", sphere(0.045, 8, 6).scale(1.3, 0.9, 0.3), { pos: [vx, vy + 0.2, cz], color: 0xc99a3e }); kit.add("metal", box(0.02, 0.1, 0.012), { pos: [vx - 0.06, vy + 0.24, cz], rot: [0, 0, 0.5], color: 0xc99a3e }); kit.add("paint", sphere(0.022, 6, 5), { pos: [vx + 0.055, vy + 0.25, cz], color: 0xb03a2e });
+  // two things of its own, left and right of the gate
+  const own = [...Array(5).keys()].map((i) => [rnd(), i] as const).sort((a, b) => a[0] - b[0]).slice(0, 2).map(([, i]) => i);
+  own.forEach((k, n) => { const x = n ? W / 2 - 0.34 : -W / 2 + 0.36, z = fz + 0.44;
+    if (k === 0) { // dovecote on a post
+      kit.add("wood", cyl(0.03, 0.04, 0.72, 7), { pos: [x, 0.36, z], color: POST }); kit.add("planks", box(0.24, 0.2, 0.24), { pos: [x, 0.81, z], color: 0xefe6d2 }); kit.add("roof", new THREE.ConeGeometry(0.23, 0.17, 4), { pos: [x, 0.995, z], rot: [0, Math.PI / 4, 0], color: 0xa84c2e }); for (const s of [-1, 1]) { kit.add("paint", box(0.04, 0.055, 0.006), { pos: [x + s * 0.055, 0.82, z + 0.121], color: 0x2a1d14 }); kit.add("paint", box(0.006, 0.055, 0.04), { pos: [x + 0.121, 0.82, z + s * 0.055], color: 0x2a1d14 }); }
+      kit.add("wood", box(0.28, 0.012, 0.05), { pos: [x, 0.77, z + 0.14], color: POST }); for (const [dx, dy, dz] of [[-0.08, 0.8, 0.15], [0.1, 1.05, 0]] as const) { kit.add("paint", sphere(0.026, 7, 5).scale(1.4, 1, 0.9), { pos: [x + dx, dy, z + dz], color: 0xf4f4f6 }); kit.add("paint", sphere(0.014, 6, 4), { pos: [x + dx + 0.03, dy + 0.024, z + dz], color: 0xf4f4f6 }); }
+    } else if (k === 1) { // hen house on stilts with a ladder
+      for (const a of [-1, 1]) for (const b of [-1, 1]) kit.add("wood", box(0.025, 0.16, 0.025), { pos: [x + a * 0.13, 0.08, z + b * 0.1], color: POST }); kit.add("planks", box(0.32, 0.2, 0.26), { pos: [x, 0.26, z], color: 0x9a6a44 }); for (const s of [-1, 1]) kit.add("shingle", box(0.4, 0.02, 0.2), { pos: [x, 0.4, z + s * 0.08], rot: [s * 0.62, 0, 0], color: 0x7a5a44 }); kit.add("paint", box(0.09, 0.11, 0.008), { pos: [x, 0.23, z + 0.132], color: 0x2a1d14 });
+      kit.add("planks", box(0.08, 0.012, 0.26), { pos: [x, 0.09, z + 0.23], rot: [0.62, 0, 0], color: 0xa98058 }); for (let i = 0; i < 4; i++) kit.add("wood", box(0.08, 0.012, 0.012), { pos: [x, 0.04 + i * 0.036, z + 0.31 - i * 0.05], color: POST });
+    } else if (k === 2) { // bee skeps on a bench
+      kit.add("planks", box(0.5, 0.025, 0.18), { pos: [x, 0.15, z], color: 0xa98058 }); for (const s of [-1, 1]) kit.add("wood", box(0.03, 0.15, 0.15), { pos: [x + s * 0.2, 0.075, z], color: POST }); for (const s of [-1, 0, 1]) { for (let i = 0; i < 4; i++) kit.add("thatch", cyl(0.066 - i * i * 0.006, 0.072 - i * i * 0.004, 0.035, 10), { pos: [x + s * 0.16, 0.18 + i * 0.034, z], color: i % 2 ? 0xd9b45e : 0xc8a04e }); kit.add("paint", box(0.022, 0.018, 0.01), { pos: [x + s * 0.16, 0.176, z + 0.072], color: 0x2a1d14 }); }
+    } else if (k === 3) { // drying rack: onions, maize, herbs
+      for (const s of [-1, 1]) kit.add("wood", box(0.028, 0.5, 0.028), { pos: [x + s * 0.24, 0.25, z], color: POST }); for (const y of [0.3, 0.48]) kit.add("wood", box(0.54, 0.018, 0.018), { pos: [x, y, z], color: POST }); for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) kit.add("paint", sphere(i % 3 === 1 ? 0.02 : 0.024, 6, 5).scale(1, i % 3 === 1 ? 1.7 : 1, 1), { pos: [x - 0.2 + i * 0.08, 0.45 - j * 0.045, z + 0.02], color: [0xc88a4a, 0xf0c040, 0x6a8a4a][i % 3]! });
+    } else { // pumpkins and cabbages in a bed
+      kit.add("loam", box(0.52, 0.04, 0.36), { pos: [x, 0.02, z], color: 0x6a4a34 }); for (let i = 0; i < 4; i++) { const px = x - 0.18 + i * 0.12, pz = z - 0.08; kit.add("paint", sphere(0.05 + rnd() * 0.02, 9, 6).scale(1.15, 0.8, 1.15), { pos: [px, 0.075, pz], color: i % 2 ? 0xe08a2e : 0xd8742a }); kit.add("wood", box(0.012, 0.03, 0.012), { pos: [px, 0.13, pz], color: 0x5a7a3a }); kit.add("foliage", sphere(0.045, 8, 5).scale(1, 0.7, 1), { pos: [px, 0.065, z + 0.1], color: 0x8ab06a }); }
+    }
+  });
 }
 
 function well(c: BCtx) {
@@ -624,11 +710,11 @@ function graveyard(c: BCtx, W: number, D: number) {
   kit.add("stone", box(0.28, 0.06, 0.06, 0.01), { pos: [x1 - 0.25, 0.5, z0 + 0.25], color: 0xb9b2a6 });
 }
 
-export function buildKind(kind: BuildingKind, c: BCtx, W: number, D: number) {
+export function buildKind(kind: BuildingKind, c: BCtx, W: number, D: number, stage = 1, next?: number) {
   switch (kind) {
     case "house": return house(c, W, D);
     case "tavern": return tavern(c, W, D);
-    case "church": return church(c, W, D);
+    case "church": return church(c, W, D, stage, next); // [Church]
     case "school": return school(c, W, D);
     case "bakery": return bakery(c, W, D);
     case "smithy": return smithy(c, W, D);
@@ -636,6 +722,7 @@ export function buildKind(kind: BuildingKind, c: BCtx, W: number, D: number) {
     case "mill": return mill(c, W, D);
     case "farm": return farm(c, W, D);
     case "well": return well(c);
+    case "kapelle": return kapelle(c, W, D); // [Villages]
     case "market": return market(c, W, D);
     case "graveyard": return graveyard(c, W, D);
     default: return house(c, W, D);

@@ -3,10 +3,12 @@ import type { AgentInfo, AgentState, BuildingKind, ChronicleEntry, ClientMsg, Em
 import { ACTIVITY, CARRY, EMOTION, GOD, KIND_COLOR, KIND_LABEL, SEASON, job } from "./labels.ts";
 import { EMO_COLOR, emoIcon } from "./three/overlay.ts";
 import { S } from "./state.ts";
+import { showInside } from "./innen.ts"; // [Inside]
 import { GOD_DRAMA, drawDorfordnung, rufHtml } from "./drama.ts"; // [Drama]
-import { drawLand, drawPlaceMarks } from "./land.ts"; // [Land]
+import { drawLand, drawPlaceMarks, drawVillages, drawTowns } from "./land.ts"; // [Land]
 import { pad2 } from "./util.ts";
 import { haltungBadge } from "./zeitung.ts"; // [Knowledge & Chronicle] skeptic/keeper/chronicler badge
+import { renderFamily, renderStory } from "./familie.ts"; // [Family] family tree, life story
 import { renderGoals } from "./life.ts"; // [Life] life goals in the agent panel
 import { houseHtml } from "./houses.ts"; // [Houses] house history in the building panel
 import { freizeitHtml, updateWohnenPanel } from "./wohnen.ts"; // [Housing] [Leisure] house tier, building site, leisure
@@ -64,16 +66,20 @@ export function onGodAuth(ok: boolean, ctx?: "speed") {
 
 const SPEEDS: [number, string][] = [[0, ""], [1, "1×"], [2, "2×"], [5, "5×"], [10, "10×"], [25, "25×"], [50, "50×"], [250, "250×"]]; // [Speed selection]
 
+/** the speed before the pause */
+let lastSpeed = 1, shownSpeed = -1;
+function showSpeed(v: number) {
+  if (v) lastSpeed = v; const sel = $("speedSel") as HTMLSelectElement; if (document.activeElement === sel) return; // the list is open
+  if (!SPEEDS.some(([x]) => x === v) && !sel.querySelector(`option[value="${v}"]`)) sel.add(new Option(`${v}×`, String(v))); if (sel.value !== String(v)) sel.value = String(v);
+  if (v === shownSpeed) return; shownSpeed = v; const b = $("pauseBtn"); b.innerHTML = ico(v ? "pause" : "play"); b.title = v ? T.pauseTitle : T.speedTitle(`${lastSpeed}×`, true); b.setAttribute("aria-label", b.title); b.classList.toggle("on", !v); sel.title = v ? T.speedTitle(`${v}×`, false) : T.paused;
+}
+
 export function initUI() {
   // speed buttons
   const sp = $("speed");
-  for (const [v, l] of SPEEDS) {
-    const b = document.createElement("button");
-    b.innerHTML = v === 0 ? ico("pause") : v === 1 ? ico("play") + l : l; b.dataset.speed = String(v);
-    b.title = v === 0 ? T.pauseTitle : T.speedTitle(l, v === 1);
-    b.onclick = () => sendSpeed(v); // [Password hardening]
-    sp.appendChild(b);
-  }
+  sp.innerHTML = `<button id="pauseBtn"></button><select id="speedSel" aria-label="${T.speedTitle("", false).trim()}">${SPEEDS.map(([v, l]) => `<option value="${v}">${v ? l : T.paused}</option>`).join("")}</select>`;
+  $("pauseBtn").onclick = () => { $("pauseBtn").blur(); sendSpeed(S.time?.speed ? 0 : lastSpeed); }; // [Password hardening]
+  const sel = $("speedSel") as HTMLSelectElement; sel.onchange = () => { const v = Number(sel.value); sel.blur(); sendSpeed(v); if (S.time) sel.value = String(S.time.speed); }; // shows the real speed until the village confirms the new one (password)
   // god mode
   const gp = $("godPanel");
   for (const [title, list] of [[T.godGroups.nature, GOD], [T.godGroups.fate, GOD_DRAMA], [T.godGroups.figures, GOD_FIGUREN /* [Figures] */], [T.godGroups.angelDemon, GOD_SEELEN /* [Angel/Demon] */], [T.godGroups.being, GOD_WESEN /* [Being] */], [T.godGroups.guilds, GOD_GILDEN /* [Guilds] */], [T.godGroups.development, GOD_ENTW /* [Development] */], [T.godGroups.treasury, GOD_GELD /* [Money] */], [T.godGroups.person, GOD_ROMANZE /* [Romance] */], [T.godGroups.romance, GOD_NACHT /* [Romance] */]] as const) { // [Drama] grouped
@@ -211,7 +217,7 @@ export function updateTopbar() {
     const hm = `${pad2(Math.floor(t.minute / 60))}:${pad2(Math.floor(t.minute % 60))}`;
     $("date").innerHTML = `<span class="tm">${hm}${t.fast ? ` <span title="${T.quietNight}">☾ ×${t.fast}</span>` : ""}</span><span class="dy">${T.dateLine(SEASON[t.season], t.day, t.year)}</span>`;
     $("clock").title = T.clockTitle(SEASON[t.season], t.day, t.year, hm);
-    for (const b of $("speed").querySelectorAll("button")) b.classList.toggle("on", Number((b as HTMLElement).dataset.speed) === t.speed);
+    showSpeed(t.speed);
     const key = `${Math.round(t.minute / 4)}|${t.day}`;
     if (key !== lastDial && dialSun) {
       lastDial = key;
@@ -337,6 +343,8 @@ export function updateDetail() {
   if (!d || d.id !== S.selected) return;
   { const g = document.getElementById("pGoals"); if (g) g.innerHTML = renderGoals(d); } // [Life]
   { const g = document.getElementById("pGoals"); if (g && d.werkzeug) g.insertAdjacentHTML("afterbegin", toolHtml(d)); } // [Smithy] tool quality
+  { const f = document.getElementById("pFam"); if (f) f.innerHTML = renderFamily(d); } // [Family]
+  { const f = document.getElementById("pStory"); if (f) f.innerHTML = renderStory(d); } // [Family]
   renderFigur(d); // [Figures] Being badge / camps
   renderSeele(d); // [Angel/Demon] light / shadow on this soul
   renderGilden(d); // [Guilds] memberships and titles
@@ -446,7 +454,7 @@ export function drawDashboard() {
   }
   const s = S.stats;
   drawDorfordnung($("dashboard"), s?.village); // [Drama] village order
-  drawLand($("dashboard"), s?.land); // [Land] land & food
+  drawLand($("dashboard"), s?.land, s?.weiler, s ?? undefined); // [Land] land & food
   drawGoods($("dashboard"), s?.smithy); // [Smithy] smithy & goods
   drawEconomy($("dashboard"), s?.economy); // [Economy] stores & economy
   drawSeelen($("dashboard"), s?.seelen); // [Angel/Demon] scales of souls
@@ -480,6 +488,8 @@ export function drawMinimap() {
   x.drawImage(base, 0, 0, W, H);
   const sx = W / S.map.width, sy = H / S.map.height;
   drawPlaceMarks(x, sx, sy, S.stats?.land); // [Land] discovered places
+  drawVillages(x, sx, sy, S.stats?.weiler); // [Villages]
+  drawTowns(x, S.stats?.neighbours?.towns); // [Neighbours]
   drawSiteMarks(x, sx, sy); // [Transport] mine, charcoal stack, smelting furnace + carts
   drawWorkshopMarks(x, sx, sy, S.buildings); // [Economy] brickworks, lime kiln, glassworks
   // [UI] villagers as small outlined dots, the selected one as a gold pin
@@ -521,7 +531,7 @@ export const KIND_ICON: Record<BuildingKind, string> = { // emoji variant (the p
   brickworks: "🧱", limekiln: "⚪", glassworks: "🔮", // [Economy]
   altar: "🕯", // [Being]
   kollegium: "✶", // [Guilds]
-  schulhaus: "📖", kornhaus: "🌾", gerberei: "🟫", wassermuehle: "⚙", badehaus: "♨", steinbruecke: "🌉", buecherei: "📚", spital: "✚", rathaus: "🏛", // [Development]
+  schulhaus: "📖", kornhaus: "🌾", gerberei: "🟫", wassermuehle: "⚙", badehaus: "♨", steinbruecke: "🌉", buecherei: "📚", spital: "✚", rathaus: "🏛", saegewerk: "🪚", forsthaus: "🌲", kapelle: "⛪", anleger: "⛵", obstgarten: "🍎", toepferei: "🏺", kloster: "⛪", waschhaus: "🧺", brauhaus: "🍺", hafen: "⚓", leuchtturm: "🗼", bankhaus: "🏦", druckerei: "📰", dom: "⛪", hochschule: "🎓", kraeutergarten: "🌿", wachstube: "🏮", erfinderhaus: "⚙", fischteich: "🐟", muehlteich: "💧", kelterei: "🍷", weinberg: "🍇", posthaus: "✉", museum: "🏺", therme: "♨", musikpavillon: "🎻", faerberei: "🎨", glashaus: "🌷", klause: "🪵", berghuette: "🏔", kaffeehaus: "☕", akademie: "🎓", wetterwarte: "🌦", kutschstation: "🐎", alchemie: "⚗", malstube: "🖼", maschinenhaus: "⚙", spritzenhaus: "🚒", taubenhaus: "🕊", bahnhof: "🚂", gaswerk: "💡", theater: "🎭", kassenhaus: "💰", telegrafenamt: "⚡", fotoatelier: "📷", kleingarten: "🎃", barbierstube: "💈", sendehaus: "📻", garage: "🚗", tischlerei: "🪑", badestelle: "🏊", eiskeller: "🍦", zahnstube: "🦷", flugfeld: "🛩", kaeserei: "🧀", spielzeug: "🪆", fernsprechamt: "☎", kino: "🎞", remise: "🚋", imkerei: "🐝", zoo: "🐻", sportplatz: "⚽", hotel: "🏨", // [Development]
 };
 export const GATHERING: ReadonlySet<BuildingKind> = new Set(["tavern", "church", "school", "market"]);
 
@@ -561,14 +571,14 @@ export function selectBuilding(id: string | null) {
   if (id) { select(null); noteRecent("building", id); } // [Search]
   selBuilding = id;
   $("bpanel").classList.toggle("open", !!id);
-  onBuildingChange(id);
+  onBuildingChange(id); showInside(id); // [Inside]
   if (id) updateBuildingPanel(true);
 }
 export function closeBuilding() {
   if (!selBuilding) return;
   selBuilding = null;
   $("bpanel").classList.remove("open");
-  onBuildingChange(null);
+  onBuildingChange(null); showInside(null);
 }
 
 function miniNeeds(st: AgentState) {

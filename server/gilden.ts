@@ -29,7 +29,7 @@ import type { Agent, Sim } from "./sim.ts";
 import { clamp, r2 } from "./rng.ts";
 import { persona } from "./ai/persona.ts";
 import { conscienceCurve } from "./ai/brain.ts";
-import { HYP, HYPS, convinced, prereqsMet } from "./knowledge.ts"; // [Development] prereqsMet
+import { HYP, HYPS, convinced } from "./knowledge.ts"; // [Development] prereqsMet
 import { T, type HowExposed } from "./text/gilden.ts";
 
 export const GILDEN_GODS: GodEvent[] = ["gilde_gruenden", "gilde_diebe", "gilde_auftrag", "gilde_durchbruch"];
@@ -167,6 +167,8 @@ export class Gilden {
   private eco() { return this.s.economy as unknown as { take(g: string, n: number): boolean; add(g: string, n: number, src?: string): void; has(g: string, n?: number): boolean; plots?: { st: number; bonus?: number }[]; weather: number }; }
   private isFig(a: Agent) { try { return !!this.s.figures.kindOf(a); } catch { return false; } }
   private adults(min = 16) { return this.s.living().filter((a) => this.s.age(a) >= min && !NO_GUILD.includes(a.info.job)); }
+  /** [Watch room] is there a paid night watch? */
+  hasWatch() { return !!this.g("nachtwache"); }
   private g(k: GKind) { return this.gilden.find((x) => x.kind === k && x.dissolved === undefined); }
   private masterOf(g: Gilde) { return this.ag(g.master); }
   private membersOf(g: Gilde) { return g.members.map((id) => this.ag(id)).filter((a): a is Agent => !!a); }
@@ -1572,7 +1574,7 @@ export class Gilden {
         if (!a) return true;
         const sp = Object.keys(SPELLS).find((id) => SPELLS[id]!.real && !k.spells[id]?.known);
         if (sp) { k.spells[sp] ??= { tries: 0, succ: 0, known: false }; k.spells[sp]!.tries = Math.max(4, k.spells[sp]!.tries); k.spells[sp]!.succ = Math.max(2, k.spells[sp]!.succ); this.ruleFound(g, k, sp, a); return true; }
-        const law = HYPS.find((h) => h.truth && !k.book.includes(h.id) && prereqsMet(h, this.s.discovered)); // [Development] knowledge tree order
+        const law = HYPS.find((h) => h.truth && !k.book.includes(h.id) && this.s.entw.canThink(h)); // [Development] knowledge tree order
         if (law) { k.tally[law.id] = [6, 6]; k.book.push(law.id); k.bookDay[law.id] = this.day(); delete k.tally[law.id]; this.chron("discovery", T.godBreakChron(DEF.kollegium.name, this.name(a), law.text), [a.info.id], true); this.addLog("kollegium", T.godBreakLog(law.short), true, "neu"); }
         return true;
       }
@@ -1642,7 +1644,7 @@ export class Gilden {
         : g.kind === "diebe" ? { name: T.place.diebe, id: s.buildings.find((b) => b.kind === "tavern")?.id }
         : g.kind === "handwerk" ? { name: T.place.handwerk, id: s.buildings.find((b) => b.kind === "smithy")?.id }
         : g.kind === "haendler" ? { name: T.place.haendler, id: s.buildings.find((b) => b.kind === "market")?.id }
-        : g.kind === "nachtwache" ? { name: T.place.nachtwache, id: s.buildings.find((b) => b.kind === "well")?.id }
+        : g.kind === "nachtwache" ? (s.wache.room() ? { name: T.place.nachtwache, id: s.wache.room()!.id } : { name: T.place.watchSoon, id: s.buildings.find((b) => b.kind === "wachstube" || b.kind === "well")?.id })
         : { name: T.place.witwen, id: s.buildings.find((b) => b.kind === "graveyard")?.id };
       return {
         kind: g.kind, name: DEF[g.kind].name, title: m ? this.title(g, m) : DEF[g.kind].title[0],

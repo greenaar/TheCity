@@ -1,0 +1,16 @@
+// Writes the table in docs/laws.md from the code (server/gesetze.ts), so that it cannot disagree with the game.
+// Usage: THECITY_LANG=en bun run tools/laws-table.ts [--check]
+import "../server/config.ts";
+import { MORE, whenName } from "../server/gesetze.ts"; import { HYP } from "../server/knowledge.ts"; import { T } from "../server/text/wissensbaum.ts";
+/** what a law does beyond the levers; the place in the code is in brackets */
+const EXTRA: Record<string, string> = {
+  versuchsreihe: "a failed experiment of the academy costs less work (akademie.ts)", strebewerk: "cathedral, great church and town wall need 20 % less stone (entwicklung.ts)", erbgang: "new flower varieties twice as often (garten.ts)", fundschichten: "digs go 35 % faster (grabung.ts)", roesten: "a sack of beans lasts 35 % longer (kaffee.ts)",
+  oelfarbe: "pictures turn out better, 15 % faster (maler.ts)", dunkelkammer: "pictures turn out better, 15 % faster (maler.ts)", perspektive: "pictures turn out better (maler.ts)", fliehkraftregler: "belts pull 5 % more (maschine.ts)", waid: "the dye house needs 40 % fewer plants (mode.ts)", harmonie: "the band learns a third faster (musik.ts)", notenschrift: "new players start with part of the band's skill (musik.ts)",
+  heilwasser: "the spring heals 40 % more often (therme.ts)", luftdruck: "better forecasts (wetterwarte.ts)", wolkenkunde: "better forecasts (wetterwarte.ts)", blutkreis: "weakens the belief in bloodletting (entwicklung.ts)", destillieren: "the alchemist can make spirit (alchemie.ts)", schwarzpulver: "the alchemist can make powder for fireworks (alchemie.ts)", porzellan: "the alchemist can make porcelain (alchemie.ts)", dampfdruck: "opens the engine house and era 7",
+};
+const pct = (v: number) => `${v > 1 ? "+" : "−"}${Math.round(Math.abs(v - 1) * 1000) / 10} %`, lever: Record<string, string> = { ...(T.lever as Record<string, string>), nacht: "Risk at night" };
+const row = (h: (typeof MORE)[number]) => `| **${h.short}** | ${h.tier} | ${h.requires.map((r) => HYP.get(r)!.short).join("; ")} | ${[...Object.entries(h.mods ?? {}).map(([k, v]) => (k === "laune" ? "mood +" + v : `${lever[k] ?? k} ${pct(v as number)}`)), ...Object.entries(h.soft ?? {}).map(([g, v]) => `hardships of gate \`${g}\` ${pct(v as number)}`), ...(EXTRA[h.id] ? [EXTRA[h.id]] : [])].join("; ") || "–"} | ${h.when ? whenName(h.when) : "–"} | \`${h.id}\` |`;
+const HEAD = "| Law | Tier | Builds on | Effect | Also needs | id |\n|---|---|---|---|---|---|\n", table = `${HEAD}${MORE.filter((h) => h.truth).map(row).join("\n")}\n\n### Superstitions\n\nWrong, and tests show it; until then people believe them.\n\n| Belief | Builds on | Also needs | id |\n|---|---|---|---|\n${MORE.filter((h) => !h.truth).map((h) => `| **${h.short}** | ${h.requires.map((r) => HYP.get(r)!.short).join("; ")} | ${h.when ? whenName(h.when) : "–"} | \`${h.id}\` |`).join("\n")}\n`;
+const f = new URL("../docs/laws.md", import.meta.url).pathname, old = await Bun.file(f).text(), mark = "<!-- table: tools/laws-table.ts -->\n", next = old.slice(0, old.indexOf(mark) + mark.length) + table;
+if (process.argv.includes("--check")) { console.log(old === next ? "docs/laws.md is up to date" : "docs/laws.md differs: run tools/laws-table.ts"); process.exit(old === next ? 0 : 1); }
+await Bun.write(f, next); console.log(`${MORE.length} entries written`);

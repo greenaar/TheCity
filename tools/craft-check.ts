@@ -1,0 +1,30 @@
+// Checks orchard, pottery and craft quality (server/obst.ts, server/meister.ts): years until the first fruit, picking, preserves, blight and its gate, pots, renown, commissions by name, save.
+// Usage: bun run tools/craft-check.ts
+import "../server/config.ts";
+import { Sim } from "../server/sim.ts";
+import { OBST } from "../server/obst.ts";
+import { MEISTER } from "../server/meister.ts";
+import { PROJECT } from "../server/wissensbaum.ts";
+const log = console.log; console.log = () => {};
+let fails = 0, c = Date.now(); const ok = (x: boolean, what: string) => { log(`  ${x ? "ok" : "FAIL"}: ${what}`); if (!x) fails++; };
+const run = (s: Sim, steps: number, each?: () => void) => { for (let i = 0; i < steps; i++) { s.advance(10, c += 1000); s.outbox.length = 0; each?.(); } };
+const s = new Sim(12); s.initFresh(); run(s, 144); const o = s.obst as any, m = s.meister as any, e = s.entw as any, P = 120; e.pop = () => P; s.reife.people = () => P; const open = (id: string) => e.projectOpen(PROJECT.get(id)) as boolean;
+s.treasury = 9000; const stock = () => s.economy.stock() as Record<string, number>; for (const [g, n] of [["bretter", 900], ["holz", 900], ["stein", 900], ["lehm", 200], ["werkzeug", 20], ["naegel", 900], ["eisen", 60], ["wolle", 100]] as const) s.economy.add(g, n);
+const build = (id: string) => { e.projectVote(id, true); const p = e.projects.find((x: any) => x.id === id); if (p) e.finishProject(p); };
+ok(!open("obstgarten") && !open("toepferei"), "neither orchard without seeds nor pottery without the knowledge"); s.discovered.push("pfropfen", "toepferscheibe"); o.seeds = { apple: 6, pear: 4, plum: 4 }; ok(open("obstgarten") && open("toepferei"), "seeds and the potter's wheel make them possible");
+build("obstgarten"); const b = o.orchard(); ok(!!b, "the orchard is planted"); const at = (d: number) => { s.T = d * 1440 + 10; o.daily(); }; at(10); ok(o.planted === 10 && o.growth() < 0.01, "with saplings"); at(OBST.pick[0]); ok(o.hang === 0 && b.ausbau === undefined, "no fruit in the first autumn");
+at(360 + OBST.pick[0]); const second = o.hang; at(360 * 2 + OBST.pick[0]); const first = o.hang - second; o.hang = 0; at(360 * 5 + OBST.pick[0]); ok(second === 0 && first > 20 && o.hang > first * 1.5 && b.ausbau === 3, `after two years a little (${first.toFixed(0)}), when they are grown up a lot (${o.hang.toFixed(0)})`);
+// picking
+s.T = (360 * 5 + 205) * 1440 + 9 * 60; while (s.isSunday()) s.T += 1440; (s as any).lastDay = s.dayAbs(); s.krank.healAll(); s.stormUntil = 0; const h0 = o.hang; let pickers = 0; run(s, 144 * 3, () => { pickers = Math.max(pickers, s.living().filter((a) => a.task?.kind === "obst" && a.phase === "do").length); }); ok(pickers > 0 && o.picked > 0 && o.hang < h0, `people pick it (${pickers} at once, ${o.picked.toFixed(0)} fruit)`);
+s.economy.add("obst", 400); s.economy.add("keramik", 20); const pots = stock().keramik!; o.preserve(OBST.pick[0] + 5); ok(stock().mus! > 0 && stock().keramik! < pots, "with jars it becomes preserves"); s.economy.take("keramik", stock().keramik!); const mus = stock().mus; o.preserve(OBST.pick[0] + 5); ok(stock().mus === mus, "without jars it does not");
+// blight
+ok(s.reife.level("blight") === 0, "a village without much knowledge is spared the blight"); s.economy.take("kalk", stock().kalk!); o.health = 1; s.god("blight"); const bare = o.health; o.health = 1; s.economy.add("kalk", 20); s.god("blight"); ok(bare < 0.5 && o.health > bare, "lime saves trees from it"); s.god("fruit_year"); ok(o.health === 1 && o.hang > 100, "a fruit year is the other side of it");
+// pottery
+build("toepferei"); const pt = s.living().find((a) => a.info.job === "potter")!; ok(!!m.pottery() && !!pt && s.workplaceFor("potter") === m.pottery().id, "somebody becomes a potter"); const spoil = m.keeps(); s.T = (360 * 5 + 230) * 1440 + 360; while (s.isSunday()) s.T += 1440; (s as any).lastDay = s.dayAbs(); let worked = 0; run(s, 144 * 4, () => { if (pt.task?.kind.startsWith("topf") && pt.phase === "do") worked++; });
+ok(worked > 10 && stock().keramik! >= 2, `and turns pots (${stock().keramik})`); s.economy.add("keramik", 100); ok(m.keeps() < spoil && m.keeps() >= 1 - MEISTER.keep, "in which food keeps longer");
+// renown and commissions
+m.renown = {}; m.order = undefined; const a = s.living().find((x) => x.info.job === "smith")!; s.life.ensure(a).skill = 0.95; const T0 = s.T; let known = 0, famed = 0; for (let d = 1; d < 1500 && !famed; d++) { s.T = T0 + d * 1440; s.life.ensure(a).skill = 0.95; m.daily(); if (!known && m.of(a) >= MEISTER.known) known = d; if (m.of(a) >= MEISTER.famed) famed = d; } ok(known > 150 && famed > known * 1.8, `a very good smith is known after ${known} days, famous after ${famed}`); ok(m.quality("werkzeug") > 1.1 && m.quality("glas") === 1, "which traders pay for"); ok(!m.order, "nobody asks while no town is known");
+(s.nachbarn as any).towns = [{ id: "t0", name: "Testham", side: "east", days: 2, cheap: "korn", dear: "tuch", base: "tuch", until: 0, stance: 0.3, since: 0, trades: 1, people: [], asked: {} }]; m.renown = { [a.info.id]: 0.8 }; s.economy.add("eisen", 20); s.economy.add("holzkohle", 20); m.next = 0; s.krank.healAll(); m.orders(s.dayAbs()); ok(m.order?.who === a.info.id && s.chronicle.some((x) => x.text.includes("Testham") && x.text.includes(a.info.name)), "then a town asks for the smith by name");
+const z = new Sim(1); z.load(JSON.parse(JSON.stringify(s.save()))); ok((z.meister as any).order?.who === a.info.id && z.obst.planted === o.planted && z.economy.stock().keramik === stock().keramik, "saved and loaded"); const co = a.coins, tr = s.treasury, st = (s.nachbarn as any).towns[0].stance; m.orders(m.order.due); ok(!m.order && a.coins > co && s.treasury > tr && (s.nachbarn as any).towns[0].stance > st, "good work pays, and the town remembers it");
+m.next = 0; m.orders(s.dayAbs()); s.die(a, "test"); const L0 = s.chronicle.length; m.orders(s.dayAbs() + 1); ok(!m.order && s.chronicle.length > L0, "an order ends with its maker");
+log(fails ? `${fails} FAILED` : "all ok"); process.exit(fails ? 1 : 0);

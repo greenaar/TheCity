@@ -9,6 +9,8 @@ const en = {
   /** matches the `cause` of an agentDied message that means "left the village" (not died) */
   leftCause: /^moved (away|on)$/i,
   diedMark: (cause: string) => `† ${cause}`,
+  /** the performance display (F3) */
+  perf: (fps: number, js: string, gpu: string, tris: string, calls: number, size: string, scale: number): string => `${fps} frames per second\nscript ${js} ms · graphics ${gpu} ms\n${tris} million triangles · ${calls} draw calls\npicture ${size} (${scale} %)`,
   quality: {
     title: "Graphics quality (reloads the page)",
     label: "Graphics:",
@@ -33,8 +35,8 @@ const en = {
    * Must follow the wording of the intents the server writes in this language.
    */
   gestKeys: [
-    ["skittle|bowls |bowling|rolls a ball", "bowl"], ["danc|ring dance|twirl|spins around", "dance"], ["claps", "clap"], ["fiddle|violin", "fiddle"], ["flute", "flute"], ["drum", "drum"],
-    ["skips rope|skipping rope|jump rope", "skip"], ["marble|flicks", "marbles"], ["hides|hide and seek", "hide"], ["fish|angl", "fish"], ["juggl", "juggle"],
+    ["sets the pins", "setpins"], ["counts the fallen pins", "clap"], ["skittle|bowls |bowling|rolls a ball", "bowl"], ["danc|ring dance|twirl|spins around", "dance"], ["claps", "clap"], ["fiddle|violin", "fiddle"], ["flute", "flute"], ["drum", "drum"],
+    ["on the swing", "swing"], ["skips rope|skipping rope|jump rope", "skip"], ["marble|flicks", "marbles"], ["hides|hide and seek", "hide"], ["fish|angl", "fish"], ["juggl", "juggle"],
     ["preach|sermon", "preach"], ["pray|prayer", "pray"], ["mourn|weeps|cries|at the grave|graveside", "mourn"], ["sings|singing|choir", "sing"],
     ["weeds|plough|plow|harrow|hoes|loosens", "hoe"], ["sows|sowing", "sow"], ["harvest|reaps|mows|cuts (the )?(grain|corn)|sickle|scythe", "reap"],
     ["chops|splits|fells|axe", "chop"], ["saws|planes|hews|carpent", "saw"], ["smith|hammer|horseshoe|anvil", "hammer"],
@@ -60,6 +62,7 @@ const de: typeof en = {
   movedAway: "→ fortgezogen",
   leftCause: /^(weggezogen|weitergezogen)$/,
   diedMark: (cause) => `† ${cause}`,
+  perf: (fps, js, gpu, tris, calls, size, scale) => `${fps} Bilder pro Sekunde\nSkript ${js} ms · Grafik ${gpu} ms\n${tris} Mio. Dreiecke · ${calls} Zeichenaufrufe\nBild ${size} (${scale} %)`,
   quality: {
     title: "Grafikqualität (lädt die Seite neu)",
     label: "Grafik:",
@@ -78,8 +81,8 @@ const de: typeof en = {
   },
   signs: ["Schulhaus", "Kornspeicher", "Gerberei", "Wassermühle", "Badehaus", "Bücherei", "Spital", "Rathaus", "Marktplatz", "Steinbrücke"],
   gestKeys: [
-    ["kegel|kugel", "bowl"], ["tanzt|reigen|dreht sich", "dance"], ["klatscht", "clap"], ["fiedel|geige", "fiddle"], ["flöte", "flute"], ["trommel", "drum"],
-    ["springt seil|seilspring", "skip"], ["murmel|schnippt", "marbles"], ["versteckt", "hide"], ["angel", "fish"], ["jongl", "juggle"],
+    ["stellt die kegel", "setpins"], ["zählt die gefallenen kegel", "clap"], ["kegel|kugel", "bowl"], ["tanzt|reigen|dreht sich", "dance"], ["klatscht", "clap"], ["fiedel|geige", "fiddle"], ["flöte", "flute"], ["trommel", "drum"],
+    ["schaukelt", "swing"], ["springt seil|seilspring", "skip"], ["murmel|schnippt", "marbles"], ["versteckt", "hide"], ["angel", "fish"], ["jongl", "juggle"],
     ["predigt", "preach"], ["betet|gebet", "pray"], ["trauert|weint|am grab", "mourn"], ["singt|chor", "sing"],
     ["jät|pflügt|eggt|hackt (auf|den|das) (feld|acker)|lockert", "hoe"], ["sät ", "sow"], ["ernte|mäht|schneidet korn|sichel", "reap"],
     ["hackt holz|spaltet|fällt|schlägt holz|axt", "chop"], ["sägt|hobelt|zimmert", "saw"], ["schmiede|hämmer|beschlag|amboss", "hammer"],
@@ -101,6 +104,7 @@ const pl: typeof en = {
   movedAway: "→ wyprowadzka",
   leftCause: /^(wyprowadził|wyprowadziła|wyjechał|wyjechała|odszedł|odeszła)$/i,
   diedMark: (cause) => `† ${cause}`,
+  perf: (fps, js, gpu, tris, calls, size, scale) => `${fps} klatek na sekundę\nskrypt ${js} ms · grafika ${gpu} ms\n${tris} mln trójkątów · ${calls} wywołań rysowania\nobraz ${size} (${scale} %)`,
   quality: {
     title: "Jakość grafiki (przeładuje stronę)",
     label: "Grafika:",
@@ -119,8 +123,8 @@ const pl: typeof en = {
   },
   signs: ["Szkoła", "Spichlerz", "Garbarnia", "Młyn wodny", "Łaźnia", "Biblioteka", "Szpital", "Ratusz", "Targ", "Kamienny most"],
   gestKeys: [
-    ["kręgl|toczy kulę", "bowl"], ["tańcz|taniec|kręci się", "dance"], ["klaszcz", "clap"], ["skrzypc|fidel", "fiddle"], ["flet", "flute"], ["bęben|bębn", "drum"],
-    ["skacze na skakance|skakank", "skip"], ["kulki|kulkę|strzela", "marbles"], ["chowa|w chowanego", "hide"], ["ryb|wędk", "fish"], ["żongl", "juggle"],
+    ["stawia kręgle", "setpins"], ["liczy przewrócone kręgle", "clap"], ["kręgl|toczy kulę", "bowl"], ["tańcz|taniec|kręci się", "dance"], ["klaszcz", "clap"], ["skrzypc|fidel", "fiddle"], ["flet", "flute"], ["bęben|bębn", "drum"],
+    ["huśta", "swing"], ["skacze na skakance|skakank", "skip"], ["kulki|kulkę|strzela", "marbles"], ["chowa|w chowanego", "hide"], ["ryb|wędk", "fish"], ["żongl", "juggle"],
     ["kazanie|przemawia", "preach"], ["modli|modlitw", "pray"], ["opłakuje|płacze|łka|przy grobie|nad grobem", "mourn"], ["śpiewa|śpiew|chór", "sing"],
     ["pieli|orze|bronu|motyk|rozluźnia", "hoe"], ["sieje|siew", "sow"], ["żniwa|żnie|kosi|sierp|kosa", "reap"],
     ["rąbie|rozłupuje|ścina|siekier", "chop"], ["piłuje|strugu|cieśl", "saw"], ["kowal|młot|podkow|kowadł", "hammer"],

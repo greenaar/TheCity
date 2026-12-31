@@ -1,0 +1,55 @@
+// Texts of the orchard (server/obst.ts), per language.
+import type { FruitKind } from "../../shared/protocol.ts";
+import { tx } from "../../shared/i18n.ts";
+const en = {
+  fruit: { apple: "apple", pear: "pear", cherry: "cherry", plum: "plum", quince: "quince", walnut: "walnut" } as Record<FruitKind, string>,
+  planted: (n: number, kinds: string[], grafted: boolean): string => `The new orchard has ${n} young trees (${kinds.join(", ")}), thin as walking sticks. ${grafted ? "All of them are grafted." : "They are grown from seed, so nobody knows how the fruit will taste."} Whoever planted them knows: the children will pick it.`,
+  graft: "In the orchard good twigs are grafted onto the wild trunks. From now on every tree bears what it promises.",
+  more: (n: number, kinds: string[]): string => `New in the orchard this spring: ${n === 1 ? "one sapling" : `${n} saplings`} (${kinds.join(", ")}).`,
+  enough: (n: number): string => `${n} seeds of fruit trees lie in a clay jar at the council. That would be enough for an orchard.`,
+  seedWalk: "walks to the forest edge to look for wild fruit trees", seedDo: "collects pips and stones under wild fruit trees", seedMem: (f: string): string => `Found a wild ${f} tree and brought the seeds home.`,
+  wild: (a: string, f: string): string => `${a} finds a wild ${f} tree at the forest edge and brings the seeds home in a knotted handkerchief.`,
+  place: (a: string, f: string, n: number): string => `At the new place ${a} comes across an old wild ${f} tree. ${n === 1 ? "One good seed goes" : `${n} good seeds go`} into the pocket.`,
+  bought: (w: string, f: string, n: number, c: number): string => `${w} has fruit tree seeds along, wrapped in damp moss. The village buys ${n} (${f}) for ${c} coins.`,
+  firstFruit: "After years of waiting the orchard bears for the first time. Everybody gets one apple, cut into slices.",
+  preserves: "It smells of plum jam and cider everywhere. Jar after jar goes into the cellars.",
+  walk: "goes to the orchard", pick: "picks fruit in the orchard",
+  blight: (l: boolean): string => l ? "Brown spots on the leaves in the orchard: fruit blight. The trunks are washed with lime at once, and most of the trees pull through." : "Brown spots on the leaves in the orchard: fruit blight. Nobody has lime to spare, and branch after branch dries up.",
+  hedgeBlight: "A blight goes through gardens and hedges. A good part of the berries and vegetables rots.",
+  plenty: "The branches in the orchard bend down to the ground, props have to be set under them. What a fruit year!", hedges: "Wild apples, plums and berries hang thick in the hedges this year. Everybody comes home with full baskets.",
+};
+const de: typeof en = {
+  fruit: { apple: "Apfel", pear: "Birne", cherry: "Kirsche", plum: "Pflaume", quince: "Quitte", walnut: "Walnuss" },
+  planted: (n, kinds, grafted) => `Im neuen Obstgarten stehen ${n} junge Bäume (${kinds.join(", ")}), dünn wie Spazierstöcke. ${grafted ? "Alle sind veredelt." : "Sie sind aus Samen gezogen, und niemand weiß, wie das Obst schmecken wird."} Wer sie gepflanzt hat, weiß: Ernten werden die Kinder.`,
+  graft: "Im Obstgarten werden gute Reiser auf die wilden Stämme gepfropft. Von nun an trägt jeder Baum, was er verspricht.",
+  more: (n, kinds) => `Neu im Obstgarten in diesem Frühjahr: ${n === 1 ? "ein Setzling" : `${n} Setzlinge`} (${kinds.join(", ")}).`,
+  enough: (n) => `${n} Samen von Obstbäumen liegen beim Rat in einem Tonkrug. Das würde für einen Obstgarten reichen.`,
+  seedWalk: "geht an den Waldrand und sucht wilde Obstbäume", seedDo: "sammelt Kerne unter wilden Obstbäumen", seedMem: (f) => `Habe einen wilden Obstbaum gefunden (${f}) und die Kerne heimgebracht.`,
+  wild: (a, f) => `${a} findet am Waldrand einen wilden Obstbaum (${f}) und bringt die Kerne im verknoteten Taschentuch heim.`,
+  place: (a, f, n) => `Am neuen Ort stößt ${a} auf einen alten wilden Obstbaum (${f}). ${n === 1 ? "Ein guter Kern wandert" : `${n} gute Kerne wandern`} in die Tasche.`,
+  bought: (w, f, n, c) => `${w} hat Samen von Obstbäumen dabei, in feuchtes Moos gewickelt. Das Dorf kauft ${n} Stück (${f}) für ${c} Taler.`,
+  firstFruit: "Nach Jahren des Wartens trägt der Obstgarten zum ersten Mal. Für alle reicht es zu einem Apfel in Schnitzen.",
+  preserves: "Überall riecht es nach Pflaumenmus und Most. Krug um Krug wandert in die Keller.",
+  walk: "geht in den Obstgarten", pick: "pflückt Obst im Obstgarten",
+  blight: (l) => l ? "Braune Flecken auf den Blättern im Obstgarten: Obstfäule. Die Stämme werden sofort gekalkt, und die meisten Bäume kommen durch." : "Braune Flecken auf den Blättern im Obstgarten: Obstfäule. Kalk ist keiner übrig, und Ast um Ast verdorrt.",
+  hedgeBlight: "Eine Fäule geht durch Gärten und Hecken. Ein guter Teil der Beeren und des Gemüses verdirbt.",
+  plenty: "Im Obstgarten hängen die Äste bis auf den Boden und müssen gestützt werden. Was für ein Obstjahr!", hedges: "Wildäpfel, Pflaumen und Beeren hängen dieses Jahr dicht in den Hecken. Alle kommen mit vollen Körben heim.",
+};
+const pl: typeof en = {
+  fruit: { apple: "jabłoń", pear: "grusza", cherry: "czereśnia", plum: "śliwa", quince: "pigwa", walnut: "orzech włoski" },
+  planted: (n, kinds, grafted) => `W nowym sadzie rosną młode drzewka, cienkie jak laski (${n}): ${kinds.join(", ")}. ${grafted ? "Wszystkie są szczepione." : "Wyrosły z nasion i nikt nie wie, jak będą smakować owoce."} Kto je sadził, wie: zbierać będą dzieci.`,
+  graft: "W sadzie szczepi się dobre pędy na dzikich pniach. Odtąd każde drzewo daje to, co obiecuje.",
+  more: (n, kinds) => `Nowe sadzonki w sadzie tej wiosny (${n}): ${kinds.join(", ")}.`,
+  enough: (n) => `W glinianym dzbanie u rady leżą nasiona drzew owocowych (${n}). To wystarczyłoby na sad.`,
+  seedWalk: "idzie na skraj lasu szukać dzikich drzew owocowych", seedDo: "zbiera pestki pod dzikimi drzewami owocowymi", seedMem: (f) => `Znalezione dzikie drzewo owocowe (${f}), nasiona są już w domu.`,
+  wild: (a, f) => `${a} znajduje na skraju lasu dzikie drzewo owocowe (${f}) i przynosi nasiona do domu w zawiązanej chustce.`,
+  place: (a, f, n) => `W nowym miejscu ${a} trafia na stare dzikie drzewo owocowe (${f}). Do kieszeni wędrują dobre nasiona (${n}).`,
+  bought: (w, f, n, c) => `${w} ma ze sobą nasiona drzew owocowych, owinięte w wilgotny mech. Wieś kupuje ${n} szt. (${f}) za ${c} talarów.`,
+  firstFruit: "Po latach czekania sad rodzi po raz pierwszy. Dla każdego starcza po kawałku jabłka.",
+  preserves: "Wszędzie pachnie powidłami i cydrem. Dzban za dzbanem trafia do piwnic.",
+  walk: "idzie do sadu", pick: "zbiera owoce w sadzie",
+  blight: (l) => l ? "Brązowe plamy na liściach w sadzie: zaraza. Pnie od razu pobielono wapnem i większość drzew przetrwa." : "Brązowe plamy na liściach w sadzie: zaraza. Wapna brakuje i gałąź za gałęzią usycha.",
+  hedgeBlight: "Zaraza idzie przez ogrody i żywopłoty. Spora część jagód i warzyw gnije.",
+  plenty: "W sadzie gałęzie uginają się do ziemi i trzeba je podpierać. Cóż za rok na owoce!", hedges: "W tym roku w żywopłotach gęsto od dzikich jabłek, śliwek i jagód. Wszyscy wracają z pełnymi koszami.",
+};
+export const T = tx({ en, de, pl });

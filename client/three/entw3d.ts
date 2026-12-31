@@ -3,12 +3,14 @@
 //   • lanterns: lantern posts along the paved streets; glowing heads + a small pool of point lights at night
 //   • town wall: a ring wall with towers and gates around the town (low and unfinished while it is built)
 //   • market place: market stalls with coloured awnings around the plaza
-//   • stone bridge: stone parapets and an arch under every road bridge
 //   • caravan: covered wagons next to the market while traders are in the village
 // Static parts are rebuilt only when their key changes (cheap per frame).
+import { KIT } from "./animals.ts";
 import * as THREE from "three";
+import { tiled } from "./tiles.ts"; // [Performance]
+/** the underside of a paving stone is never seen */
+const noBottom = (g: THREE.CylinderGeometry) => { const b = g.groups[2]!; g.setIndex([...(g.index!.array as Uint16Array)].slice(0, b.start)); g.clearGroups(); return g; };
 import type { Building, EntwView, WorldMap } from "../../shared/protocol.ts";
-import type { Bridge } from "./terrain3d.ts";
 import { Deco, R_FLAG, flagU } from "./models/civic.ts"; // [Visuals2] village flags on the market place
 
 const LIGHTS = 4;
@@ -28,7 +30,7 @@ export class EntwFx {
   private parts: Record<string, { key: string; obj?: THREE.Object3D }> = {};
   private lanternHeads: THREE.Vector3[] = [];
   private headMat = new THREE.MeshStandardMaterial({ color: 0x40362a, emissive: 0xffb050, emissiveIntensity: 0 });
-  private lights: THREE.PointLight[] = [];
+  private lights: THREE.PointLight[] = []; private tint = 0;
   private halos?: THREE.InstancedMesh;
   private tex = haloTex();
 
@@ -38,6 +40,7 @@ export class EntwFx {
     scene.add(this.g);
   }
 
+  private roadMap?: WorldMap; private roadAt = -9; private roadN = 0;
   private part(name: string, key: string, make: () => THREE.Object3D | undefined) {
     const p = (this.parts[name] ??= { key: "" });
     if (p.key === key) return;
@@ -47,30 +50,30 @@ export class EntwFx {
     if (p.obj) { p.obj.traverse((o) => { o.userData.dramaFx = true; }); this.g.add(p.obj); }
   }
 
-  update(map: WorldMap | undefined, bridges: Bridge[] | undefined, buildings: Building[], v: EntwView | undefined, night: number, t: number) {
+  update(map: WorldMap | undefined, buildings: Building[], v: EntwView | undefined, night: number, t: number, /** [Gas light] share of the lamps that burn gas */ gas = 0) {
     const fx = v?.fx;
     flagU.uFlagT.value = t; // [Visuals2] wind clock of the civic flags
     if (!map || !fx) { this.g.visible = false; return; }
     this.g.visible = true;
     const ck = `${fx.cx},${fx.cy},${fx.R}`;
-    const roadN = map.terrain.reduce((n, x) => n + (x === "road" || x === "plaza" ? 1 : 0), 0);
+    if (map !== this.roadMap || t - this.roadAt > 2) { this.roadMap = map; this.roadAt = t; this.roadN = map.terrain.reduce((n, x) => n + (x === "road" || x === "plaza" ? 1 : 0), 0); } const roadN = this.roadN; // [Performance] not in every frame
     this.part("paved", fx.paved ? `${ck}|${roadN}` : "", () => (fx.paved ? this.paving(map, fx.cx, fx.cy, fx.R + 3) : undefined));
-    this.part("lanterns", fx.lanterns ? `${ck}|${roadN}` : "", () => (fx.lanterns ? this.lanterns(map, fx.cx, fx.cy, fx.R + 1) : undefined));
+    const has = fx.lanterns || gas > 0; this.part("lanterns", has ? `${ck}|${roadN}` : "", () => (has ? this.lanterns(map, fx.cx, fx.cy, fx.R + 1) : undefined));
     this.part("wall", fx.wall ? `${ck}|${fx.wallDone}|${roadN}` : "", () => (fx.wall ? this.wall(map, fx.cx, fx.cy, fx.R, fx.wallDone) : undefined));
     const plaza = buildings.find((b) => b.kind === "market");
     this.part("market", fx.market && plaza ? `${plaza.id}|${roadN}` : "", () => (fx.market ? this.stalls(map, fx.cx, fx.cy) : undefined));
-    this.part("bridge", fx.bridge && bridges?.length ? `${bridges.length}` : "", () => (fx.bridge && bridges ? this.stoneBridges(bridges) : undefined));
     this.part("wagons", fx.wagons && plaza ? `${fx.wagons}|${plaza.id}` : "", () => (fx.wagons && plaza ? this.wagons(plaza, fx.wagons) : undefined));
     // lantern glow at night: heads emit, a few real lights near the camera-independent centre
     const glow = Math.max(0, Math.min(1, (night - 0.25) * 2));
-    const lit = fx.lit ?? 1; // [Money] without upkeep the tallow runs out: fewer lanterns burn
-    this.headMat.emissiveIntensity = fx.lanterns ? glow * 2.2 * lit : 0;
-    if (this.halos) { (this.halos.material as THREE.MeshBasicMaterial).opacity = fx.lanterns ? glow * 0.7 * lit : 0; this.halos.visible = fx.lanterns && glow > 0.02; }
+    const lit = Math.max(fx.lanterns ? fx.lit ?? 1 : 0, gas), G = 1 + gas * 0.7; { const c = gas > 0.3 ? 0xf4f2c4 : 0xffb050; if (this.tint !== c) { this.tint = c; this.headMat.emissive.setHex(c); for (const l of this.lights) { l.color.setHex(gas > 0.3 ? 0xfff0c0 : 0xffb45a); l.distance = gas > 0.3 ? 9 : 6; } } } // [Gas light] the same posts, brighter and whiter
+    // [Money] without upkeep the tallow runs out: fewer lanterns burn
+    this.headMat.emissiveIntensity = has ? glow * 2.2 * lit * G : 0;
+    if (this.halos) { (this.halos.material as THREE.MeshBasicMaterial).opacity = has ? Math.min(1, glow * 0.7 * lit * G) : 0; this.halos.visible = has && glow > 0.02; }
     for (let i = 0; i < LIGHTS; i++) {
-      const l = this.lights[i]!, h = fx.lanterns ? this.lanternHeads[Math.floor((i / LIGHTS) * this.lanternHeads.length)] : undefined;
+      const l = this.lights[i]!, h = has ? this.lanternHeads[Math.floor((i / LIGHTS) * this.lanternHeads.length)] : undefined;
       if (!h || glow <= 0) { l.intensity = 0; continue; }
       l.position.copy(h);
-      l.intensity = (i / LIGHTS < lit ? 2.2 : 0) * glow * (0.9 + Math.sin(t * 7 + i * 1.7) * 0.06);
+      l.intensity = (i / LIGHTS < lit ? 2.2 * G : 0) * glow * (0.9 + Math.sin(t * 7 + i * 1.7) * 0.06);
     }
   }
 
@@ -87,7 +90,7 @@ export class EntwFx {
     if (!tiles.length) return undefined;
     // [Visuals2] 4×4 small, darker, slightly domed setts with joints (the old 3×3 light slabs read as loose plates)
     const per = 16;
-    const geo = new THREE.CylinderGeometry(0.128, 0.138, 0.028, 6);
+    const geo = noBottom(new THREE.CylinderGeometry(0.128, 0.138, 0.028, 6));
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 });
     const im = new THREE.InstancedMesh(geo, mat, tiles.length * per);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3();
@@ -105,7 +108,7 @@ export class EntwFx {
     }
     im.receiveShadow = true;
     im.instanceMatrix.needsUpdate = true;
-    return im;
+    return tiled(im);
   }
 
   // ------------------------------------------------------------ lanterns
@@ -233,37 +236,12 @@ export class EntwFx {
     return grp;
   }
 
-  // ------------------------------------------------------------ stone bridge
-  private stoneBridges(bridges: Bridge[]) {
-    const grp = new THREE.Group();
-    const stone = new THREE.MeshStandardMaterial({ color: 0xb0a490, roughness: 0.95 });
-    for (const b of bridges) {
-      const along = b.axis === "x";
-      const len = along ? b.x1 - b.x0 : b.z1 - b.z0;
-      const mx = (b.x0 + b.x1) / 2, mz = (b.z0 + b.z1) / 2;
-      for (const side of [-1, 1]) {
-        const p = new THREE.Mesh(new THREE.BoxGeometry(along ? len : 0.08, 0.16, along ? 0.08 : len), stone);
-        p.position.set(along ? mx : b.x0 + (side < 0 ? 0 : b.x1 - b.x0), b.deckY + 0.08, along ? b.z0 + (side < 0 ? 0 : b.z1 - b.z0) : mz);
-        p.castShadow = true; grp.add(p);
-      }
-      // arch: a half torus under the deck
-      const arch = new THREE.Mesh(new THREE.TorusGeometry(len * 0.38, 0.09, 6, 16, Math.PI), stone);
-      arch.position.set(mx, b.deckY - 0.1 - len * 0.38, mz);
-      arch.rotation.y = along ? 0 : Math.PI / 2;
-      arch.scale.set(1, 1, along ? (b.z1 - b.z0) * 4 : (b.x1 - b.x0) * 4);
-      grp.add(arch);
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(along ? len : b.x1 - b.x0, 0.05, along ? b.z1 - b.z0 : len), stone);
-      deck.position.set(mx, b.deckY + 0.005, mz); deck.receiveShadow = true; grp.add(deck);
-    }
-    return grp;
-  }
-
   // ------------------------------------------------------------ caravan
   private wagons(market: Building, n: number) {
     const grp = new THREE.Group();
     const wood = new THREE.MeshStandardMaterial({ color: 0x6a4a2e, roughness: 0.9 });
     const canvas = new THREE.MeshStandardMaterial({ color: 0xe8dcc0, roughness: 0.95, side: THREE.DoubleSide });
-    const horse = new THREE.MeshStandardMaterial({ color: 0x6a4a32, roughness: 0.9 });
+    const horse = new THREE.MeshStandardMaterial({ color: 0x9a6a44, roughness: 0.9, vertexColors: true }), pony = KIT.horse(); // the same horse as everywhere (animals.ts), standing
     const d = market.door;
     for (let i = 0; i < n; i++) {
       const a = (i / Math.max(1, n)) * Math.PI * 0.9 - 0.4;
@@ -279,9 +257,7 @@ export class EntwFx {
         wh.rotation.z = Math.PI / 2; wh.position.set(sx, 0.11, sz); w.add(wh);
       }
       const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.4), wood); shaft.position.set(0, 0.15, 0.55); w.add(shaft);
-      const hb = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.36), horse); hb.position.set(0, 0.28, 0.85); w.add(hb);
-      const hh = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 0.14), horse); hh.position.set(0, 0.4, 1.05); hh.rotation.x = -0.5; w.add(hh);
-      for (const sx of [-0.05, 0.05]) for (const sz of [0.72, 0.98]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.2, 0.035), horse); l.position.set(sx, 0.1, sz); w.add(l); }
+      const hb = new THREE.Mesh(pony, horse); hb.position.z = 0.92; hb.scale.setScalar(0.8); w.add(hb);
       w.traverse((o) => { o.castShadow = true; });
       grp.add(w);
     }

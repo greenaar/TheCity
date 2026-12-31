@@ -343,7 +343,8 @@ export function buildHouse(c: HouseCtx, b: Building, W: number, D: number) {
   const r2 = rng(strSeed(b.id + "|gebaeude"));     // [Building] new decisions; keeps the old seed sequence intact
   const tier = L.tier;
   const level = THREE.MathUtils.clamp(b.stufe ?? tier + 1, 1, 4);
-  const cond = THREE.MathUtils.clamp(L.condition ?? 0.85, 0, 1);
+  const empty = b.abandoned !== undefined; // [Abandoned]
+  const cond = THREE.MathUtils.clamp(empty ? Math.min(0.33, L.condition) : L.condition ?? 0.85, 0, 1);
   const paint = L.paint ?? 0;
   const dirt = THREE.MathUtils.clamp((0.85 - cond) / 0.7, 0, 1);       // 0 clean … 1 grimy
   const moss = THREE.MathUtils.clamp((0.62 - cond) / 0.45, 0, 1);      // roof moss
@@ -394,16 +395,17 @@ export function buildHouse(c: HouseCtx, b: Building, W: number, D: number) {
     if (!L.roof) { roofKey = r2() < 0.3 ? "shingle" : "thatch"; roofCol = roofKey === "thatch" ? pick(r2, THATCH) : pick(r2, SHINGLE); }
     shutterCol = shutterCol ?? 0x6b5038;
     nFront = Math.min(nFront, 2); nUp = 2;
-  } else if (level >= 3 && roofKey === "thatch") { roofKey = "roof"; roofCol = pick(r2, TILE); }
+  } else if (level === 2 && !L.roof) { roofKey = "shingle"; roofCol = pick(r2, SHINGLE); } // [Materials] wood and stone: stone ground floor, wooden shingles
+  else if (level >= 3 && roofKey !== "roof" && L.roof !== "schiefer") { roofKey = "roof"; roofCol = pick(r2, TILE); } // stone and clay tile
   if (level === 4) { if (shape === "schlepp") shape = "walm"; nFront = 3; nUp = Math.max(3, nUp); }
   const hutWalls = level === 1;
   // wall materials per storey
   const brickInfill = level === 2 && timberYes && r2() < 0.22;
-  const groundKind: "loam" | "plaster" | "stone" | "ashlar" | "brick" = hutWalls ? "loam"
-    : level === 2 ? (stoneGround ? "stone" : "plaster")
-    : level === 3 ? wpick(r2, [["ashlar", 5], ["brick", 2.5], ["plaster", 2], ["stone", stoneGround ? 1.5 : 0]])
+  const groundKind: "loam" | "stone" | "ashlar" | "brick" = hutWalls ? "loam"
+    : level === 2 ? "stone"
+    : level === 3 ? wpick(r2, [["ashlar", 6], ["stone", stoneGround ? 3 : 1.5]])
     : wpick(r2, [["ashlar", 6], ["brick", 4]]);
-  const upperTimber = level === 2 ? timberYes : level === 3 ? timberYes && r2() < 0.45 : false;
+  const upperTimber = level === 2 ? timberYes : false;
   const upperBrick = level === 4 && r2() < 0.35;
   const stucco = pick(r2, STUCCO), sand = pick(r2, SANDSTONE), brickCol = pick(r2, BRICK);
   const erker = (level === 2 && floors === 2 && timberYes && r2() < 0.45) || (level === 3 && r2() < 0.35);
@@ -431,7 +433,8 @@ export function buildHouse(c: HouseCtx, b: Building, W: number, D: number) {
   const f1r = r(), f2r = r();
   const f1 = level === 1 ? 0.56 + f1r * 0.08 : level === 2 ? 0.6 + f1r * 0.14 : 0.7 + f1r * 0.06, f2 = level === 2 ? 0.5 + f2r * 0.1 : 0.6 + f2r * 0.04;
   const base = level >= 3 ? 0.14 : 0.1;
-  const winW = level === 1 ? 0.13 : level === 4 ? 0.15 : 0.17, winH = level === 1 ? 0.16 : level === 2 ? 0.22 : 0.26;
+  const wide = L.extras?.includes("fenster") ? 1.28 : 1; // [Homes] bigger windows
+  const winW = (level === 1 ? 0.13 : level === 4 ? 0.15 : 0.17) * wide, winH = level === 1 ? 0.16 : level === 2 ? 0.22 : 0.26;
   const st: Style = {
     timber: upperTimber, timberCol, frameCol: level >= 3 ? 0xf6efe0 : mix(0xf1e6cc, 0x9a9080, dirt * 0.5),
     shutterCol, flowerBoxes: false, litChance: 0.72, rnd: r, pattern, doorCol, broken: cond < 0.42,
@@ -440,8 +443,9 @@ export function buildHouse(c: HouseCtx, b: Building, W: number, D: number) {
     surround: level >= 3 && !upperTimber ? stucco : null, keystone: level >= 3 && !upperTimber,
     hut: hutWalls,
   };
-  if (hutWalls) Object.assign(st, { timber: false, frameCol: mix(0x6b5038, 0x4a4038, dirt * 0.5), litChance: 0.6 });
-  const flowers = !!L.flowers;
+  if (empty) st.litChance = 0;
+  if (hutWalls) Object.assign(st, { timber: false, frameCol: mix(0x6b5038, 0x4a4038, dirt * 0.5), litChance: empty ? 0 : 0.6 });
+  const flowers = !!L.flowers && !empty;
   const sideFree = (sx: number) => !annexSide.has(sx);
 
   // ---- annex placement (big ones go to the sides, preferred side first)
@@ -460,19 +464,18 @@ export function buildHouse(c: HouseCtx, b: Building, W: number, D: number) {
     : groundKind === "ashlar" ? mix(sand, 0x8a8478, dirt * 0.4)
     : groundKind === "brick" ? mix(brickCol, 0x5a4a40, dirt * 0.4)
     : brickInfill ? mix(brickCol, 0x5a4a40, dirt * 0.4) : plaster;
-  kit.add(gKey === "plaster" && brickInfill ? "brick" : gKey, box(wallW, f1, wallD, 0.015), { pos: [0, base + f1 / 2, cz], color: gCol });
+  kit.add(gKey, box(wallW, f1, wallD, 0.015), { pos: [0, base + f1 / 2, cz], color: gCol });
   const F = boxFaces(wallW, wallD, base, 0, cz);
   const gs: Style = {
-    ...st, timber: groundKind === "plaster" && level === 2 ? st.timber || false : false,
-    surround: level >= 3 ? (groundKind === "plaster" ? stucco : null) : null,
+    ...st, timber: false,
+    surround: null,
     sill: level >= 3 ? "stone" : st.sill,
   };
-  if (level === 2 && groundKind === "plaster") gs.timber = timberYes;
   const oneFloor = floors === 1;
   const frontDoors = level === 4 ? [-wallW * 0.3, wallW * 0.3] : [0];
   const doorOpts: DoorOpts = level === 1 ? { w: 0.24, h: 0.44, frameKey: "wood", steps: 1 }
     : level === 2 ? { steps: 1, transom: r2() < 0.4 }
-    : level === 3 ? { steps: 2, arch: groundKind !== "plaster" || r2() < 0.5, frameKey: groundKind === "brick" ? "brick" : "ashlar", frame: groundKind === "brick" ? mix(brickCol, 0x000000, 0.15) : mix(sand, 0xffffff, 0.2), canopy: r2() < 0.5, canopyKey: roofKey === "slate" ? "slate" : "roof", canopyCol: roofCol, lantern: true }
+    : level === 3 ? { steps: 2, arch: true, frameKey: groundKind === "brick" ? "brick" : "ashlar", frame: groundKind === "brick" ? mix(brickCol, 0x000000, 0.15) : mix(sand, 0xffffff, 0.2), canopy: r2() < 0.5, canopyKey: roofKey === "slate" ? "slate" : "roof", canopyCol: roofCol, lantern: true }
     : { steps: 2, transom: true, frameKey: "ashlar", frame: mix(sand, 0xffffff, 0.25), lantern: true };
   storey(kit, F.front, wallW, f1, gs, level === 4 ? 3 : nFront, { doors: frontDoors, doorOpts, flowers: flowers && (oneFloor || level >= 3), rnd: r });
   storey(kit, F.back, wallW, f1, { ...gs, broken: false }, backExt ? 0 : nBack, { rnd: r, doors: level === 4 && r2() < 0.5 ? [wallW * 0.25] : [], doorOpts: { steps: 1 } });
@@ -483,7 +486,7 @@ export function buildHouse(c: HouseCtx, b: Building, W: number, D: number) {
   const groundTop = eave;
   let bodyW = wallW;
   const bandCol = mix(sand, 0xfaf4e8, 0.3);
-  if (level >= 3 && groundKind !== "plaster") quoins(kit, wallW, wallD, cz, base, groundTop - 0.02, "ashlar", mix(sand, 0xffffff, 0.15));
+  if (level >= 3) quoins(kit, wallW, wallD, cz, base, groundTop - 0.02, "ashlar", mix(sand, 0xffffff, 0.15));
   // ---- upper storeys
   for (let k = 2; k <= floors; k++) {
     const fh = k === 2 ? f2 : f2 * 0.95;
@@ -525,7 +528,7 @@ export function buildHouse(c: HouseCtx, b: Building, W: number, D: number) {
   const backDrop = backExt ? Math.min(eave - 0.42, 0.3 + (floors >= 2 ? f2 : 0)) : 0;
   if (backExt) {
     const hb = eave - backDrop - base;
-    kit.add(gKey === "plaster" && brickInfill ? "brick" : gKey, box(bodyW, hb, backExt + 0.02, 0.015), { pos: [0, base + hb / 2, cz - wallD / 2 - backExt / 2], color: gCol });
+    kit.add(gKey, box(bodyW, hb, backExt + 0.02, 0.015), { pos: [0, base + hb / 2, cz - wallD / 2 - backExt / 2], color: gCol });
     const FB = boxFaces(bodyW, backExt, base, 0, cz - wallD / 2 - backExt / 2);
     storey(kit, FB.back, bodyW, Math.max(0.3, hb), { ...gs, broken: false }, 1, { rnd: r });
   }
@@ -662,6 +665,10 @@ export function buildHouse(c: HouseCtx, b: Building, W: number, D: number) {
   else if (chimneyPos === "mid") chimAt(0);
   else { chimAt(-0.3); chimAt(0.3); }
 
+  // [Homes] a stovepipe with a hood; a tarpaulin over the hole, held down with bricks, and a bucket by the door
+  if (L.extras?.includes("ofen")) { const p = new THREE.Vector3(len * 0.16, 0, roof.zr + 0.16).applyMatrix4(rframe), y = roof.yAt(roof.zr + 0.16); kit.add("metal", cyl(0.028, 0.028, 0.36, 10), { pos: [p.x, y + 0.14, p.z], color: 0x55585e }); kit.add("metal", new THREE.ConeGeometry(0.055, 0.04, 10), { pos: [p.x, y + 0.36, p.z], color: 0x44474c }); }
+  if (L.leak) { const z = roof.zr + (span / 2 - roof.zr) * 0.5, y0 = roof.yAt(z - 0.12), y1 = roof.yAt(z + 0.12), tilt = Math.atan2(y0 - y1, 0.24); kit.add("cloth", box(0.42, 0.02, 0.34), { pos: [-len * 0.12, (y0 + y1) / 2 + 0.035, z], rot: [tilt, 0, 0.05], color: 0x3a6a9a, matrix: rframe }); for (const [u, w] of [[-0.17, -0.1], [0.16, -0.09], [-0.02, 0.11]] as const) kit.add("brick", box(0.08, 0.04, 0.05), { pos: [-len * 0.12 + u, (y0 + y1) / 2 + 0.065 - w * Math.tan(tilt), z + w], rot: [tilt, 0.3, 0], color: 0xb0604a, matrix: rframe }); kit.add("metal", cyl(0.06, 0.045, 0.1, 12), { pos: [wallW / 2 - 0.12, 0.05, cz + wallD / 2 + 0.16], color: 0x9aa0a6 }); }
+
   // ---- annexes
   for (const [sx, a] of annexSide) annex(c, a, sx, wallW, wallD, cz, groundTop, roofKey, roofCol, plaster, timberCol, st, dirt, r);
   // woodpile against the back wall, bake oven in the back yard
@@ -723,9 +730,28 @@ export function buildHouse(c: HouseCtx, b: Building, W: number, D: number) {
     if (sideFree(1)) run(xR, backZ + 0.05, xR, zb);
   }
 
+  // ---- [Abandoned] boards across door and windows, holes in the roof, weeds as high as the sills, a cold chimney
+  if (empty) {
+    c.chimneys.length = 0;
+    const board = (x: number, y: number, len: number, rot: number) => kit.add("planks", box(len, 0.045, 0.015), { pos: [x, y, 0.06], rot: [0, 0, rot], color: 0x7d7466, matrix: F.front });
+    for (const x of frontDoors) { board(x, 0.32, 0.42, 0.42); board(x, 0.3, 0.42, -0.38); }
+    for (const x of [-wallW * 0.32, wallW * 0.32]) { board(x, f1 * 0.62, 0.32, 0.12); board(x, f1 * 0.48, 0.3, -0.16); }
+    const [ez, ey] = roof.E.f, a = roof.slopeAng.front;
+    for (let i = 0; i < 4; i++) {
+      const t = 0.22 + (i % 2) * 0.34, x = (i - 1.5) * len * 0.2, z = ez + (roof.zr - ez) * t, y = ey + (roof.ridgeY - ey) * t + 0.014;
+      kit.add("paint", box(0.13 + (i % 3) * 0.05, 0.02, 0.13), { pos: [x, y, z], rot: [a, 0, 0.06 * i], color: 0x14110d, matrix: rframe });
+      kit.add("timber", box(0.02, 0.03, 0.17), { pos: [x, y + 0.012, z], rot: [a, 0, 0], color: 0x4a3c2e, matrix: rframe });
+    }
+    for (let i = 0; i < 34; i++) {
+      const side = i % 4, u = ((i * 0.618) % 1 - 0.5), x = side < 2 ? u * wallW : (side === 2 ? -1 : 1) * (wallW / 2 + 0.1), z = side < 2 ? cz + (side ? -1 : 1) * (wallD / 2 + 0.1) : cz + u * wallD, h = 0.16 + ((i * 7) % 5) * 0.05;
+      if (side === 0 && frontDoors.some((d) => Math.abs(d - x) < 0.1)) continue;
+      kit.add("foliage", new THREE.ConeGeometry(0.05, h, 5), { pos: [x, h / 2, z], rot: [((i % 3) - 1) * 0.12, i, ((i % 5) - 2) * 0.08], color: [0x6f8a44, 0x5e7a3a, 0x8a8f50][i % 3]! });
+    }
+  }
+
   // ---- guild signs, decorations, work in progress
   const sx = preferSide;
-  if (L.sign) sign(c, F.front, L.sign, level === 4 ? 0 : -sx * 0.45, groundTop - base - 0.06);
+  if (L.sign && !empty) sign(c, F.front, L.sign, level === 4 ? 0 : -sx * 0.45, groundTop - base - 0.06);
   const deco = new Set((L.deco ?? []).map((d) => d.kind));
   const dx = frontDoors[0]!;
   if (deco.has("trauer")) {
@@ -970,6 +996,15 @@ function sign(c: HouseCtx, F: THREE.Matrix4, kind: string, x: number, y: number)
   M(box(0.008, 0.05, 0.008), "metal", iron, [x, y - 0.03, 0.27]);
   const sy = y - 0.13, sz = 0.27;
   switch (kind) {
+    // [Town] specialist shops
+    case "apothecary": M(cyl(0.028, 0.04, 0.09, 9), "paint", 0x3f8a6a, [x, sy, sz]); M(cyl(0.018, 0.018, 0.03, 8), "paint", 0xe8dcc0, [x, sy + 0.06, sz]); break;
+    case "bookbinder": M(box(0.03, 0.12, 0.1), "paint", 0x7a2a2a, [x, sy, sz]); M(box(0.02, 0.11, 0.105), "paint", 0xf4eee0, [x, sy, sz + 0.004]); break;
+    case "tailor": for (const s of [-1, 1]) { M(box(0.01, 0.15, 0.016), "metal", 0xaab4bc, [x, sy + 0.02, sz], [s * 0.35, 0, 0]); M(new THREE.TorusGeometry(0.022, 0.007, 5, 10), "metal", 0x55555a, [x, sy - 0.065, sz + s * 0.035], [0, Math.PI / 2, 0]); } break;
+    case "goldsmith": M(new THREE.TorusGeometry(0.05, 0.012, 6, 16), "metal", 0xd9a441, [x, sy - 0.01, sz], [0, Math.PI / 2, 0]); M(new THREE.OctahedronGeometry(0.025), "paint", 0xbfe6f0, [x, sy + 0.055, sz]); break;
+    case "hatter": M(cyl(0.045, 0.05, 0.08, 10), "cloth", 0x2f3a4a, [x, sy + 0.01, sz]); M(cyl(0.085, 0.085, 0.012, 12), "cloth", 0x2f3a4a, [x, sy - 0.035, sz]); M(cyl(0.052, 0.052, 0.018, 10), "cloth", 0xb03a2e, [x, sy - 0.02, sz]); break;
+    case "confectioner": M(cyl(0.055, 0.06, 0.05, 12), "paint", 0xe8a0b4, [x, sy - 0.03, sz]); M(cyl(0.038, 0.042, 0.04, 12), "paint", 0xf6efe0, [x, sy + 0.015, sz]); M(sphere(0.016, 8, 6), "paint", 0xc8302a, [x, sy + 0.05, sz]); break;
+    case "clockmaker": M(cyl(0.065, 0.065, 0.025, 16), "paint", 0xf4eee0, [x, sy, sz], [0, 0, Math.PI / 2]); M(new THREE.TorusGeometry(0.066, 0.01, 5, 16), "metal", 0xc9a050, [x, sy, sz], [0, Math.PI / 2, 0]); M(box(0.03, 0.045, 0.008), "metal", 0x2a2a2a, [x, sy + 0.02, sz]); M(box(0.03, 0.008, 0.035), "metal", 0x2a2a2a, [x, sy, sz + 0.015]); break;
+    case "chandler": for (const [i, c] of [0xf6eecb, 0xb03a2e, 0xe0b040].entries()) { M(cyl(0.014, 0.014, 0.09, 7), "paint", c, [x, sy, sz + (i - 1) * 0.04]); M(cyl(0.001, 0.007, 0.02, 5), "paint", 0xffa040, [x, sy + 0.055, sz + (i - 1) * 0.04]); } break;
     case "schmied":
       M(new THREE.TorusGeometry(0.06, 0.016, 4, 10, Math.PI * 1.35), "metal", 0x55555a, [x, sy, sz], [0, Math.PI / 2, -Math.PI * 0.18 - Math.PI / 2]);
       break;

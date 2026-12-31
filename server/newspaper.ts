@@ -378,6 +378,7 @@ export class Chronik {
     const s = this.sim;
     issue.nr = ++this.nr;
     try { s.figures?.leserbrief(issue); } catch (e) { console.error("[newspaper] letter to the editor", e); } // [Figures] letters to the editor by the special figures
+    const pic = s.photo?.front(); if (pic) issue.pic = pic; // [Photographer]
     this.issues.push(issue);
     if (this.issues.length > MAX_ISSUES) this.issues.shift();
     s.outbox.push({ type: "zeitung", issue } as ServerMsg);

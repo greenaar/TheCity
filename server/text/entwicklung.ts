@@ -15,7 +15,7 @@ const en = {
   /** goods of the village store as they are named in sentences */
   goods: {
     korn: "grain", gemuese: "vegetables", brot: "bread", mehl: "flour", tuch: "cloth", wolle: "wool", werkzeug: "tools", naegel: "nails", spiesse: "spears",
-    glas: "glass", ziegel: "bricks", kalk: "lime", leder: "leather", fleisch: "meat", bretter: "boards", holzkohle: "charcoal", holz: "wood", kaese: "cheese", eisen: "iron", stein: "stone",
+    glas: "glass", ziegel: "bricks", kalk: "lime", leder: "leather", keramik: "pottery", honig: "honey", bier: "beer", mus: "preserves", obst: "fruit", fleisch: "meat", bretter: "boards", holzkohle: "charcoal", holz: "wood", kaese: "cheese", eisen: "iron", stein: "stone",
   } as Record<string, string>,
   /** singular of countable goods (for "1 spear") */
   goodsOne: { spiesse: "spear", naegel: "nail", ziegel: "brick", bretter: "board", werkzeug: "tool" } as Record<string, string>,
@@ -45,6 +45,10 @@ const en = {
   eraLog: (name: string) => `New era: **${name}**`,
   discoveryNews: (unlock: string, projs: string[], next: string[]) =>
     `New knowledge opens new paths: ${unlock}.${projs.length ? ` The village council can now deliberate on ${projs.join(" and ")}.` : ""}${next.length ? ` The cleverest already sense more to come (${next.slice(0, 2).join(", ")}).` : ""}`,
+  needPop: (n: number) => `${n} inhabitants`,
+  needTown: "the town charter",
+  needYear: (n: number) => `year ${n}`, needLine: "a railway line that is open", needTeam: "seven young people who can run", needSight: "a theatre or a museum", needCircus: "a visit of the circus", needCows: "two cows", needPhotographer: "a photographer", needRoad: "a longer road", needGravel: "a gravel road", needWinter: "one winter in the village", needDoctor: "a village doctor",
+  needTowns: "a neighbour town that is known", needCrew: "a volunteer fire crew", needGoal: "a mine or a hamlet for the railway to go to", needFarBank: "a place on the far bank worth going to", needSea: "a village by the sea", needGreat: "the great work that is going on to be finished", needPieces: "four things worth showing (finds, inventions, wreaths, heirlooms)", needHermit: "somebody who already lives on the mountain", needBand: "a band that would play there", needSpring: "a hot spring that explorers have found", needRiver: "a river near enough to the fields", needSeeds: "seeds of fruit trees, from the wild or from travelling merchants", needPit: "an ore pit that is open", needOrder: "an order that asks for land",
   discoveryLog: (short: string, unlock: string) => `Discovered: **${short}** – ${unlock}`,
   godDiscovery: (name: string, text: string) => `${name} has discovered: ${text}`,
 
@@ -92,8 +96,10 @@ const en = {
   buildDoDefault: (name: string) => `helps build the project: ${name}`,
   buildDo: {
     felder: "breaks meadows up into fields",
+    schotterwege: "spreads gravel on the roads",
     steinwege: "lays paving stones",
     stadtmauer: "builds the town wall",
+    tiefschacht: "timbers the new shaft", pumpwerk: "fits pump rods into the shaft", dom: "raises the cathedral wall by another course", hochschule: "builds the lecture hall", kraeutergarten: "digs beds for the herbs", erfinderhaus: "fits the tall window of the workshop", fischteich: "digs out the fish pond", kanal: "digs at the canal", kelterei: "sets up the great press", weinberg: "plants vines on the slope", posthaus: "builds the stable of the post house", museum: "fits glass cases in the museum", musikpavillon: "raises the roof of the bandstand", faerberei: "bricks in the dye vats", glashaus: "sets panes of glass into iron frames", berghuette: "carries beams up the mountain", kaffeehaus: "tiles the counter of the coffee house", akademie: "sets the benches of the lecture hall", wetterwarte: "balances on a ladder with the weather vane", kutschstation: "paves the yard of the coach station", alchemie: "builds a kiln for the alchemist's kitchen", malstube: "puts a big window into the studio", maschinenhaus: "rivets the boiler of the engine house", spritzenhaus: "hoists the bell into the hose tower", taubenhaus: "sets the loft on its post, and the pigeons watch", bahnhof: "lays out the platform", gaswerk: "rivets the gas holder", kassenhaus: "bricks in the strong box of the fund office", telegrafenamt: "carries batteries into the telegraph office", fotoatelier: "fits the glass roof of the studio", imkerei: "nails hives together and hums already", zoo: "sinks fence posts, deeper than planned", kleingarten: "stretches a string for the beds", barbierstube: "screws the big chair to the floor", sendehaus: "bolts another piece onto the mast", garage: "builds a door that is wide enough, twice measured", tischlerei: "sets up a workbench that wobbles, for now", badestelle: "drives posts for the jetty into the river bed", eiskeller: "digs a cellar and walls it up, very thickly", zahnstube: "screws the chair to the floor, for a reason", flugfeld: "raises the hangar and mows a landing strip", kaeserei: "digs the cellar and finds it pleasantly cool", spielzeug: "builds shelves for ducks", fernsprechamt: "untangles a very long wire", kino: "screws down chairs, row by row", remise: "builds a gate wide enough for a tram", dynamo: "winds copper wire round and round and round", sportplatz: "levels the pitch and argues about where the line goes", hotel: "hangs a chandelier in the hotel, a little to the left", theater: "nails down the boards of the stage", therme: "lines the bath house with stone", muehlteich: "dams up the mill pond", schleuse: "hangs the gates of the lock",
     laternen: "sets up lamp posts",
     wasserleitung: "lays clay pipes",
   } as Record<string, string>,
@@ -201,7 +207,7 @@ const en = {
 const de: typeof en = {
   goods: {
     korn: "Korn", gemuese: "Rüben und Kohl", brot: "Brot", mehl: "Mehl", tuch: "Tuch", wolle: "Wolle", werkzeug: "Werkzeug", naegel: "Nägel", spiesse: "Spieße",
-    glas: "Glas", ziegel: "Ziegel", kalk: "Kalk", leder: "Leder", fleisch: "Fleisch", bretter: "Bretter", holzkohle: "Holzkohle", holz: "Holz", kaese: "Käse", eisen: "Eisen", stein: "Stein",
+    glas: "Glas", ziegel: "Ziegel", kalk: "Kalk", leder: "Leder", keramik: "Töpferwaren", honig: "Honig", bier: "Bier", mus: "Eingemachtes", obst: "Obst", fleisch: "Fleisch", bretter: "Bretter", holzkohle: "Holzkohle", holz: "Holz", kaese: "Käse", eisen: "Eisen", stein: "Stein",
   },
   goodsOne: {},
   origins: ["aus dem Süden", "vom Salzweg", "aus der Stadt am Strom", "über den Pass im Osten", "aus dem Weinland", "von der Küste", "aus dem Bergland", "vom Bischofssitz"],
@@ -226,6 +232,10 @@ const de: typeof en = {
   eraLog: (name) => `Neues Zeitalter: **${name}**`,
   discoveryNews: (unlock, projs, next) =>
     `Neues Wissen eröffnet neue Wege: ${unlock}.${projs.length ? ` Der Dorfrat kann nun über ${projs.join(" und ")} beraten.` : ""}${next.length ? ` Die Klügsten ahnen schon Weiteres (${next.slice(0, 2).join(", ")}).` : ""}`,
+  needPop: (n) => `${n} Einwohner`,
+  needTown: "das Stadtrecht",
+  needYear: (n) => `das ${n}. Jahr`, needLine: "eine fertige Bahnstrecke", needTeam: "sieben junge Leute, die rennen können", needSight: "ein Theater oder ein Museum", needCircus: "ein Besuch des Zirkus", needCows: "zwei Kühe", needPhotographer: "jemand mit Fotoapparat", needRoad: "eine längere Straße", needGravel: "eine Schotterstraße", needWinter: "ein erster Winter im Dorf", needDoctor: "eine ärztliche Praxis im Dorf",
+  needTowns: "eine bekannte Nachbarstadt", needCrew: "eine freiwillige Feuerwehr", needGoal: "ein Bergwerk oder ein Weiler als Ziel für die Bahn", needFarBank: "ein lohnendes Ziel am anderen Ufer", needSea: "ein Dorf am Meer", needGreat: "das Ende des laufenden Großbaus", needPieces: "vier Dinge, die das Zeigen lohnen (Funde, Erfindungen, Kränze, Erbstücke)", needHermit: "jemand, der schon auf dem Berg lebt", needBand: "eine Kapelle, die dort spielt", needSpring: "eine warme Quelle, die beim Erkunden gefunden wurde", needRiver: "einen Fluss nahe genug an den Feldern", needSeeds: "Samen von Obstbäumen, aus der Wildnis oder von fahrenden Händlern", needPit: "eine offene Erzgrube", needOrder: "ein Orden, der um Land bittet",
   discoveryLog: (short, unlock) => `Entdeckt: **${short}** – ${unlock}`,
   godDiscovery: (name, text) => `${name} hat entdeckt: ${text}`,
 
@@ -271,8 +281,10 @@ const de: typeof en = {
   buildDoDefault: (name) => `baut mit am Projekt: ${name}`,
   buildDo: {
     felder: "bricht Wiesen zu Äckern um",
+    schotterwege: "streut Schotter auf die Wege",
     steinwege: "setzt Pflastersteine",
     stadtmauer: "mauert an der Stadtmauer",
+    tiefschacht: "zimmert den neuen Schacht aus", pumpwerk: "baut das Pumpengestänge in den Schacht", dom: "mauert am Dom weiter", hochschule: "baut am Hörsaal", kraeutergarten: "legt Kräuterbeete an", erfinderhaus: "setzt das hohe Fenster der Werkstatt ein", fischteich: "gräbt den Fischteich aus", kanal: "gräbt am Kanal", kelterei: "stellt die große Presse auf", weinberg: "pflanzt Reben am Hang", posthaus: "baut den Stall des Posthauses", museum: "setzt Vitrinen im Museum ein", musikpavillon: "setzt das Dach auf den Musikpavillon", faerberei: "mauert die Färberbottiche ein", glashaus: "setzt Glasscheiben in Eisenrahmen", berghuette: "trägt Balken den Berg hinauf", kaffeehaus: "fliest die Theke im Kaffeehaus", akademie: "stellt die Bänke im Hörsaal auf", wetterwarte: "balanciert mit der Wetterfahne auf der Leiter", kutschstation: "pflastert den Hof der Kutschstation", alchemie: "mauert den Ofen der Alchemistenküche", malstube: "setzt das große Fenster in die Malstube ein", maschinenhaus: "nietet den Kessel im Maschinenhaus", spritzenhaus: "zieht die Glocke in den Schlauchturm", taubenhaus: "setzt den Schlag auf den Pfosten, und die Tauben schauen zu", bahnhof: "legt den Bahnsteig an", gaswerk: "nietet den Gasbehälter", kassenhaus: "mauert den Tresor im Kassenhaus ein", telegrafenamt: "trägt Batterien ins Telegrafenamt", fotoatelier: "setzt das Glasdach des Ateliers ein", imkerei: "nagelt Bienenstöcke zusammen und summt schon", zoo: "setzt Zaunpfähle, tiefer als geplant", kleingarten: "spannt eine Schnur für die Beete", barbierstube: "schraubt den großen Stuhl fest", sendehaus: "setzt noch ein Stück auf den Mast", garage: "baut ein Tor, breit genug, zweimal gemessen", tischlerei: "stellt eine Hobelbank auf, die vorerst wackelt", badestelle: "rammt Pfosten für den Steg in den Flussgrund", eiskeller: "gräbt einen Keller und mauert ihn sehr dick aus", zahnstube: "schraubt den Stuhl am Boden fest, aus Gründen", flugfeld: "richtet den Schuppen auf und mäht eine Landebahn", kaeserei: "gräbt den Keller und findet ihn angenehm kühl", spielzeug: "baut Regale für Enten", fernsprechamt: "entwirrt einen sehr langen Draht", kino: "schraubt Stühle fest, Reihe für Reihe", remise: "baut ein Tor, breit genug für eine Bahn", dynamo: "wickelt Kupferdraht, Runde um Runde um Runde", sportplatz: "ebnet den Sportplatz und streitet, wo die Linie verläuft", hotel: "hängt im Hotel einen Kronleuchter auf, etwas weiter links", theater: "nagelt die Bretter fest, die die Welt bedeuten", therme: "mauert die Becken der Therme", muehlteich: "staut den Mühlteich auf", schleuse: "hängt die Schleusentore ein",
     laternen: "stellt Laternenpfähle auf",
     wasserleitung: "verlegt Tonröhren",
   },
@@ -378,7 +390,7 @@ const dni = (n: number) => plN(n, "dzień", "dni", "dni");
 const pl: typeof en = {
   goods: {
     korn: "zboże", gemuese: "warzywa", brot: "chleb", mehl: "mąka", tuch: "sukno", wolle: "wełna", werkzeug: "narzędzia", naegel: "gwoździe", spiesse: "włócznie",
-    glas: "szkło", ziegel: "cegły", kalk: "wapno", leder: "skóry", fleisch: "mięso", bretter: "deski", holzkohle: "węgiel drzewny", holz: "drewno", kaese: "ser", eisen: "żelazo", stein: "kamień",
+    glas: "szkło", ziegel: "cegły", kalk: "wapno", leder: "skóry", keramik: "wyroby garncarskie", honig: "miód", bier: "piwo", mus: "przetwory", obst: "owoce", fleisch: "mięso", bretter: "deski", holzkohle: "węgiel drzewny", holz: "drewno", kaese: "ser", eisen: "żelazo", stein: "kamień",
   },
   goodsOne: {},
   origins: ["z południa", "ze szlaku solnego", "z miasta nad rzeką", "przez przełęcz na wschodzie", "z krainy winnic", "znad morza", "z górskiej krainy", "z siedziby biskupa"],
@@ -403,6 +415,10 @@ const pl: typeof en = {
   eraLog: (name) => `Nowa epoka: **${name}**`,
   discoveryNews: (unlock, projs, next) =>
     `Nowa wiedza otwiera nowe drogi: ${unlock}.${projs.length ? ` Rada wiejska może teraz naradzać się o: ${projs.join(" i ")}.` : ""}${next.length ? ` Najbystrzejsi już przeczuwają więcej (${next.slice(0, 2).join(", ")}).` : ""}`,
+  needPop: (n) => `${n} mieszkańców`,
+  needTown: "prawa miejskie",
+  needYear: (n) => `rok ${n}`, needLine: "otwarta linia kolejowa", needTeam: "siedem młodych osób, które umieją biegać", needSight: "teatr albo muzeum", needCircus: "wizyta cyrku", needCows: "dwie krowy", needPhotographer: "ktoś z aparatem", needRoad: "dłuższa droga", needGravel: "droga żwirowa", needWinter: "pierwsza zima we wsi", needDoctor: "lekarz we wsi",
+  needTowns: "znane sąsiednie miasto", needCrew: "ochotnicza straż ogniowa", needGoal: "kopalnia albo osada jako cel dla kolei", needFarBank: "cel wart drogi na drugim brzegu", needSea: "wieś nad morzem", needGreat: "koniec trwającej wielkiej budowy", needPieces: "cztery rzeczy warte pokazania (znaleziska, wynalazki, wieńce, pamiątki)", needHermit: "ktoś, kto już mieszka na górze", needBand: "kapela, która by tam grała", needSpring: "ciepłe źródło odkryte przez zwiadowców", needRiver: "rzeka dość blisko pól", needSeeds: "nasiona drzew owocowych, z dziczy albo od wędrownych kupców", needPit: "otwarta kopalnia rudy", needOrder: "zakon, który prosi o ziemię",
   discoveryLog: (short, unlock) => `Odkryto: **${short}** – ${unlock}`,
   godDiscovery: (name, text) => `${name} odkrywa: ${text}`,
 
@@ -448,8 +464,10 @@ const pl: typeof en = {
   buildDoDefault: (name) => `pomaga budować: ${name}`,
   buildDo: {
     felder: "zamienia łąki w pola",
+    schotterwege: "sypie żwir na drogi",
     steinwege: "układa kamienne chodniki",
     stadtmauer: "buduje mur miejski",
+    tiefschacht: "stempluje nowy szyb", pumpwerk: "montuje pompy w szybie", dom: "muruje katedrę", hochschule: "buduje salę wykładową", kraeutergarten: "zakłada grządki na zioła", erfinderhaus: "osadza wysokie okno warsztatu", fischteich: "kopie staw rybny", kanal: "kopie kanał", kelterei: "ustawia wielką prasę", weinberg: "sadzi winorośl na zboczu", posthaus: "buduje stajnię domu pocztowego", museum: "wstawia gabloty w muzeum", musikpavillon: "stawia dach altany muzycznej", faerberei: "obmurowuje kadzie farbiarskie", glashaus: "wstawia szyby w żelazne ramy", berghuette: "wnosi belki na górę", kaffeehaus: "układa kafle na ladzie kawiarni", akademie: "ustawia ławy w sali wykładowej", wetterwarte: "balansuje na drabinie z wiatrowskazem", kutschstation: "brukuje dziedziniec stacji dyliżansów", alchemie: "muruje piec kuchni alchemicznej", malstube: "wstawia duże okno w pracowni malarskiej", maschinenhaus: "nituje kocioł w maszynowni", spritzenhaus: "wciąga dzwon na wieżę remizy", taubenhaus: "stawia gołębnik na słupie, a gołębie patrzą", bahnhof: "układa peron", gaswerk: "nituje zbiornik gazu", kassenhaus: "wmurowuje sejf w domu kasy", telegrafenamt: "wnosi baterie do urzędu telegraficznego", fotoatelier: "osadza szklany dach zakładu", imkerei: "zbija ule i już brzęczy", zoo: "wbija słupki płotu, głębiej niż w planie", kleingarten: "rozciąga sznurek pod grządki", barbierstube: "przykręca duży fotel do podłogi", sendehaus: "dokłada kolejny kawałek masztu", garage: "robi bramę dość szeroką, mierzoną dwa razy", tischlerei: "ustawia stół stolarski, który na razie się chwieje", badestelle: "wbija w dno rzeki pale na pomost", eiskeller: "kopie piwnicę i bardzo grubo ją obmurowuje", zahnstube: "przykręca fotel do podłogi, nie bez powodu", flugfeld: "stawia hangar i kosi pas do lądowania", kaeserei: "kopie piwnicę i chwali miły chłód", spielzeug: "robi półki dla kaczek", fernsprechamt: "rozplątuje bardzo długi drut", kino: "przykręca krzesła, rząd po rzędzie", remise: "robi bramę dość szeroką dla tramwaju", dynamo: "nawija miedziany drut, zwój za zwojem", sportplatz: "wyrównuje boisko i kłóci się o linię", hotel: "wiesza w hotelu żyrandol, trochę bardziej w lewo", theater: "przybija deski sceny", therme: "muruje baseny łaźni", muehlteich: "spiętrza staw młyński", schleuse: "zawiesza wrota śluzy",
     laternen: "stawia słupy z latarniami",
     wasserleitung: "układa gliniane rury",
   } as Record<string, string>,

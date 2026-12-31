@@ -8,12 +8,17 @@
   <link rel="preload" href="/assets/fonts/yrsa-semibold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/cantarell-regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/style3d.css">
+  <script>/* open the connection at once: the village arrives while the program is still loading (main3d.ts takes over) */
+    (function () { try { var q = [], w = new WebSocket((location.protocol === "https:" ? "wss" : "ws") + "://" + location.host + "/ws?slim=1"); w.onmessage = function (e) { q.push(e.data); }; window.__early = { ws: w, q: q }; } catch (e) { /* main3d.ts connects itself */ } })();</script>
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" type="image/png" href="/assets/favicon.png">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 </head>
 <body>
   <div id="stage"></div>
+  <div id="loading" role="status"><div class="ld"><span class="ldc"></span><b data-i18n="loadTitle">TheCity</b><span id="loadText" data-i18n="loadProgram">Waking the village…</span><div id="loadBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div><span id="loadPct">0 %</span></div></div>
+  <script>/* the bar: real steps, and between them it creeps on by itself, also while the program is busy (the graphics card moves it) */
+    (function () { var at = 0, bar = document.getElementById("loadBar"), i = bar.firstChild, pct = document.getElementById("loadPct"), t; window.__load = { set: function (p, cap) { if (p < at || (p === at && p)) return; at = p; bar.setAttribute("aria-valuenow", Math.round(p)); pct.textContent = Math.round(p) + " %"; clearTimeout(t); i.style.transition = "transform .25s ease-out"; i.style.transform = "scaleX(" + p / 100 + ")"; t = setTimeout(function () { i.style.transition = "transform 9s cubic-bezier(.1,.6,.3,1)"; i.style.transform = "scaleX(" + (p + (cap - p) * 0.8) / 100 + ")"; }, 260); } }; window.__load.set(1, 40); })();</script>
   <div id="overlay"></div>
 
   <header id="topbar">
@@ -26,7 +31,7 @@
     <div id="stats"></div>
     <div class="spacer"></div>
     <button id="dashBtn" class="tb" data-i18n-title="dashBtnTitle" title="Overview: state of the civilisation"><span class="tl" data-i18n="dashBtn">Overview</span></button>
-    <button id="gameBtn" class="tb" data-i18n-title="gameBtnTitle" title="Game: save, load, start a new village"><span class="tl" data-i18n="gameBtn">Game</span></button>
+    <button id="gameBtn" class="tb" data-i18n-title="gameBtnTitle" title="Settings: options, save, load, start a new village"><span class="tl" data-i18n="gameBtn">Settings</span></button>
     <button id="godBtn" class="tb" data-i18n-title="godBtnTitle" title="God mode: intervene from outside"><span class="tl" data-i18n="godBtn">God mode</span></button>
   </header>
   <div id="godPanel"></div>
@@ -58,7 +63,9 @@
       </div>
       <div class="pane" data-pane="leben">
         <h4 data-i18n="goals">Life goals</h4><ul id="pGoals" class="list goals"></ul><!-- [Life] -->
+        <h4 data-i18n="family">Family</h4><div id="pFam"></div><!-- [Family] -->
         <h4 data-i18n="relationships">Relationships</h4><ul id="pRel" class="list rel"></ul>
+        <h4 data-i18n="lifeStory">Life story</h4><ul id="pStory" class="list mem"></ul>
         <h4 data-i18n="memories">Memories</h4><ul id="pMem" class="list mem"></ul>
       </div>
     </div>
@@ -72,9 +79,11 @@
     </div>
     <div class="pb">
       <section id="bSum"></section>
+      <button id="roofBtn" class="wide"></button><!-- [Inside] -->
       <h4 id="bInH" data-i18n="insideNow">Inside now</h4><div id="bIn" class="rows"></div>
       <div id="bTalkWrap"><h4 data-i18n="talkInside">Talk inside</h4><ul id="bTalk" class="list talk"></ul></div>
       <h4 id="bResH" data-i18n="residents">Residents</h4><div id="bRes" class="rows"></div>
+      <div id="bTreasures"></div><!-- [Inside] heirlooms -->
       <div id="bHouse"></div><!-- [Houses] house history -->
     </div>
   </aside>
@@ -100,6 +109,8 @@
 
   <div id="help" data-i18n-html="help"><kbd>Drag</kbd> pan · <kbd>Right-drag</kbd> rotate &amp; tilt · <kbd>Q</kbd><kbd>E</kbd> rotate · <kbd>R</kbd><kbd>F</kbd> tilt · <kbd>Home</kbd> reset · <kbd>Wheel</kbd> zoom · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>Space</kbd> pause · <kbd>Esc</kbd> close</div>
 
-  <script type="module" src="/main.js"></script>
+  <script>/* fetch the program where its progress can be seen; the script below then takes it from the cache */
+    (function () { var url = "@PROGRAM", go = function () { var s = document.createElement("script"); s.type = "module"; s.src = url; document.body.appendChild(s); }; if (!window.fetch || !window.ReadableStream) return go();
+      fetch(url).then(function (r) { var all = +r.headers.get("x-size") || 0, n = 0, rd = r.body.getReader(); return (function next() { return rd.read().then(function (x) { if (x.done) return; n += x.value.length; if (all) window.__load.set(1 + 44 * Math.min(1, n / all), 46); return next(); }); })(); }).then(go, go); })();</script>
 </body>
 </html>

@@ -15,7 +15,7 @@ const en = {
   and: " and ",
   masterFallback: "master",
   projects: { brunnen: "new well", kornspeicher: "granary", bruecke: "new bridge", palisade: "palisade at the forest edge" } as Record<string, string>,
-  placeKinds: { fertile: "fertile land", berries: "berry patch", mushrooms: "mushroom ground", hunting: "hunting ground", fishing: "fishing ground", clay: "clay deposit", stone: "quarry", ore: "ore deposit" } as Record<string, string>,
+  placeKinds: { timber: "timber grove", spring: "spring", scenic: "beauty spot", ruins: "ruin", fertile: "fertile land", berries: "berry patch", mushrooms: "mushroom ground", hunting: "hunting ground", fishing: "fishing ground", clay: "clay deposit", stone: "quarry", ore: "ore deposit" } as Record<string, string>,
   placeKindFallback: "place",
   houseWork: { anbau: "extensions", streichen: "paint jobs", reparieren: "repairs", hof: "yard improvements", zeichen: "guild signs", blumen: "flower boxes", stockwerk: "second storeys", dach: "new tiled roofs" } as Record<string, string>,
   goods: { holzkohle: "charcoal", erz: "ore", eisen: "iron", werkzeug: "tools", naegel: "nails", spiesse: "spears" } as Record<string, string>,
@@ -141,10 +141,11 @@ const en = {
   moodLine: (mood: string, m: number, d: string, tension: number, feuds: number) => `Mood: ${mood} (${m}, ${d}); tension in the village ${tension}; open feuds ${feuds}`,
 
   // --- annual report
-  title: (year: number) => `Annual report, year ${year}`,
-  introYear: (year: number, partial: boolean, fromDay: number, pop: number, delta: string) => `At the end of year ${year}${partial ? ` (reporting from day ${fromDay})` : ""} the village counted ${pop} people (${delta}).`,
-  introNew: (list: string) => `New this year: ${list}.`,
-  introNoNew: "There were no great innovations this year.",
+  /** q: 0 spring … 3 winter */
+  title: (q: number, year: number): string => `Season report: ${["spring", "summer", "autumn", "winter"][q]}, year ${year}`,
+  introQuarter: (q: number, year: number, partial: boolean, fromDay: number, pop: number, delta: string) => `At the end of ${["spring", "summer", "autumn", "winter"][q]} in year ${year}${partial ? ` (reporting from day ${fromDay})` : ""} the village counted ${pop} people (${delta}).`,
+  introNew: (list: string) => `New this season: ${list}.`,
+  introNoNew: "There were no great innovations this season.",
   introCrises: (list: string) => `Hard hours: ${list}.`,
   introStores: (days: number, mood: string) => `The stores will last about ${days} days, the mood is ${mood}.`,
   dateLabel: (y0: number, d0: number, y1: number, d1: number) => (y0 === y1 ? `Year ${y0}, day ${d0}–${d1}` : `Year ${y0} day ${d0} – year ${y1} day ${d1}`),
@@ -158,7 +159,7 @@ const en = {
   rbDateLabel: (year: number, day: number) => `As of: year ${year}, day ${day}`,
   rbIntro: (day: number, year: number, pop: number, jobs: number, built: number) =>
     `This is the first report and therefore a retrospective: it records what the village has on day ${day} of year ${year}. ` +
-    `${pop} people live here, ${jobs} trades are practised, ${built} community projects stand. From now on a report on the innovations follows every year.`,
+    `${pop} people live here, ${jobs} trades are practised, ${built} community projects stand. From now on a report on the innovations follows every season.`,
   rbJobs: (list: string, children: number) => `Trades: ${list}; plus ${children} children`,
   rbOffices: (list: string) => `Offices and special roles: ${list}`,
   rbRolesOrigin: "Where the roles come from: night watchman, healer, hunter and weaver are ready as trades in the simulation – the villagers filled them themselves when the village needed them (apprenticeship with a master). Charcoal burners and miners came with the smithy chain; juggler, philosopher, master of arithmetic and stargazer came as special figures who moved in.",
@@ -246,7 +247,7 @@ const de: typeof en = {
   and: " und ",
   masterFallback: "Meister",
   projects: { brunnen: "neuer Brunnen", kornspeicher: "Kornspeicher", bruecke: "neue Brücke", palisade: "Palisade am Waldrand" },
-  placeKinds: { fertile: "fruchtbares Land", berries: "Beerenplatz", mushrooms: "Pilzplatz", hunting: "Jagdgrund", fishing: "Fischgrund", clay: "Lehmvorkommen", stone: "Steinbruch", ore: "Erzvorkommen" },
+  placeKinds: { timber: "Bauholzhain", spring: "Quelle", scenic: "schöner Ort", ruins: "Ruine", fertile: "fruchtbares Land", berries: "Beerenplatz", mushrooms: "Pilzplatz", hunting: "Jagdgrund", fishing: "Fischgrund", clay: "Lehmvorkommen", stone: "Steinbruch", ore: "Erzvorkommen" },
   placeKindFallback: "Ort",
   houseWork: { anbau: "Anbauten", streichen: "Anstriche", reparieren: "Ausbesserungen", hof: "Hof-Ausbauten", zeichen: "Zunftzeichen", blumen: "Blumenkästen", stockwerk: "zweite Stockwerke", dach: "neue Ziegeldächer" },
   goods: { holzkohle: "Holzkohle", erz: "Erz", eisen: "Eisen", werkzeug: "Werkzeug", naegel: "Nägel", spiesse: "Spieße" },
@@ -358,10 +359,10 @@ const de: typeof en = {
   scaleCounts: (l, dl, m, s, ds) => `Licht ${l} (${dl}), Mitte ${m}, Schatten ${s} (${ds})`,
   moodLine: (mood, m, d, tension, feuds) => `Stimmung: ${mood} (${m}, ${d}); Spannung im Dorf ${tension}; offene Fehden ${feuds}`,
 
-  title: (year) => `Jahresbericht, Jahr ${year}`,
-  introYear: (year, partial, fromDay, pop, delta) => `Am Ende des ${year}. Jahres${partial ? ` (berichtet ab Tag ${fromDay})` : ""} zählte das Dorf ${pop} Menschen (${delta}).`,
-  introNew: (list) => `Neu in diesem Jahr: ${list}.`,
-  introNoNew: "Große Neuerungen gab es in diesem Jahr nicht.",
+  title: (q, year) => `Bericht zur Jahreszeit: ${["Frühling", "Sommer", "Herbst", "Winter"][q]}, Jahr ${year}`,
+  introQuarter: (q, year, partial, fromDay, pop, delta) => `Am Ende des ${["Frühlings", "Sommers", "Herbstes", "Winters"][q]} im Jahr ${year}${partial ? ` (berichtet ab Tag ${fromDay})` : ""} zählte das Dorf ${pop} Menschen (${delta}).`,
+  introNew: (list) => `Neu in dieser Jahreszeit: ${list}.`,
+  introNoNew: "Große Neuerungen gab es in dieser Jahreszeit nicht.",
   introCrises: (list) => `Schwere Stunden: ${list}.`,
   introStores: (days, mood) => `Die Vorräte reichen für etwa ${days} Tage, die Stimmung ist ${mood}.`,
   dateLabel: (y0, d0, y1, d1) => (y0 === y1 ? `Jahr ${y0}, Tag ${d0}–${d1}` : `Jahr ${y0} Tag ${d0} – Jahr ${y1} Tag ${d1}`),
@@ -374,7 +375,7 @@ const de: typeof en = {
   rbDateLabel: (year, day) => `Stand: Jahr ${year}, Tag ${day}`,
   rbIntro: (day, year, pop, jobs, built) =>
     `Dies ist der erste Bericht und darum ein Rückblick: Er hält fest, was es im Dorf zum ${day}. Tag des ${year}. Jahres gibt. ` +
-    `${pop} Menschen leben hier, ${jobs} Berufe werden ausgeübt, ${built} Gemeinschaftsbauten stehen. Ab jetzt folgt jedes Jahr ein Bericht über die Neuerungen.`,
+    `${pop} Menschen leben hier, ${jobs} Berufe werden ausgeübt, ${built} Gemeinschaftsbauten stehen. Ab jetzt folgt in jeder Jahreszeit ein Bericht über die Neuerungen.`,
   rbJobs: (list, children) => `Berufe: ${list}; dazu ${children} Kinder`,
   rbOffices: (list) => `Ämter und besondere Rollen: ${list}`,
   rbRolesOrigin: "Woher die Rollen kommen: Nachtwächter, Heilerin, Jäger und Weber stehen als Berufe in der Simulation bereit – besetzt haben sie die Bewohner selbst, wenn das Dorf sie brauchte (Lehre beim Meister). Köhler und Bergleute kamen mit der Schmiede-Kette, Gaukler, Philosoph, Rechenmeister und Sterndeuterin als zugezogene Sonderfiguren.",
@@ -456,7 +457,7 @@ const pl: typeof en = {
   and: " i ",
   masterFallback: "mistrz",
   projects: { brunnen: "nowa studnia", kornspeicher: "spichlerz", bruecke: "nowy most", palisade: "palisada na skraju lasu" },
-  placeKinds: { fertile: "żyzna ziemia", berries: "jagodowisko", mushrooms: "grzybowisko", hunting: "łowisko", fishing: "łowisko rybne", clay: "złoże gliny", stone: "kamieniołom", ore: "złoże rudy" },
+  placeKinds: { timber: "gaj", spring: "źródło", scenic: "urocze miejsce", ruins: "ruina", fertile: "żyzna ziemia", berries: "jagodowisko", mushrooms: "grzybowisko", hunting: "łowisko", fishing: "łowisko rybne", clay: "złoże gliny", stone: "kamieniołom", ore: "złoże rudy" },
   placeKindFallback: "miejsce",
   houseWork: { anbau: "przybudówki", streichen: "malowania", reparieren: "naprawy", hof: "ulepszenia podwórza", zeichen: "szyldy cechowe", blumen: "skrzynki z kwiatami", stockwerk: "drugie piętra", dach: "nowe dachy z dachówki" },
   goods: { holzkohle: "węgiel drzewny", erz: "ruda", eisen: "żelazo", werkzeug: "narzędzia", naegel: "gwoździe", spiesse: "włócznie" },
@@ -566,10 +567,10 @@ const pl: typeof en = {
   scaleCounts: (l, dl, m, s, ds) => `Światło ${l} (${dl}), środek ${m}, cień ${s} (${ds})`,
   moodLine: (mood, m, d, tension, feuds) => `Nastrój: ${mood} (${m}, ${d}); napięcie we wsi ${tension}; otwarte waśnie ${feuds}`,
 
-  title: (year) => `Raport roczny, rok ${year}`,
-  introYear: (year, partial, fromDay, pop, delta) => `Na koniec roku ${year}${partial ? ` (raport od dnia ${fromDay})` : ""} wieś liczyła ${pop} ${plural(pop, "osobę", "osoby", "osób")} (${delta}).`,
-  introNew: (list) => `Nowości w tym roku: ${list}.`,
-  introNoNew: "W tym roku nie było wielkich nowości.",
+  title: (q, year) => `Raport kwartalny: ${["wiosna", "lato", "jesień", "zima"][q]}, rok ${year}`,
+  introQuarter: (q, year, partial, fromDay, pop, delta) => `Na koniec ${["wiosny", "lata", "jesieni", "zimy"][q]} roku ${year}${partial ? ` (raport od dnia ${fromDay})` : ""} wieś liczyła ${pop} ${plural(pop, "osobę", "osoby", "osób")} (${delta}).`,
+  introNew: (list) => `Nowości w tym kwartale: ${list}.`,
+  introNoNew: "W tym kwartale nie było wielkich nowości.",
   introCrises: (list) => `Ciężkie chwile: ${list}.`,
   introStores: (days, mood) => `Zapasy wystarczą na około ${days} ${plural(days, "dzień", "dni", "dni")}, nastrój jest ${mood}.`,
   dateLabel: (y0, d0, y1, d1) => (y0 === y1 ? `Rok ${y0}, dzień ${d0}–${d1}` : `Rok ${y0} dzień ${d0} – rok ${y1} dzień ${d1}`),
@@ -582,7 +583,7 @@ const pl: typeof en = {
   rbDateLabel: (year, day) => `Stan na: rok ${year}, dzień ${day}`,
   rbIntro: (day, year, pop, jobs, built) =>
     `To pierwszy raport, a więc wspomnienie: zapisuje, co jest we wsi w dniu ${day} roku ${year}. ` +
-    `Mieszkańców: ${pop}. Zawodów wykonuje się: ${jobs}. Wspólnych budowli stoi: ${built}. Od teraz każdego roku ukaże się raport o nowościach.`,
+    `Mieszkańców: ${pop}. Zawodów wykonuje się: ${jobs}. Wspólnych budowli stoi: ${built}. Od teraz w każdym kwartale ukaże się raport o nowościach.`,
   rbJobs: (list, children) => `Zawody: ${list}; oprócz tego dzieci: ${children}`,
   rbOffices: (list) => `Urzędy i szczególne role: ${list}`,
   rbRolesOrigin: "Skąd biorą się role: stróż nocny, uzdrowiciel, myśliwy i tkacz są gotowi jako zawody w symulacji – obsadzili je sami mieszkańcy, gdy wieś ich potrzebowała (nauka u mistrza). Węglarze i górnicy przyszli z łańcucha kuźni; żongler, filozof, mistrz rachunków i astrolog przybyli jako osoby szczególne i się osiedlili.",

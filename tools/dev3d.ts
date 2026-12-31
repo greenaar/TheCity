@@ -31,7 +31,7 @@ Bun.serve<Data, never>({
     }
     if (url.pathname === "/" || url.pathname === "/index.html") {
       // like the real server: tell the client the language of the world (THECITY_LANG, default en) before any script runs
-      const html = (await Bun.file(join(CLIENT, "index3d.html")).text()).replace(/<html[^>]*>/i, `<html lang="${LANG}">`).replace(/<head>/i, `<head>\n<script>window.__THECITY_LANG__=${JSON.stringify(LANG)};</script>`);
+      const html = (await Bun.file(join(CLIENT, "index3d.html")).text()).replace(/<html[^>]*>/i, `<html lang="${LANG}">`).replace(/<head>/i, `<head>\n<script>window.__THECITY_LANG__=${JSON.stringify(LANG)};</script>`).replaceAll("@PROGRAM", "/main.js");
       return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     }
     if (url.pathname === "/main.js") return bundle();

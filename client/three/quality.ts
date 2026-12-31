@@ -43,6 +43,11 @@ export function Q<T>(niedrig: T, mittel: T, hoch: T): T {
   return quality === "hoch" ? hoch : quality === "mittel" ? mittel : niedrig;
 }
 
+/** [Shadows] full, limited (coarser, shorter reach, no small things) or off; of this browser. Changing it reloads the page. `?shadows=…` for tests. */
+export type Shadows = "full" | "limited" | "off";
+export const shadows: Shadows = (() => { if (typeof window === "undefined") return "full"; const ok = (s: string | null): s is Shadows => s === "full" || s === "limited" || s === "off"; const p = new URLSearchParams(location.search).get("shadows"); if (ok(p)) return p; try { const s = localStorage.getItem("thecity.shadows"); if (ok(s)) return s; } catch { /* private window */ } return "full"; })();
+export function setShadows(s: Shadows) { try { localStorage.setItem("thecity.shadows", s); } catch { /* private window */ } const u = new URL(location.href); u.searchParams.delete("shadows"); location.replace(u.toString()); }
+
 export function setQuality(q: Quality) {
   try { localStorage.setItem(KEY, q); } catch {}
   quality = q;

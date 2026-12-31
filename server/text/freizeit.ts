@@ -20,6 +20,7 @@ const en = {
     verstecken: { label: "Playing hide and seek", verb: "hides behind a bush" },
     murmeln: { label: "Playing marbles", verb: "flicks marbles" },
     seilspringen: { label: "Skipping rope", verb: "skips rope" },
+    schaukeln: { label: "On the swings", verb: "sits on the swing" },
   } as Record<string, { label: string; verb: string }>,
   /** name of the children's gathering (also the label of its gathering marker) */
   kidsGathering: "children's games",
@@ -29,6 +30,7 @@ const en = {
   chooseThinking: (_sex: string) => "is pondering what to do with the day …",
   choosePrompt: (name: string, sex: string, veryBored: boolean) =>
     `${name} has time off and ${veryBored ? "is terribly bored" : "is looking for some variety"}. What would ${sex === "f" ? "she" : "he"} like to do best, given ${sex === "f" ? "her" : "his"} temperament and mood?`,
+  kidsWait: "waits for a turn, hopping from one foot to the other",
   kidsWalk: "runs off to play with the other children",
   kidsDo: (verb: string) => `${verb} with the other children`,
   kegelnWalk: "goes bowling on the green",
@@ -70,8 +72,8 @@ const en = {
   chorStory: (n: number) => `The church choir rehearses with ${n} voices – the singing can be heard all the way to the village square.`,
   wuerfelnStory: (name: string, sex: string) => `There is dicing and card playing at the tavern until late – ${name} has gambled away ${sex === "f" ? "her" : "his"} pennies.`,
   marktStory: (n: number) => `Market day: ${n} people jostle between the stalls.`,
-  kinderGames: ["tag", "hide and seek", "marbles"],
-  kinderStory: (n: number, game: string) => `${n} children play ${game} by the school – the noise can be heard all over the village.`,
+  kinderGames: ["tag", "hide and seek", "marbles", "on the swings"],
+  kinderStory: (n: number, game: string) => `${n} children play ${game} on the playground – the noise can be heard all over the village.`,
 };
 
 const de: typeof en = {
@@ -92,6 +94,7 @@ const de: typeof en = {
     verstecken: { label: "Verstecken spielen", verb: "versteckt sich hinter einem Busch" },
     murmeln: { label: "Murmeln spielen", verb: "schnippt Murmeln" },
     seilspringen: { label: "Seilspringen", verb: "springt Seil" },
+    schaukeln: { label: "Schaukeln", verb: "schaukelt" },
   },
   kidsGathering: "kinder",
   kidsNow: "Kinderspiele",
@@ -99,6 +102,7 @@ const de: typeof en = {
   oftThisWeek: " – hat das diese Woche schon oft gemacht",
   chooseThinking: (sex) => `überlegt, was ${sex === "f" ? "sie" : "er"} heute Schönes macht …`,
   choosePrompt: (name, sex, veryBored) => `${name} hat frei und ${veryBored ? "langweilt sich sehr" : "sucht Abwechslung"}. Was macht ${sex === "f" ? "sie" : "er"} am liebsten, passend zu Temperament und Laune?`,
+  kidsWait: "wartet ungeduldig, an die Reihe zu kommen",
   kidsWalk: "rennt zum Spielen zu den anderen Kindern",
   kidsDo: (verb) => `${verb} mit den anderen Kindern`,
   kegelnWalk: "geht zum Kegeln auf den Anger",
@@ -140,8 +144,8 @@ const de: typeof en = {
   chorStory: (n) => `Der Kirchenchor probt mit ${n} Stimmen – man hört den Gesang bis auf den Dorfplatz.`,
   wuerfelnStory: (name, sex) => `Im Wirtshaus wird bis spät gewürfelt und Karten gespielt – ${name} hat ${sex === "f" ? "ihre" : "seine"} Pfennige verspielt.`,
   marktStory: (n) => `Markttag: ${n} Leute drängen sich zwischen den Ständen.`,
-  kinderGames: ["Fangen", "Verstecken", "mit Murmeln"],
-  kinderStory: (n, game) => `${n} Kinder spielen bei der Schule ${game} – der Lärm ist im ganzen Dorf zu hören.`,
+  kinderGames: ["Fangen", "Verstecken", "mit Murmeln", "auf der Schaukel"],
+  kinderStory: (n, game) => `${n} Kinder spielen auf dem Spielplatz ${game} – der Lärm ist im ganzen Dorf zu hören.`,
 };
 
 const plN = (n: number, one: string, few: string, many: string) => (n === 1 ? one : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? few : many);
@@ -164,6 +168,7 @@ const pl: typeof en = {
     verstecken: { label: "Zabawa w chowanego", verb: "chowa się za krzakiem" },
     murmeln: { label: "Gra w kulki", verb: "strzela kulkami" },
     seilspringen: { label: "Skakanie na skakance", verb: "skacze na skakance" },
+    schaukeln: { label: "Huśtanie się", verb: "huśta się" },
   } as Record<string, { label: string; verb: string }>,
   kidsGathering: "dziecięce zabawy",
   kidsNow: "Zabawy dzieci",
@@ -171,6 +176,7 @@ const pl: typeof en = {
   oftThisWeek: " – robi to w tym tygodniu już nie raz",
   chooseThinking: (_sex) => "zastanawia się, co dziś robić …",
   choosePrompt: (name, sex, veryBored) => `${name} ma wolne i ${veryBored ? "strasznie się nudzi" : "szuka odmiany"}. Co ${sex === "f" ? "ona" : "on"} najchętniej robi, zważywszy na temperament i nastrój?`,
+  kidsWait: "czeka niecierpliwie na swoją kolej",
   kidsWalk: "biegnie bawić się z innymi dziećmi",
   kidsDo: (verb) => `${verb} razem z innymi dziećmi`,
   kegelnWalk: "idzie grać w kręgle na błoniu",
@@ -212,8 +218,8 @@ const pl: typeof en = {
   chorStory: (n) => `Chór kościelny ćwiczy z ${n} głosami – śpiew słychać aż na placu wiejskim.`,
   wuerfelnStory: (name, sex) => `W karczmie do późna gra się w kości i karty – ${name} przegrał ${sex === "f" ? "swoje" : "swoje"} grosze.`,
   marktStory: (n) => `Dzień targowy: ${n} ${plN(n, "osoba", "osoby", "osób")} przepycha się między straganami.`,
-  kinderGames: ["berek", "chowanego", "w kulki"],
-  kinderStory: (n, game) => `${n} ${plN(n, "dziecko", "dzieci", "dzieci")} bawi się ${game} przy szkole – hałas słychać w całej wsi.`,
+  kinderGames: ["berek", "chowanego", "w kulki", "na huśtawkach"],
+  kinderStory: (n, game) => `${n} ${plN(n, "dziecko", "dzieci", "dzieci")} bawi się na placu zabaw (${game}) – hałas słychać w całej wsi.`,
 };
 
 export const T = tx({ en, de, pl });

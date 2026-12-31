@@ -1,0 +1,24 @@
+// Checks landscapes (every one habitable and growable, the river valley unchanged), founding stories, goals and the cleaning of the menu's input.
+// Usage: bun run tools/beginnings-check.ts
+import "../server/config.ts";
+import { Sim } from "../server/sim.ts";
+import { generateWorld } from "../server/world.ts";
+import { LANDSCAPES, STORIES, START_GOALS, cleanStart } from "../shared/landscape.ts";
+import { growWorld } from "../server/wachstum.ts";
+const log = console.log; console.log = () => {};
+let fails = 0, c = Date.now(); const ok = (x: boolean, what: string) => { log(`  ${x ? "ok" : "FAIL"}: ${what}`); if (!x) fails++; };
+const run = (s: Sim, steps: number) => { for (let i = 0; i < steps; i++) { s.advance(10, c += 1000); s.outbox.length = 0; } };
+ok(JSON.stringify(cleanStart({ land: "moon", story: 7, goals: ["wise", "x"] })) === JSON.stringify({ land: "valley", story: "settlers", goals: ["wise"] }) && cleanStart(null).land === "valley", "nonsense from outside becomes an ordinary start");
+const share = (m: any, t: string) => m.terrain.filter((x: string) => x === t).length / m.terrain.length; const V = generateWorld(14).map; ok(JSON.stringify(V) === JSON.stringify(generateWorld(14, "valley").map) && !("land" in V), "the river valley is what it always was");
+for (const seed of [14, 21, 22]) for (const land of LANDSCAPES) {
+  const s = new Sim(seed); s.anfang.start = cleanStart({ land }); s.initFresh(); const m = s.map, W = m.width; ok(s.buildings.length >= 28 && s.living().length > 35 && s.tiles.fields.length > 60 && s.tiles.river.length > 20 && s.tiles.forest.length > 10, `${land} ${seed}: buildings, people, fields, water and wood (${s.buildings.length}, ${s.living().length}, ${s.tiles.fields.length}, ${s.tiles.river.length}, ${s.tiles.forest.length})`);
+  const a = s.living()[0]!; a.inside = undefined; const p = s.tiles.plaza[0]!; a.x = p.x + 0.5; a.y = p.y + 0.5; const far = s.buildings.filter((b) => !s.planPath(a, b.door, false)); ok(!far.length && s.planPath(a, s.tiles.eastEdge, false) && s.planPath(a, s.tiles.westEdge, false), `${land} ${seed}: every door and both edges can be reached${far.length ? ` (not: ${far.map((b) => b.name).join(", ")})` : ""}`);
+  if (seed !== 14) continue; const o = generateWorld(seed, land).map; if (land === "coast") ok(share(m, "water") > share(new Sim(seed).map ?? V, "water") && m.terrain[40 * W + 1] === "water" && m.terrain[80 * W + 1] === "water", "the sea lies in the west, all the way down"); if (land === "hills") ok(share(o, "rock") > share(V, "rock") * 1.3, "more rock in the hills"); if (land === "forest") ok(share(o, "forest") > share(V, "forest") * 1.3, "more forest in the forest");
+  growWorld(m, seed, Math.round(W * 1.2), Math.round(m.height * 1.2), s.land.places); ok(m.terrain.length === m.width * m.height && (land !== "coast" || m.terrain[(m.height - 3) * m.width + 1] === "water"), `${land}: the map can grow`);
+}
+const start = (story: string, goals: string[] = [], land = "valley") => { const s = new Sim(21); s.anfang.start = cleanStart({ story, goals, land }); s.initFresh(); run(s, 1); return s; }, coins = (s: Sim) => s.living().reduce((n, a) => n + a.coins, 0), base = start("settlers");
+ok(coins(start("traders")) > coins(base) * 1.3 && coins(start("refugees")) < coins(base) * 0.5 && start("refugees").food < base.food * 0.8, "merchants have more, refugees less"); const G = (s: Sim) => s.living().reduce((n, a) => n + (a.beliefs.Glaube ?? 0), 0); ok(G(start("pilgrims")) > G(base) + 5, "pilgrims are devout"); ok(base.anfang.view() === undefined && !!start("traders").anfang.view(), "an ordinary start says nothing about itself");
+for (const story of STORIES) { const s = start(story); run(s, 144 * 30); ok(s.living().length > 35, `${story}: alive and well after 30 days (${s.living().length})`); }
+const s = start("settlers", [...START_GOALS], "coast"); ok(s.anfang.view()!.goals.length === START_GOALS.length && s.anfang.view()!.goals.every((g) => !g.done && g.pct < 100), "goals start open"); for (let i = 0; i < 25; i++) s.discovered.push(`x${i}`); s.T += 6 * 1440; const n = s.chronicle.length; s.anfang.daily(); ok(s.anfang.done.wise !== undefined && s.chronicle.length > n && s.festivalUntil > s.T, "a goal that is reached is celebrated"); s.discovered.length = 0; ok(s.anfang.view()!.goals.find((g) => g.goal === "wise")!.done, "and stays reached");
+ok(s.anfang.yield("boot") > 1 && base.anfang.yield("boot") === 1, "the sea gives more fish"); const z = new Sim(1); z.load(JSON.parse(JSON.stringify(s.save()))); ok(z.anfang.start.land === "coast" && z.map.land === "coast" && z.anfang.done.wise !== undefined, "saved and loaded"); const old = JSON.parse(JSON.stringify(base.save())); delete old.anfang; const y = new Sim(1); y.load(old); ok(y.anfang.start.land === "valley", "older saves are settlers in a river valley");
+log(fails ? `${fails} FAILED` : "all ok"); process.exit(fails ? 1 : 0);

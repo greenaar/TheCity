@@ -26,7 +26,7 @@ const emit = (m: unknown) => lines.push(JSON.stringify(m, (k, v) => (k === "lang
 emit(sim.initMsg());
 sim.outbox.length = 0;
 
-const gods = ["harvest_fail", "stranger", "storm", "festival", "plague", "new_priest", "found_purse",
+const gods = ["harvest_fail", "harvest_bless", "stranger", "storm", "fair_weather", "festival", "plague", "healing", "new_priest", "found_purse",
   ...DRAMA_GODS, ...FIG_GODS, ...SEELEN_GODS, ...WESEN_GODS, ...GILDEN_GODS, ...ENTW_GODS, ...GELD_GODS] as Parameters<Sim["god"]>[0][];
 const total = days * 1440;
 const step = 6; // village minutes per iteration

@@ -5,9 +5,14 @@
 // AI: --no-ai / THECITY_AI=0 disables all. Each *_URL: unset = local default below,
 //     explicitly empty (e.g. Compose default) = that backend disabled, "off" (dialogue only)
 //     = disabled. If all three URLs are empty, no AIBrain is created at all.
+import { Slim } from "../shared/takt.ts";
 import { ROOT, args, DATA, SAVE, FRESH_FLAG, port, savedWorld, saveError, WORLD_LANG, newGame, NEWGAME_FILE } from "./config.ts"; // must stay the first import: it fixes the world language
-import { mkdirSync, existsSync, readFileSync, writeFileSync, renameSync, unlinkSync } from "node:fs";
+import { oneLanguage } from "./einsprachig.ts";
+import { copyFileSync, mkdirSync, existsSync, readFileSync, writeFileSync, renameSync, unlinkSync, statSync, readdirSync } from "node:fs";
 import { createHash, timingSafeEqual } from "node:crypto"; // [password hardening]
+import { promisify } from "node:util";
+import { brotliCompress, constants as zc, gzipSync } from "node:zlib";
+import { isIP } from "node:net";
 import { join, normalize, resolve } from "node:path";
 import {
   WS_PATH, TICKS_PER_SECOND, REAL_SECONDS_PER_VILLAGE_MINUTE,
@@ -17,6 +22,7 @@ import { isLang, type Lang } from "../shared/lang.ts";
 import { Sim, type SaveState } from "./sim.ts";
 import { activateSave, deleteSave, listSaves, requestNewGame, restartProcess, validName, writeSave } from "./saves.ts"; // [Saves]
 import { AIBrain } from "./ai/brain.ts";
+import { cleanStart } from "../shared/landscape.ts"; // [Beginnings]
 import { DRAMA_GODS } from "./drama.ts";
 import { FIG_GODS } from "./figures.ts"; // [Figures]
 import { SEELEN_GODS } from "./seelen.ts"; // [Angel/Demon]
@@ -30,17 +36,29 @@ import { CAPTURE, getLlmDebug, setLlmDebug } from "./ai/llm.ts"; // [LLM capture
 const CLIENT = join(ROOT, "client");
 
 // ---------------------------------------------------------------- simulation
-const sim = newGame?.seed !== undefined ? new Sim(newGame.seed) : new Sim(); // [Saves] seed chosen in the game menu
+let sim = newGame?.seed !== undefined ? new Sim(newGame.seed) : new Sim(); // [Saves] seed chosen in the game menu
+/** an unreadable save is set aside before a new village may overwrite world.json; without that copy we refuse to start */
+function setAsideSave() {
+  const backup = join(DATA, `world.unreadable-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
+  try { copyFileSync(SAVE, backup); } catch (e) {
+    console.error(`[sim] Could not back up the unreadable save to ${backup}, not starting (it would be overwritten):`, e);
+    process.exit(1);
+  }
+  console.error(`[sim] The unreadable save was kept as ${backup}`);
+}
 if (savedWorld) {
   try {
     sim.load(savedWorld as unknown as SaveState);
     console.log(`[sim] Save loaded (language ${WORLD_LANG}): year ${sim.time().year}, day ${sim.time().day}, ${sim.living().length} inhabitants`);
   } catch (e) {
     console.error("[sim] Save is corrupt, starting a new village:", e);
+    setAsideSave();
+    sim = new Sim(); // the failed load may have left this one half filled
     sim.initFresh();
   }
 } else {
-  if (saveError) console.error("[sim] Save is corrupt, starting a new village:", saveError);
+  if (newGame?.start) sim.anfang.start = newGame.start; // [Beginnings]
+  if (saveError) { console.error("[sim] Save is corrupt, starting a new village:", saveError); setAsideSave(); }
   sim.initFresh();
   console.log(`[sim] New village (language ${WORLD_LANG}) with ${sim.living().length} inhabitants`);
   if (existsSync(FRESH_FLAG)) { try { unlinkSync(FRESH_FLAG); } catch {} } // [Restart]
@@ -114,35 +132,144 @@ function save() {
   } catch (e) { console.error("[sim] Saving failed:", e); }
 }
 
-// ---------------------------------------------------------------- client build
-async function buildClient(file = "main3d.ts"): Promise<Response> {
-  const entry = join(CLIENT, file);
-  if (!existsSync(entry)) return new Response(`// client/${file} is missing`, { status: 503, headers: { "content-type": "text/javascript" } });
-  try {
-    const out = await Bun.build({ entrypoints: [entry], target: "browser", sourcemap: "inline", minify: false });
-    if (!out.success) {
-      const msg = out.logs.map((l) => String(l)).join("\n");
-      console.error("[build] Error:\n" + msg);
-      return new Response(`console.error(${JSON.stringify("Build error:\n" + msg)})`, { status: 503, headers: { "content-type": "text/javascript" } });
+// ---------------------------------------------------------------- client build & static caching
+// The client is bundled from client/ + shared/ sources at runtime. Building it on every request
+// with an inline source map made the first paint download ~9.7 MB of unminified JS and made every
+// browser reload re-fetch it. Now the minified bundle (plus gzip) is built once per source
+// fingerprint, versioned by content hash in the HTML, and served with immutable caching; the
+// linked source map is a separate lazy request only devtools asks for.
+type BuiltClient = { js: string; jsGz: Buffer; jsBr?: Uint8Array; map?: string; mapGz?: Buffer; hash: string };
+/** the whole village as text. Positions of trees and stones to a thousandth of a tile (always rounded down, so nothing changes its tile): saves half of the message */
+const down = (x: number) => Math.floor(x * 1000) / 1000;
+function initText(m: ServerMsg): string { return JSON.stringify(m.type === "init" ? { ...m, map: { ...m.map, props: m.map.props.map((q) => ({ ...q, x: down(q.x), y: down(q.y), ...(q.v === undefined ? {} : { v: down(q.v) }) })) } } : m); }
+type BuildResult = BuiltClient | { error: string };
+const clientCache = new Map<string, { fp: string; promise: Promise<BuildResult> }>();
+
+function clientSourcesFingerprint(): string {
+  const h = createHash("sha256");
+  const exts = /\.(ts|tsx|js|jsx|json)$/;
+  const walk = (dir: string) => {
+    let entries: Array<{ name: string; isDirectory(): boolean }>;
+    try { entries = readdirSync(dir, { withFileTypes: true }) as unknown as Array<{ name: string; isDirectory(): boolean }>; } catch { return; }
+    for (const e of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+      if (e.name === "node_modules" || e.name === "assets" || e.name.startsWith(".")) continue;
+      const p = join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (exts.test(e.name)) {
+        try { const st = statSync(p); h.update(p); h.update("\0"); h.update(String(st.mtimeMs)); h.update(String(st.size)); } catch {}
+      }
     }
-    return new Response(await out.outputs[0]!.text(), { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store" } });
-  } catch (e) {
-    const msg = e instanceof AggregateError ? e.errors.map(String).join("\n") : String(e);
-    console.error("[build] Error:\n" + msg);
-    return new Response(`console.error(${JSON.stringify("Build error:\n" + msg)})`, { status: 503, headers: { "content-type": "text/javascript" } });
+  };
+  walk(CLIENT);
+  walk(join(ROOT, "shared"));
+  return h.digest("hex").slice(0, 12);
+}
+
+function buildClientBundle(file: string): Promise<BuildResult> {
+  const entry = join(CLIENT, file);
+  if (!existsSync(entry)) return Promise.resolve({ error: `client/${file} is missing` });
+  const fp = clientSourcesFingerprint();
+  const hit = clientCache.get(file);
+  if (hit && hit.fp === fp) return hit.promise;
+  const promise = (async (): Promise<BuildResult> => {
+    try {
+      const out = await Bun.build({ entrypoints: [entry], target: "browser", sourcemap: "linked", minify: process.env.THECITY_MINIFY !== "0", plugins: [oneLanguage(WORLD_LANG)] }); // [Performance] one language
+      if (!out.success) return { error: out.logs.map((l) => String(l)).join("\n") };
+      const jsOut = out.outputs.find((o) => o.path.endsWith(".js")) ?? out.outputs[0];
+      if (!jsOut) return { error: "Bun.build produced no JavaScript output" };
+      let js = await jsOut.text();
+      const mapOut = out.outputs.find((o) => o.path.endsWith(".map"));
+      const map = mapOut ? await mapOut.text() : undefined;
+      const mapUrl = file === "main3d.ts" ? "/main.js.map" : "/main2d.js.map";
+      js = js.replace(/\/\/# sourceMappingURL=.*$/m, `//# sourceMappingURL=${mapUrl}`);
+      const hash = createHash("sha256").update(js).digest("hex").slice(0, 12);
+      const res: BuildResult = { js, jsGz: gzipSync(Buffer.from(js), { level: 6 }), map, mapGz: map ? gzipSync(Buffer.from(map), { level: 6 }) : undefined, hash };
+      addBrotli(res); return res;
+    } catch (e) {
+      return { error: e instanceof AggregateError ? e.errors.map(String).join("\n") : String(e) };
+    }
+  })();
+  clientCache.set(file, { fp, promise });
+  promise.then((r) => { if ("error" in r) clientCache.delete(file); }); // retry on the next request after a build error
+  return promise;
+}
+
+/** Brotli takes a few seconds for the large bundle, so it is made in the background and used from then on */
+function addBrotli(b: { js: string; jsBr?: Uint8Array }) { void promisify(brotliCompress)(Buffer.from(b.js), { params: { [zc.BROTLI_PARAM_QUALITY]: 11, [zc.BROTLI_PARAM_SIZE_HINT]: b.js.length } }).then((x) => { b.jsBr = x; }).catch(() => { /* gzip does as well */ }); }
+const acceptsBrotli = (req: Request) => /\bbr\b(?!\s*;\s*q=0(?:\.0*)?\b)/i.test(req.headers.get("accept-encoding") ?? "");
+function acceptsGzip(req: Request): boolean {
+  const ae = req.headers.get("accept-encoding") ?? "";
+  return /\bgzip\b/i.test(ae) && !/\bgzip\s*;\s*q=0\b/i.test(ae);
+}
+
+/** Send a text/CSS/JS payload, gzipped when the client accepts it, with cache and optional ETag handling. */
+function sendPayload(req: Request, raw: string | Uint8Array, gz: Uint8Array | undefined, type: string, cache: string, etag?: string, enc: "gzip" | "br" = "gzip"): Response {
+  const headers: Record<string, string> = { "content-type": type, "cache-control": cache, "vary": "Accept-Encoding", "x-size": String(typeof raw === "string" ? Buffer.byteLength(raw) : raw.byteLength) }; // x-size: unpacked, for the loading bar
+  if (etag) {
+    headers.etag = etag;
+    if (req.headers.get("if-none-match") === etag) {
+      const h304: Record<string, string> = { "cache-control": cache, vary: "Accept-Encoding", etag };
+      return new Response(null, { status: 304, headers: h304 });
+    }
   }
+  const rawLen = typeof raw === "string" ? Buffer.byteLength(raw) : raw.byteLength;
+  if (gz && gz.byteLength < rawLen && (enc === "br" || acceptsGzip(req))) {
+    headers["content-encoding"] = enc;
+    return new Response(gz as unknown as BodyInit, { headers });
+  }
+  return new Response(raw as unknown as BodyInit, { headers });
+}
+
+function fileVersion(path: string): string {
+  try { const st = statSync(path); return `${Math.round(st.mtimeMs).toString(36)}-${st.size.toString(36)}`; } catch { return "0"; }
+}
+
+async function serveClientBundle(req: Request, file: "main3d.ts" | "main.ts"): Promise<Response> {
+  const built = await buildClientBundle(file);
+  if ("error" in built) {
+    console.error("[build] Error:\n" + built.error);
+    return new Response(`console.error(${JSON.stringify("Build error:\n" + built.error)})`, { status: 503, headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store" } });
+  }
+  const v = new URL(req.url).searchParams.get("v");
+  const cache = v === built.hash ? "public, max-age=31536000, immutable" : "no-cache";
+  if (built.jsBr && acceptsBrotli(req)) return sendPayload(req, built.js, built.jsBr, "text/javascript; charset=utf-8", cache, `"${built.hash}"`, "br");
+  return sendPayload(req, built.js, built.jsGz, "text/javascript; charset=utf-8", cache, `"${built.hash}"`);
+}
+
+async function serveClientMap(req: Request, file: "main3d.ts" | "main.ts"): Promise<Response> {
+  const built = await buildClientBundle(file);
+  if ("error" in built || !built.map) return new Response("not found", { status: 404 });
+  return sendPayload(req, built.map, built.mapGz, "application/json; charset=utf-8", "public, max-age=3600", `"${built.hash}-map"`);
 }
 
 /** serve an HTML page with the world language injected before any script runs (shared/i18n.ts reads it) */
-async function serveHtml(path: string, edit: (html: string) => string = (h) => h): Promise<Response> {
+async function serveHtml(req: Request, path: string, entry: "main3d.ts" | "main.ts", edit: (html: string) => string = (h) => h): Promise<Response> {
   let html = edit(await Bun.file(path).text());
   html = html.replace(/<html[^>]*>/i, `<html lang="${WORLD_LANG}">`).replace(/<head>/i, `<head>\n<script>window.__THECITY_LANG__=${JSON.stringify(WORLD_LANG)};</script>`);
-  return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+  // Version the stylesheet (mtime+size) and entry module (content hash) so browsers may cache
+  // them aggressively without ever pinning a stale client after a deploy or a dev edit.
+  const css = join(CLIENT, entry === "main3d.ts" ? "style3d.css" : "style.css");
+  const cssV = fileVersion(css);
+  html = html.replace(/href="(\/style(?:3d)?\.css)"/g, (_m, href: string) => `href="${href}?v=${cssV}"`);
+  const built = await buildClientBundle(entry);
+  if ("error" in built) {
+    console.error("[build] Error:\n" + built.error);
+  } else {
+    const script = entry === "main3d.ts" ? "/main.js" : "/main2d.js";
+    html = html.replace(`src="${script}"`, `src="${script}?v=${built.hash}"`).replace("@PROGRAM", `${script}?v=${built.hash}`);
+  }
+  html = html.replace("@PROGRAM", "/main.js"); // build error: the script itself reports it
+  const etag = `"${createHash("sha256").update(html).digest("hex").slice(0, 12)}"`;
+  const gz = gzipSync(Buffer.from(html), { level: 6 });
+  return sendPayload(req, html, gz, "text/html; charset=utf-8", "no-cache", etag);
 }
 
-function serveFile(path: string, type?: string): Response {
-  const f = Bun.file(path);
-  return new Response(f, { headers: { "cache-control": "no-store", ...(type ? { "content-type": type } : {}) } });
+function serveFile(req: Request, path: string, cache: string, type?: string): Response {
+  const st = statSync(path);
+  const etag = `"${Math.round(st.mtimeMs).toString(36)}-${st.size.toString(36)}"`;
+  const headers: Record<string, string> = { "cache-control": cache, etag, ...(type ? { "content-type": type } : {}) };
+  if (req.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers: { etag, "cache-control": cache } });
+  return new Response(Bun.file(path), { headers });
 }
 
 // ---------------------------------------------------------------- server
@@ -151,6 +278,14 @@ function serveFile(path: string, type?: string): Response {
 // rendered, logged or handed to an LLM — a link or an instruction as "password" is just a wrong password.
 // Constant-time comparison; per-IP lockout with growing wait after repeated wrong attempts.
 const PW_MAX_LEN = 256, PW_FREE_TRIES = 5, PW_LOCK_BASE_MS = 30_000, PW_LOCK_MAX_MS = 15 * 60_000;
+// Behind a reverse proxy every visitor has the proxy's address, so one of them could lock out all the others.
+// TRUST_PROXY=1 takes the last X-Forwarded-For entry instead: the one our own proxy appended (earlier ones are
+// whatever the client sent). Only set it when the server is reachable through the proxy alone.
+const TRUST_PROXY = process.env.TRUST_PROXY === "1";
+function clientIp(req: Request, peer: string | undefined): string {
+  const fwd = TRUST_PROXY ? req.headers.get("x-forwarded-for")?.split(",").pop()?.trim() : undefined;
+  return (fwd && isIP(fwd) ? fwd : peer) ?? "?";
+}
 const pwFails = new Map<string, { n: number; until: number; last: number }>();
 const sha = (x: string) => createHash("sha256").update(x, "utf8").digest();
 function godPwOk(pw: unknown, ip = "?"): boolean {
@@ -225,7 +360,7 @@ function gameMsg(ws: { send(s: string): unknown }, msg: ClientMsg, ip: string) {
       if (!isLang(msg.lang)) { op("new", "lang"); break; }
       const seed = Number.isSafeInteger(msg.seed) && msg.seed! >= 0 && msg.seed! <= 2_147_483_647 ? msg.seed! : 1 + Math.floor(Math.random() * 2_147_483_646);
       writeSave(saveMeta(AUTOSAVE), sim.save());
-      const err = requestNewGame(msg.lang, seed);
+      const err = requestNewGame(msg.lang, seed, cleanStart(msg.start));
       op("new", err);
       if (!err) { console.log(`[saves] new village (language ${msg.lang}, seed ${seed})`); switchWorld(msg.lang); }
       break;
@@ -233,40 +368,47 @@ function gameMsg(ws: { send(s: string): unknown }, msg: ClientMsg, ip: string) {
   }
 }
 
-const GODS: GodEvent[] = ["harvest_fail", "stranger", "storm", "festival", "plague", "new_priest", "found_purse", "romance_friend", "romance_date_now", "romance_night", ...DRAMA_GODS, ...FIG_GODS /* [Figures] */, ...SEELEN_GODS /* [Angel/Demon] */, ...WESEN_GODS /* [Being] */, ...GILDEN_GODS /* [Guilds] */, ...ENTW_GODS /* [Development] */, ...GELD_GODS /* [Money] */];
+const GODS: GodEvent[] = ["harvest_fail", "harvest_bless", "storm", "fair_weather", "festival", "plague", "healing", "stranger", "new_priest", "found_purse", "romance_friend", "romance_date_now", "romance_night", ...DRAMA_GODS, ...FIG_GODS /* [Figures] */, ...SEELEN_GODS /* [Angel/Demon] */, ...WESEN_GODS /* [Being] */, ...GILDEN_GODS /* [Guilds] */, ...ENTW_GODS /* [Development] */, ...GELD_GODS /* [Money] */];
 
-const server = Bun.serve<{ ip: string }, never>({
+const server = Bun.serve<{ ip: string; slim?: boolean }, never>({
   hostname: "0.0.0.0",
   port,
   async fetch(req, srv) {
     const url = new URL(req.url);
     const p = url.pathname;
+    try { decodeURIComponent(p); } catch { return new Response("bad request", { status: 400 }); } // malformed %-escapes
     if (p === WS_PATH) {
-      if (srv.upgrade(req, { data: { ip: srv.requestIP(req)?.address ?? "?" } })) return undefined; // [Password hardening] ip for lockout
+      if (srv.upgrade(req, { data: { ip: clientIp(req, srv.requestIP(req)?.address), slim: url.searchParams.get("slim") === "1" } })) return undefined; // [Password hardening] ip for lockout
       return new Response("WebSocket expected", { status: 400 });
     }
     // 3D client is the default; the old 2D client stays reachable at /2d
     if (p === "/" || p === "/index.html") {
       const f = join(CLIENT, "index3d.html");
       if (!existsSync(f)) return new Response("client/index3d.html is missing", { status: 503 });
-      return serveHtml(f);
+      return serveHtml(req, f, "main3d.ts");
     }
     if (p === "/2d") {
       const f = join(CLIENT, "index.html");
-      return serveHtml(f, (html) => html.replace('src="/main.js"', 'src="/main2d.js"'));
+      return serveHtml(req, f, "main.ts", (html) => html.replace('src="/main.js"', 'src="/main2d.js"'));
     }
-    if (p === "/main.js") return buildClient("main3d.ts");
-    if (p === "/main2d.js") return buildClient("main.ts");
+    if (p === "/main.js") return serveClientBundle(req, "main3d.ts");
+    if (p === "/main.js.map" || p === "/main3d.js.map") return serveClientMap(req, "main3d.ts");
+    if (p === "/main2d.js") return serveClientBundle(req, "main.ts");
+    if (p === "/main2d.js.map") return serveClientMap(req, "main.ts");
     if (p === "/style.css" || p === "/style3d.css") {
       const f = join(CLIENT, p.slice(1));
-      return existsSync(f) ? serveFile(f, "text/css; charset=utf-8") : new Response("", { status: 404 });
+      if (!existsSync(f)) return new Response("", { status: 404 });
+      const cur = fileVersion(f);
+      const cache = url.searchParams.get("v") === cur ? "public, max-age=31536000, immutable" : "no-cache";
+      const raw = await Bun.file(f).text();
+      return sendPayload(req, raw, gzipSync(Buffer.from(raw), { level: 6 }), "text/css; charset=utf-8", cache, `"${cur}"`);
     }
-    if (p === "/favicon.ico") return new Response(Bun.file(join(CLIENT, "assets", "favicon.ico")), { headers: { "Content-Type": "image/x-icon", "Cache-Control": "max-age=86400" } }); // [Favicon]
+    if (p === "/favicon.ico") return serveFile(req, join(CLIENT, "assets", "favicon.ico"), "public, max-age=86400", "image/x-icon"); // [Favicon]
     if (p.startsWith("/assets/")) {
       const rel = normalize(decodeURIComponent(p.slice("/assets/".length)));
       const f = resolve(CLIENT, "assets", rel);
       if (!f.startsWith(join(CLIENT, "assets") + "/") || !existsSync(f)) return new Response("not found", { status: 404 });
-      return serveFile(f);
+      return serveFile(req, f, /\.(json|svg|txt)$/i.test(f) ? "no-cache" : "public, max-age=86400, stale-while-revalidate=2592000");
     }
     // [Monthly report] read-only: GET /reports (index, newest first), /reports/<id> (JSON), /reports/<id>.md (markdown)
     if (p === "/reports") { // [Being report] the live report about the being is always listed first
@@ -281,14 +423,23 @@ const server = Bun.serve<{ ip: string }, never>({
       return txt === null ? new Response("not found", { status: 404 })
         : new Response(txt, { headers: { "content-type": md ? "text/markdown; charset=utf-8" : "application/json; charset=utf-8", "cache-control": "no-store" } });
     }
+    if (p === "/timelapse") return Response.json(sim.zeitraffer.view(), { headers: { "cache-control": "no-store" } }); // [Time-lapse] read-only
+    if (p === "/away") { const since = Number(url.searchParams.get("since")), ids = (url.searchParams.get("ids") ?? "").split(",").filter(Boolean); return Response.json(sim.buch.away(Number.isFinite(since) ? since : sim.T, ids), { headers: { "cache-control": "no-store" } }); } // [Book] read-only
+    if (p === "/house") { const id = url.searchParams.get("id") ?? "", shop = sim.stadtleben.shopAt(id)?.kind; const her = sim.erben.inHouse(id), furn = sim.tischler.in(id); return Response.json({ ...her, lines: [...her.lines, ...sim.tischler.line(id)], ...(furn.length ? { furn } : {}), portraits: sim.maler.at(id), ...(shop ? { shop } : {}) }, { headers: { "cache-control": "no-store" } }); } // [Inside] read-only
+    if (p === "/day") { const v = sim.alltag.view(url.searchParams.get("id") ?? ""); return v ? Response.json(v, { headers: { "cache-control": "no-store" } }) : new Response("not found", { status: 404 }); } // [A day in a life]
+    if (p === "/daughter") { const v = sim.tochter.world(); return v ? Response.json(v, { headers: { "cache-control": "no-store" } }) : new Response("not found", { status: 404 }); } // [Daughter village] read-only
+    if (p === "/book") return new Response(sim.buch.html(), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } }); // [Book] read-only
     if (p === "/health") return Response.json({ ok: true, lang: WORLD_LANG, time: sim.time(), population: sim.living().length, ai: sim.ai?.status() ?? { enabled: false } });
     return new Response("not found", { status: 404 });
   },
   websocket: {
+    perMessageDeflate: true, // negotiate WebSocket compression: init payload drops from ~817 KB to ~238 KB
     maxPayloadLength: 16 * 1024, // [Password hardening] client messages are tiny
     open(ws) {
       ws.subscribe("world");
-      ws.send(JSON.stringify(sim.initMsg()));
+      ws.subscribe(ws.data?.slim ? "slim" : "full");
+      ws.send(initText(sim.initMsg()), true); // compress the ~0.8 MB init payload when the client negotiated permessage-deflate
+      if (ws.data?.slim) ws.send(JSON.stringify(sim.tickMsg()), true); // [Performance] where everybody is; from now on only changes
     },
     message(ws, raw) {
       let msg: ClientMsg;
@@ -307,11 +458,27 @@ const server = Bun.serve<{ ip: string }, never>({
           if (d) ws.send(JSON.stringify({ type: "agentDetail", detail: d }));
           break;
         }
+        case "next": ws.send(JSON.stringify({ type: "next", all: sim.naechste.all() })); break; // [What comes next] the whole list
         case "godAuth": { // [God password]
           ws.send(JSON.stringify({ type: "godAuth", ok: godPwOk(msg.pw, ip) }));
           break;
         }
         case "saveList": case "saveGame": case "deleteSave": case "loadGame": case "newGame": case "llmDebug": gameMsg(ws, msg, ip); break; // [Saves] [LLM debug]
+        case "petitions": { // [Petitions] the setting
+          if (!godPwOk(msg.pw, ip)) { ws.send(JSON.stringify({ type: "godAuth", ok: false })); break; }
+          if (typeof msg.on === "boolean") { sim.bitten.enable(msg.on); console.log(`[petitions] ${msg.on ? "on" : "off"}`); }
+          break;
+        }
+        case "answer": { // [Petitions] what the player says
+          if (!godPwOk(msg.pw, ip)) { ws.send(JSON.stringify({ type: "godAuth", ok: false })); break; }
+          if (Number.isSafeInteger(msg.id) && typeof msg.choice === "string" && msg.choice.length < 20) sim.bitten.answer(msg.id, msg.choice);
+          break;
+        }
+        case "animal": { // [Animals] only while petitions are on (tiere.ts checks that and the place)
+          if (!godPwOk(msg.pw, ip)) { ws.send(JSON.stringify({ type: "godAuth", ok: false })); break; }
+          if (typeof msg.act === "string" && (msg.at === undefined || (typeof msg.at === "string" && msg.at.length < 64))) sim.tiere.care(msg.act, msg.at);
+          break;
+        }
         case "god": {
           if (!godPwOk(msg.pw, ip)) { ws.send(JSON.stringify({ type: "godAuth", ok: false })); console.log("[god] rejected (password)"); break; } // no client text in the log // [God password]
           if (GODS.includes(msg.event)) { console.log(`[god] ${msg.event}`); sim.god(msg.event, msg.target); }
@@ -319,9 +486,11 @@ const server = Bun.serve<{ ip: string }, never>({
         }
       }
     },
-    close(ws) { ws.unsubscribe("world"); },
+    close(ws) { ws.unsubscribe("world"); ws.unsubscribe("slim"); ws.unsubscribe("full"); },
   },
 });
+
+const slim = new Slim(); // [Performance] shared/takt.ts
 
 // ---------------------------------------------------------------- loop
 let last = performance.now();
@@ -331,13 +500,20 @@ setInterval(() => {
   last = now;
   const minutes = (dtReal / REAL_SECONDS_PER_VILLAGE_MINUTE) * sim.nightSpeed(); // [Night fast-forward] quiet nights run fast
   sim.advance(minutes, Date.now());
-  for (const m of sim.outbox.splice(0)) server.publish("world", JSON.stringify(m));
-  server.publish("world", JSON.stringify(sim.tickMsg()));
+  for (const m of sim.outbox.splice(0)) { if (m.type === "init") slim.reset(); server.publish("world", m.type === "init" ? initText(m) : JSON.stringify(m)); }
+  const some = server.subscriberCount("slim"), all = server.subscriberCount("full"); if (!some && !all) return; // nobody is watching: nothing to send
+  const tick = sim.tickMsg(); if (some && tick.type === "tick") server.publish("slim", slim.encode(tick, performance.now())); if (all) server.publish("full", JSON.stringify(tick));
 }, 1000 / TICKS_PER_SECOND);
 
 setInterval(save, 60_000);
 for (const sig of ["SIGINT", "SIGTERM"] as const) {
   process.on(sig, () => { save(); console.log(`[sim] saved, exiting (${sig})`); process.exit(0); });
 }
+
+// Warm the client bundle cache at startup so the first page load does not wait for Bun.build.
+void buildClientBundle("main3d.ts").then((b) => {
+  if ("error" in b) console.error("[build] client warmup failed:\n" + b.error);
+  else console.log(`[build] client bundle cached hash=${b.hash} raw=${(b.js.length / 1024).toFixed(0)} KiB gzip=${(b.jsGz.length / 1024).toFixed(0)} KiB`);
+});
 
 console.log(`[server] TheCity running on http://0.0.0.0:${server.port}  (WebSocket ${WS_PATH}, language ${WORLD_LANG})`);

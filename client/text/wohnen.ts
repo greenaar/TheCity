@@ -2,6 +2,10 @@ import { tx } from "../../shared/i18n.ts";
 
 const en = {
   stufe: { 1: "Hut", 2: "Timber-frame house", 3: "Burgher house", 4: "Town house" } as Record<number, string>,
+  stoff: { 1: "wood and thatch", 2: "wood and stone", 3: "stone and clay tile", 4: "stone and clay tile" } as Record<number, string>,
+  abandoned: "Abandoned – nobody has lived here for a long time. Newcomers and grown-up children may claim it.",
+  neubau: "Under construction", daysLeft: (n: number) => `about ${n} ${n === 1 ? "day" : "days"} left`, daysOpen: "too early to say when it will be ready", hands: (n: number) => (n ? `${n} ${n === 1 ? "person" : "people"} at work within the last day` : "nobody at work within the last day"),
+  umbau: "Being extended",
   art: { neubau: "New build", ausbau: "Extension", renovierung: "Renovation" } as Record<string, string>,
   tierLine: (n: number, name: string) => `Tier ${n} · ${name}`,
   capTitle: "Residents / places",
@@ -19,6 +23,10 @@ const en = {
 };
 const de: typeof en = {
   stufe: { 1: "Hütte", 2: "Fachwerkhaus", 3: "Bürgerhaus", 4: "Stadthaus" },
+  stoff: { 1: "Holz und Stroh", 2: "Holz und Stein", 3: "Stein und Tonziegel", 4: "Stein und Tonziegel" },
+  abandoned: "Verlassen – hier wohnt schon lange niemand mehr. Zugezogene und erwachsene Kinder dürfen das Haus übernehmen.",
+  neubau: "Im Bau", daysLeft: (n) => `noch etwa ${n} ${n === 1 ? "Tag" : "Tage"}`, daysOpen: "Fertigstellung noch nicht absehbar", hands: (n) => (n ? `am letzten Tag ${n === 1 ? "hat 1 Person" : `haben ${n} Personen`} mitgebaut` : "am letzten Tag hat niemand mitgebaut"),
+  umbau: "Wird ausgebaut",
   art: { neubau: "Neubau", ausbau: "Ausbau", renovierung: "Instandsetzung" },
   tierLine: (n, name) => `Stufe ${n} · ${name}`,
   capTitle: "Bewohner / Plätze",
@@ -36,6 +44,10 @@ const de: typeof en = {
 };
 const pl: typeof en = {
   stufe: { 1: "Chata", 2: "Dom szachulcowy", 3: "Dom mieszczański", 4: "Dom miejski" },
+  stoff: { 1: "drewno i strzecha", 2: "drewno i kamień", 3: "kamień i dachówka", 4: "kamień i dachówka" },
+  abandoned: "Opuszczony – od dawna nikt tu nie mieszka. Mogą go zająć przybysze i dorosłe dzieci.",
+  neubau: "W budowie", daysLeft: (n) => `jeszcze około dni: ${n}`, daysOpen: "za wcześnie, by podać termin", hands: (n) => (n ? `pracowało w ostatniej dobie: ${n}` : "w ostatniej dobie nikt nie pracował"),
+  umbau: "W rozbudowie",
   art: { neubau: "Nowa budowa", ausbau: "Rozbudowa", renovierung: "Remont" },
   tierLine: (n, name) => `Stopień ${n} · ${name}`,
   capTitle: "Mieszkańcy / miejsca",

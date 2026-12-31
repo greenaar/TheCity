@@ -60,7 +60,6 @@ const en = {
   // work tasks of the new jobs
   healerWalk: (p: string) => `goes to ${p} with herbs`,
   healerDo: (p: string) => `treats ${p} with herbs and poultices`,
-  healStory: (x: string, p: string) => `${x} tends to ${p} with herbs and poultices.`,
   herbsWalk: "goes to gather healing herbs",
   herbsDo: "gathers healing herbs",
   hunterWalk: "heads into the forest with a bow",
@@ -104,15 +103,11 @@ const en = {
   helpDo: (p: string) => `helps ${p} with the work`,
   donateWalk: "brings a donation to the church",
   donateDo: "donates to the parish",
-  donateStory: (x: string, d: number) => `${x} donates ${coin(d)} to the parish.`,
   slanderWalk: (ally: string) => `goes to ${ally}`,
   slanderDo: (ally: string, tgt: string) => `talks ill of ${tgt} with ${ally}`,
-  slanderStory: (x: string, ally: string, tgt: string) => `${x} stirs up feeling against ${tgt} at ${ally}'s.`,
   slanderMem: (x: string) => `I have heard that ${x} runs me down behind my back.`,
   confrontWalk: (t: string, female: boolean) => `goes to ${t} to have it out with ${female ? "her" : "him"}`,
   confrontDo: (t: string) => `calls ${t} to account`,
-  madeUpStory: (x: string, t: string) => `${x} and ${t} have talked it out and buried their old grudge.`,
-  confrontStory: (x: string, t: string) => `${x} calls ${t} to account – harsh words are exchanged.`,
   pilgrimWalk: "sets out on the pilgrimage to the mountain chapel",
   pilgrimDo: "prays at the mountain chapel",
   almsWalk: (p: string) => `brings ${p} alms`,
@@ -149,7 +144,6 @@ const en = {
   rivalsStory: (x: string, y: string, t: string) => `${x} and ${y} are both courting ${t} – the two have avoided each other ever since.`,
   houseDispute: (x: string, y: string, h: string) => `${x} and ${y} have both set their eyes on the empty ${h}.`,
   masterExam: (a: string, cur: string, title: string) => `Master's examination: ${a} outdoes ${cur} and now bears the title ${title}. ${cur} takes it hard.`,
-  masterQuarrel: (a: string, title: string, cur: string) => `${a} wants to become ${title}, but ${cur} will not give up the title.`,
 
   // houses
   houseBought: (a: string, h: string, female: boolean) => `${a} has bought the empty ${h} and moves in with ${his(female)} household.`,
@@ -213,11 +207,6 @@ const en = {
   christeningStory: (home: string, n: number, baby: string) => `Christening feast outside ${home}: ${n} guests drink a toast to ${baby}.`,
 
   // money
-  almsStory: (g: string, p: string, gift: number) => `${g} gives ${p} alms of ${coin(gift)}.`,
-  envyStories: (a: string, w: string, female: boolean) => [
-    `${a} envies ${w} for ${his(female)} wealth – and lets others know it.`,
-    `Envy in the village: ${a} whispers about ${w}'s great fortune.`,
-  ],
   envyMem: (w: string) => `${w} has so much more than I do. That is not fair.`,
   harvestGood: "The barns are full – a good harvest! Many contented faces are to be seen.",
   harvestPoor: "The harvest was meagre. People look to the winter with worry.",
@@ -282,7 +271,6 @@ const de: typeof en = {
 
   healerWalk: (p) => `geht mit Kräutern zu ${p}`,
   healerDo: (p) => `behandelt ${p} mit Kräutern und Umschlägen`,
-  healStory: (x, p) => `${x} versorgt ${p} mit Kräutern und Umschlägen.`,
   herbsWalk: "geht Heilkräuter sammeln",
   herbsDo: "sammelt Heilkräuter",
   hunterWalk: "zieht mit dem Bogen in den Wald",
@@ -325,15 +313,11 @@ const de: typeof en = {
   helpDo: (p) => `hilft ${p} bei der Arbeit`,
   donateWalk: "bringt eine Spende in die Kirche",
   donateDo: "spendet für die Gemeinde",
-  donateStory: (x, d) => `${x} spendet ${d} Taler für die Gemeinde.`,
   slanderWalk: (ally) => `geht zu ${ally}`,
   slanderDo: (ally, tgt) => `redet mit ${ally} schlecht über ${tgt}`,
-  slanderStory: (x, ally, tgt) => `${x} macht bei ${ally} Stimmung gegen ${tgt}.`,
   slanderMem: (x) => `Habe erfahren, dass ${x} hinter meinem Rücken über mich herzieht.`,
   confrontWalk: (t, female) => `geht zu ${t}, um ${female ? "sie" : "ihn"} zur Rede zu stellen`,
   confrontDo: (t) => `stellt ${t} zur Rede`,
-  madeUpStory: (x, t) => `${x} und ${t} haben sich ausgesprochen und ihren alten Groll begraben.`,
-  confrontStory: (x, t) => `${x} stellt ${t} zur Rede – es fallen harte Worte.`,
   pilgrimWalk: "bricht zur Wallfahrt zur Bergkapelle auf",
   pilgrimDo: "betet an der Bergkapelle",
   almsWalk: (p) => `bringt ${p} ein Almosen`,
@@ -369,7 +353,6 @@ const de: typeof en = {
   rivalsStory: (x, y, t) => `${x} und ${y} werben beide um ${t} – die beiden gehen sich seitdem aus dem Weg.`,
   houseDispute: (x, y, h) => `${x} und ${y} haben beide ein Auge auf das leere ${h} geworfen.`,
   masterExam: (a, cur, title) => `Meisterprüfung: ${a} übertrifft ${cur} und trägt nun den Titel ${title}. ${cur} nimmt es schwer.`,
-  masterQuarrel: (a, title, cur) => `${a} will ${title} werden, doch ${cur} gibt den Titel nicht her.`,
 
   houseBought: (a, h, female) => `${a} hat das leerstehende ${h} gekauft und zieht mit ${female ? "ihr" : "sein"}en Leuten ein.`,
   houseStart: (a) => `${a} beginnt, ein eigenes Haus zu bauen. Die Steine für das Fundament liegen schon bereit.`,
@@ -426,11 +409,6 @@ const de: typeof en = {
   christeningDo: (b, female) => `stößt auf ${female ? "die kleine" : "den kleinen"} ${b} an`,
   christeningStory: (home, n, baby) => `Tauffeier vor ${home}: ${n} Gäste stoßen auf ${baby} an.`,
 
-  almsStory: (g, p, gift) => `${g} gibt ${p} ein Almosen von ${gift} Talern.`,
-  envyStories: (a, w, female) => [
-    `${a} beneidet ${w} um ${female ? "ihren" : "seinen"} Wohlstand – und lässt es andere wissen.`,
-    `Neid im Dorf: ${a} tuschelt über das viele Geld von ${w}.`,
-  ],
   envyMem: (w) => `${w} hat so viel mehr als ich. Das ist nicht gerecht.`,
   harvestGood: "Die Scheunen sind voll – eine gute Ernte! Man sieht viele zufriedene Gesichter.",
   harvestPoor: "Die Ernte war mager. Mit Sorge blickt man auf den Winter.",
@@ -494,7 +472,6 @@ const pl: typeof en = {
 
   healerWalk: (p) => `idzie z ziołami do ${p}`,
   healerDo: (p) => `leczy ${p} ziołami i okładami`,
-  healStory: (x, p) => `${x} opiekuje się ${p} ziołami i okładami.`,
   herbsWalk: "idzie zbierać zioła lecznicze",
   herbsDo: "zbiera zioła lecznicze",
   hunterWalk: "rusza z łukiem do lasu",
@@ -537,15 +514,11 @@ const pl: typeof en = {
   helpDo: (p) => `pomaga ${p} w pracy`,
   donateWalk: "niesie datek do kościoła",
   donateDo: "wspiera parafię datkiem",
-  donateStory: (x, d) => `${x} ofiarowuje ${talary(d)} na parafię.`,
   slanderWalk: (ally) => `idzie do ${ally}`,
   slanderDo: (ally, tgt) => `obgaduje ${tgt} z ${ally}`,
-  slanderStory: (x, ally, tgt) => `${x} podburza ludzi przeciw ${tgt} u ${ally}.`,
   slanderMem: (x) => `Dowiedziano się, że ${x} obgaduje mnie za plecami.`,
   confrontWalk: (t, female) => `idzie do ${t}, by ${female ? "ją" : "go"} rozliczyć`,
   confrontDo: (t) => `rozlicza ${t}`,
-  madeUpStory: (x, t) => `${x} i ${t} wyjaśnili sobie wszystko i pogrzebali dawny żal.`,
-  confrontStory: (x, t) => `${x} rozlicza ${t} – padają ostre słowa.`,
   pilgrimWalk: "rusza na pielgrzymkę do kaplicy na górze",
   pilgrimDo: "modli się w kaplicy na górze",
   almsWalk: (p) => `niesie ${p} jałmużnę`,
@@ -580,7 +553,6 @@ const pl: typeof en = {
   rivalsStory: (x, y, t) => `${x} i ${y} zalecają się oboje do ${t} – od tamtej pory unikają się nawzajem.`,
   houseDispute: (x, y, h) => `${x} i ${y} oboje patrzą na puste ${h}.`,
   masterExam: (a, cur, title) => `Egzamin mistrzowski: ${a} przewyższa ${cur} i nosi teraz tytuł ${title}. ${cur} bierze to bardzo do serca.`,
-  masterQuarrel: (a, title, cur) => `${a} chce zostać ${title}, ale ${cur} nie oddaje tytułu.`,
 
   houseBought: (a, h, female) => `${a} kupuje puste ${h} i wprowadza się z rodziną.`,
   houseStart: (a) => `${a} zaczyna budować własny dom. Kamienie pod fundament leżą już przygotowane.`,
@@ -638,11 +610,6 @@ const pl: typeof en = {
   christeningDo: (b, female) => `wznosi toast za maleństwo ${b}`,
   christeningStory: (home, n, baby) => `Uczta chrzcielna przed ${home}: toast za ${baby} wznosi ${n} gości.`,
 
-  almsStory: (g, p, gift) => `${g} daje ${p} jałmużnę: ${talary(gift)}.`,
-  envyStories: (a, w, female) => [
-    `${a} zazdrości ${w} majątku – i daje to innym do zrozumienia.`,
-    `Zazdrość we wsi: ${a} szepce o wielkim bogactwie ${w}.`,
-  ],
   envyMem: (w) => `${w} ma o wiele więcej niż ja. To nie jest sprawiedliwe.`,
   harvestGood: "Stodoły są pełne – dobre żniwa! Widać wiele zadowolonych twarzy.",
   harvestPoor: "Żniwa były skąpe. Ludzie patrzą na zimę z niepokojem.",

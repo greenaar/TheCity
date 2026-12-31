@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { DAYS_PER_YEAR, type AgentInfo, type Building, type Season, type WorldMap } from "../../shared/protocol.ts";
 import type { AgentView } from "../state.ts";
 import type { BuildingModel, ModelCtx, PersonModel, PropsModel, TexName } from "./api.ts";
+import { INSIDE_SCALE, Interior, type HouseInside } from "./innen.ts"; // [Inside]
 import { createBuilding } from "./buildings.ts";
 import { CamCtl } from "./camera.ts";
 import { Overlay, type BuildingBadgeInput, type OverlayInput } from "./overlay.ts";
@@ -13,11 +14,16 @@ import { createProps } from "./props.ts";
 import { SEASON_TINT, Sky } from "./sky.ts";
 import { buildTerrain, type TerrainData } from "./terrain3d.ts";
 import { getTexture } from "./texlib.ts";
-import { quality } from "./quality.ts";
+import { quality, shadows } from "./quality.ts";
+import { idleWhenHidden, still } from "./still.ts"; // [Performance]
 import { Grass } from "./grass.ts";
+import { rayOnGround } from "./tiles.ts"; // [Performance]
+import { Tempo } from "./tempo.ts"; // [Performance]
 import { buildWater, type WaterUniforms } from "./water.ts";
 import { SEELEN_ENV } from "./seelen3d.ts"; // [Angel/Demon]
+import type { Weather } from "../wetter.ts";
 import { createVillageDetail, type VillageDetail } from "./village-detail.ts"; // [Visuals]
+import type { Body } from "./nav.ts";
 import { T } from "../text/three.ts";
 
 interface PersonEntry {
@@ -31,7 +37,9 @@ interface PersonEntry {
 export const PEOPLE_SCALE = 1.3;
 
 /** [World] with a still camera the shadow map is redrawn only every N-th frame */
-const SHADOW_EVERY = quality === "hoch" ? 1 : quality === "mittel" ? 2 : 3;
+const SHADOW_EVERY = quality === "niedrig" ? 3 : 2;
+/** [Performance] from this distance on the ground is drawn with fewer triangles */
+const FINE = quality === "hoch" ? 46 : quality === "mittel" ? 34 : 24;
 const SEASONS: Season[] = ["spring", "summer", "autumn", "winter"];
 const sstep = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -41,11 +49,17 @@ export interface FrameInput {
   day: number;
   season: Season;
   storm: boolean;
+  /** [Weather] what falls and blows (client/wetter.ts); all zero while the setting is off */
+  weather?: Readonly<Weather>;
   selected: string | null;
   hover: string | null;
   follow: boolean;
+  /** [A day in a life] look through this person's eyes */
+  eyes?: string | null;
   selectedBuilding: string | null;
   hoverBuilding: string | null;
+  /** bodies of animals.ts critters for cross-system avoidance in village-detail */
+  animalBodies?: readonly Body[];
 }
 
 export class World3D {
@@ -78,22 +92,29 @@ export class World3D {
   private hoverRing: THREE.Mesh;
   private w = 1; private h = 1;
   private timeSec = 0;
+  /** [River] height of the ferry under somebody's feet (three/fluss3d.ts) */
+  deckAt?: (x: number, z: number) => number | undefined;
+  /** the clock the figures move on (s) */
+  get clock() { return this.timeSec; }
   private tmpV = new THREE.Vector3();
   private ovList: OverlayInput[] = [];
   private ovPool: OverlayInput[] = [];
   private maxAniso: number;
   private shadowCam = new THREE.Vector3(); // [World]
-  private shadowFrame = 0;
+  private shadowFrame = 0; private fine = false; private fineN = -1; private fineDirty = true;
+  private ratio = 1; /** [Performance] */ readonly tempo: Tempo;
   /** draw calls / triangles of the previous frame (all passes incl. shadows) */
   readonly stats = { calls: 0, tris: 0 };
 
   constructor(private host: HTMLElement, overlayHost: HTMLElement, opts: { fx?: boolean; dpr?: number } = {}) {
     const r = new THREE.WebGLRenderer({ antialias: opts.fx === false, powerPreference: "high-performance" });
-    r.setPixelRatio(Math.min(quality === "hoch" ? 2 : quality === "mittel" ? 1.5 : 1, opts.dpr ?? devicePixelRatio));
+    this.ratio = Math.min(quality === "hoch" ? 2 : quality === "mittel" ? 1.5 : 1, opts.dpr ?? devicePixelRatio); r.setPixelRatio(this.ratio);
+    r.debug.checkShaderErrors = new URLSearchParams(location.search).has("debug"); // [Performance] asking for errors makes the browser wait for every shader
+    this.tempo = new Tempo(r, (k) => { r.setPixelRatio(this.ratio * k); this.post.composer.setPixelRatio(this.ratio * k); this.resize(); });
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.0;
-    r.shadowMap.enabled = true;
+    r.shadowMap.enabled = shadows !== "off";
     r.shadowMap.type = THREE.PCFShadowMap; // [World] VSM also draws every shadow *receiver* into the shadow map (≈2× cost)
     r.info.autoReset = false;
     host.appendChild(r.domElement);
@@ -168,20 +189,32 @@ export class World3D {
       this.fieldCode = ""; // [Economy] re-apply field states to the new props
       this.props.setSeason(season);
       if (map.known) this.props.setKnown?.((x, y) => t.isKnown(x, y)); // [Land] fog of war
-      this.worldGroup.add(this.props.root);
+      this.worldGroup.add(this.props.root); still(this.props.root);
     } catch (e) { console.error("createProps failed", e); }
     try { this.detail = createVillageDetail(map, buildings, t); this.worldGroup.add(this.detail.root); } catch (e) { console.error("createVillageDetail failed", e); } // [Visuals]
     if (quality !== "niedrig") try {
-      this.grass = new Grass(t.grassInputs, buildings);
+      this.grass = new Grass(t.grassInputs, [...buildings, ...(map.keep ?? []).map(([x, y, w, h]) => ({ x, y, w, h }))]);
       const pond = this.detail?.stats().info.pond as { x: number; z: number; r: number } | null | undefined;
       if (pond) this.grass.exclude(pond.x, pond.z, pond.r + 0.45);
+      for (const b of (this.detail?.stats().info.beds ?? []) as { x: number; z: number; w: number; d: number; rot: number }[]) this.grass.excludeRect(b.x, b.z, b.w, b.d, b.rot);
       this.worldGroup.add(this.grass.mesh);
     } catch (e) { console.error("grass failed", e); }
     this.applySeason(season, 1);
   }
 
+  // [Inside] the lifted roof
+  private house: Interior | null = null;
+  private houseArgs: [Building, AgentInfo[], HouseInside] | null = null;
+  opened() { return this.house?.b.id ?? null; }
+  openHouse(b: Building | null, residents: AgentInfo[] = [], inside: HouseInside = { heirlooms: [] }) {
+    if (this.house) { const m = this.buildings.get(this.house.b.id); if (m) m.root.visible = true; this.worldGroup.remove(this.house.root); this.house.dispose(); this.house = null; }
+    this.houseArgs = null; const m = b && this.buildings.get(b.id); if (!b || !m) return;
+    const side = b.door.x >= b.x + b.w || b.door.x < b.x, h = new Interior(b, residents, inside, side ? b.h : b.w, side ? b.w : b.h);
+    h.root.position.copy(m.root.position); h.root.rotation.copy(m.root.rotation); h.root.updateMatrixWorld(true); m.root.visible = false; this.worldGroup.add(h.root); this.house = h; this.houseArgs = [b, residents, inside];
+  }
+
   /** [Houses] a house changed its look: rebuild only this building model */
-  rebuildBuilding(b: Building) {
+  rebuildBuilding(b: Building) { this.fineDirty = true;
     const old = this.buildings.get(b.id);
     if (!old || !this.terrain) return;
     try {
@@ -193,6 +226,7 @@ export class World3D {
       this.worldGroup.add(m.root);
       const info = this.bInfo.get(b.id);
       if (info) info.b = b;
+      if (this.house?.b.id === b.id && this.houseArgs) { if (b.construction !== undefined) this.openHouse(null); else this.openHouse(b, this.houseArgs[1], this.houseArgs[2]); } // [Inside]
     } catch (e) { console.error("rebuildBuilding failed", b.id, e); }
   }
 
@@ -223,6 +257,7 @@ export class World3D {
   }
 
   private clearWorld() {
+    this.openHouse(null); // [Inside]
     for (const m of this.buildings.values()) { this.worldGroup.remove(m.root); m.dispose(); }
     this.buildings.clear();
     for (const i of this.bInfo.values()) i.frame?.dispose();
@@ -246,7 +281,7 @@ export class World3D {
     try {
       const model = createPerson(info, this.ctx);
       model.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
-      model.root.visible = false;
+      model.root.visible = false; idleWhenHidden(model.root);
       this.scene.add(model.root);
       this.people.set(info.id, { model, born: fresh ? performance.now() : -1e9, dying: 0, highlighted: false });
     } catch (e) { console.error("createPerson failed", e); }
@@ -281,6 +316,14 @@ export class World3D {
     if (this.water) this.water.uniforms.uIce.value = season === "winter" ? sstep(15, 35, dayInSeason) * (1 - sstep(75, 89, dayInSeason)) * 0.75 : 0;
   }
 
+  // [A day in a life] the camera sits where the head is and turns with the way they walk
+  private eyeAt = { x: 0, z: 0, yaw: 0 };
+  private lookOut(f: FrameInput, dt: number) {
+    const v = f.eyes ? f.agents.get(f.eyes) : undefined, p = f.eyes ? this.people.get(f.eyes) : undefined; if (!v?.st || !p || !this.terrain) { this.camCtl.look(null, dt); return; }
+    const e = this.eyeAt, dx = v.x - e.x, dz = v.y - e.z; if (dx * dx + dz * dz > 1e-6 && Math.hypot(dx, dz) < 1.5) e.yaw = Math.atan2(dx, dz); else if (!v.st.moving) e.yaw = { s: 0, e: Math.PI / 2, n: Math.PI, w: -Math.PI / 2 }[v.st.facing]; e.x = v.x; e.z = v.y;
+    this.camCtl.look({ x: v.x, y: (this.deckAt?.(v.x, v.y) ?? this.terrain.heightAt(v.x, v.y)) + p.model.headHeight * PEOPLE_SCALE * 0.94, z: v.y, yaw: e.yaw }, dt);
+  }
+
   // ------------------------------------------------------------------ picking
   pick(clientX: number, clientY: number, agents: Map<string, AgentView>): string | null {
     const rect = this.renderer.domElement.getBoundingClientRect();
@@ -289,7 +332,7 @@ export class World3D {
     for (const [id, p] of this.people) {
       if (!p.model.root.visible || p.dying) continue;
       const v = agents.get(id);
-      if (!v || v.st?.inside) continue;
+      if (!v || (v.st?.inside && v.st.inside !== this.house?.b.id)) continue;
       this.tmpV.copy(p.model.root.position); this.tmpV.y += p.model.headHeight * PEOPLE_SCALE * 0.55;
       this.tmpV.project(this.camCtl.cam);
       if (this.tmpV.z > 1) continue;
@@ -300,6 +343,8 @@ export class World3D {
     return best;
   }
 
+  /** [Animals] a point on the ground on the screen (px in the window), null = behind the camera */
+  toScreen(x: number, z: number, up = 0.12): [number, number] | null { const r = this.renderer.domElement.getBoundingClientRect(); this.tmpV.set(x, (this.terrain?.heightAt(x, z) ?? 0) + up, z).project(this.camCtl.cam); return this.tmpV.z > 1 ? null : [r.left + (this.tmpV.x * 0.5 + 0.5) * this.w, r.top + (-this.tmpV.y * 0.5 + 0.5) * this.h]; }
   /** building under the screen point (raycast against building meshes) */
   pickBuilding(clientX: number, clientY: number): string | null {
     const rect = this.renderer.domElement.getBoundingClientRect();
@@ -351,11 +396,8 @@ export class World3D {
   groundAt(clientX: number, clientY: number): THREE.Vector3 | null {
     if (!this.terrain) return null;
     const rect = this.renderer.domElement.getBoundingClientRect();
-    const ndc = new THREE.Vector2(((clientX - rect.left) / this.w) * 2 - 1, -((clientY - rect.top) / this.h) * 2 + 1);
-    const rc = new THREE.Raycaster();
-    rc.setFromCamera(ndc, this.camCtl.cam);
-    const hit = rc.intersectObject(this.terrain.mesh, false)[0];
-    return hit ? hit.point : null;
+    this.ndc.set(((clientX - rect.left) / this.w) * 2 - 1, -((clientY - rect.top) / this.h) * 2 + 1); this.rc.setFromCamera(this.ndc, this.camCtl.cam);
+    return rayOnGround(this.rc.ray.origin, this.rc.ray.direction, this.terrain.W, this.terrain.H, this.terrain.heightAt); // [Performance]
   }
 
   /** ground-plane footprint of the view (4 corners) for the minimap */
@@ -375,7 +417,8 @@ export class World3D {
   }
 
   // ------------------------------------------------------------------ frame
-  frame(dt: number, now: number, f: FrameInput) {
+  frame(dt: number, now: number, f: FrameInput) { const t0 = performance.now(); this.tempo.begin(); this.draw(dt, now, f); this.tempo.end(performance.now() - t0, now, this.stats); }
+  private draw(dt: number, now: number, f: FrameInput) {
     this.timeSec += dt;
     const ts = this.timeSec;
     const inf = this.renderer.info.render;
@@ -397,10 +440,10 @@ export class World3D {
       const a = f.agents.get(f.selected);
       if (a) { this.camCtl.tx = a.x; this.camCtl.tz = a.y; }
     }
-    this.camCtl.update(dt);
+    this.camCtl.update(dt); this.lookOut(f, dt);
 
     // sky + lights
-    this.sky.update(f.minute, f.season, f.storm ? 1 : 0, this.camCtl.target, this.camCtl.cdist, ts, this.camCtl.cam, f.day);
+    this.sky.update(f.minute, f.season, f.storm ? 1 : 0, this.camCtl.target, this.camCtl.cdist, ts, this.camCtl.cam, f.day, f.weather);
     const ls = this.sky.state;
     if (this.water) {
       const u = this.water.uniforms;
@@ -412,12 +455,12 @@ export class World3D {
       u.uZenith.value.copy(ls.zenith);
       u.uNight.value = ls.night;
     }
-    this.terrain.uniforms.uTime.value = ts;
+    this.terrain.uniforms.uTime.value = ts; this.terrain.mesh.view(this.camCtl.cam.position, FINE);
     this.grass?.update(ts, this.camCtl.target, this.camCtl.cam, this.camCtl.cdist, this.terrain.uniforms.uVegTint.value, this.terrain.uniforms.uSnow.value);
     for (const b of this.buildings.values()) { b.setNight(ls.night); b.update(dt, ts); }
     this.props?.update(dt, ts);
     this.props?.view?.(this.camCtl.cam.position); // [Land] near/far detail
-    this.detail?.update(dt, ts, ls.night, f.season, this.camCtl.cam.position); // [Visuals]
+    this.detail?.update(dt, ts, ls.night, f.season, this.camCtl.cam.position, { agents: f.agents, bodies: f.animalBodies }); // [Visuals]
     this.renderer.toneMappingExposure = 1.0 + ls.night * 0.45 + ls.golden * 0.12 + (1 - ls.dayness) * (1 - ls.night) * 0.15;
 
     // people
@@ -426,6 +469,8 @@ export class World3D {
     const far = this.camCtl.cdist;
     SEELEN_ENV.night = ls.night; SEELEN_ENV.dist = far; // [Angel/Demon] halo / embers only up close or at night
     const showBadges = far < 55;
+    const house = this.house, home = house ? [...f.agents].filter(([id, v]) => v.st?.inside === house.b.id && this.people.has(id)).map(([id, v]) => ({ id, info: v.info, st: v.st! })) : [], slots = house?.place(home); // [Inside]
+    if (house) { const m = this.buildings.get(house.b.id); if (m) m.root.visible = false; house.update(ts, ls.night, home.length > 0 && home.every((p) => p.st.activity === "sleeping")); }
     for (const [id, p] of this.people) {
       const v = f.agents.get(id);
       const root = p.model.root;
@@ -436,9 +481,17 @@ export class World3D {
         continue;
       }
       if (!v || !v.seen || !v.st) { root.visible = false; continue; }
+      const spot = slots?.get(id); // [Inside] at the table, by the hearth …
+      if (spot && house) {
+        root.visible = true; house.world(spot, root.position); root.rotation.y = house.root.rotation.y; root.scale.setScalar(INSIDE_SCALE); p.model.update({ ...v.st, inside: undefined, moving: false, facing: spot.f }, dt, ts);
+        const hl = id === f.hover || id === f.selected; if (hl !== p.highlighted) { p.highlighted = hl; p.model.setHighlight(hl); }
+        const inp = this.ovPool[pi] ?? (this.ovPool[pi] = { id: "", pos: new THREE.Vector3(), name: "", showName: false, emotion: null, say: null, sayTo: null, priority: 0 }); pi++;
+        inp.id = id; inp.pos.set(root.position.x, root.position.y + p.model.headHeight * INSIDE_SCALE + 0.05, root.position.z); inp.name = v.info.name; inp.showName = hl; inp.emotion = v.st.shown !== "calm" && v.st.intensity > 0.35 ? v.st.shown : null; inp.say = v.st.say?.text ?? null; inp.sayTo = v.st.say?.to ?? null; inp.priority = 1; inp.dim = false; list.push(inp); continue;
+      }
+      root.rotation.y = 0;
       const inside = !!v.st.inside;
-      root.visible = !inside || id === f.selected;
-      root.position.set(v.x, this.terrain.heightAt(v.x, v.y), v.y);
+      root.visible = (!inside || id === f.selected) && id !== f.eyes;
+      root.position.set(v.x, this.deckAt?.(v.x, v.y) ?? this.terrain.heightAt(v.x, v.y), v.y);
       const pop = Math.min(1, (now - p.born) / 600);
       root.scale.setScalar((pop < 1 ? 0.2 + 0.8 * (1 - Math.pow(1 - pop, 3)) : 1) * PEOPLE_SCALE);
       p.model.update(v.st, dt, ts);
@@ -510,6 +563,9 @@ export class World3D {
     this.hoverName.name = hb ? hb.b.name : "";
     this.hoverName.id = hb ? hb.b.id : "";
 
+    { // [Performance] beams and window frames only throw shadows as long as somebody can see them
+      const fine = far < (this.fine ? 17 : 15); if (fine !== this.fine || this.buildings.size !== this.fineN || this.fineDirty) { this.fine = fine; this.fineN = this.buildings.size; this.fineDirty = false; for (const b of this.buildings.values()) b.root.traverse((o) => { if (o.userData.fineShadow) o.castShadow = fine; }); }
+    }
     // [World] shadow map: redraw every frame while the camera moves, otherwise every N-th frame (moving people / sun)
     {
       const sm = this.renderer.shadowMap;
@@ -517,7 +573,7 @@ export class World3D {
       const cp = this.camCtl.cam.position;
       const moved = Math.abs(cp.x - this.shadowCam.x) + Math.abs(cp.y - this.shadowCam.y) + Math.abs(cp.z - this.shadowCam.z) > 0.01;
       this.shadowCam.copy(cp);
-      if (moved || ++this.shadowFrame >= SHADOW_EVERY) { sm.needsUpdate = true; this.shadowFrame = 0; }
+      if ((moved && shadows === "full") || ++this.shadowFrame >= (moved ? 2 : SHADOW_EVERY)) { sm.needsUpdate = true; this.shadowFrame = 0; }
     }
     const z01 = (far - this.camCtl.minDist) / (this.camCtl.maxDist - this.camCtl.minDist);
     this.post.tune(z01, ls.night, ls.golden);

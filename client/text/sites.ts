@@ -1,6 +1,7 @@
 import { tx } from "../../shared/i18n.ts";
 
 const en = {
+  farm: { cows: "Cows", sheep: "Sheep", horses: "Horses", land: "Fields", landLine: (n: number) => `${n} plots nearby`, crop: "On the fields", state: { b: "fallow", p: "ploughed", s: "sown", g: "sprouting", h: "standing tall", r: "ripe grain", v: "ripe vegetables", f: "rotting", x: "stubble", w: "resting" } as Record<string, string> },
   btn: { mine: "To the Mine", kiln: "To the Charcoal Stack", smelter: "To the Smelting Furnace" },
   inside: "inside",
   here: "here",
@@ -39,6 +40,7 @@ const en = {
   subLine: (what: string, n: number) => `${what} · ${n} at work`,
 };
 const de: typeof en = {
+  farm: { cows: "Kühe", sheep: "Schafe", horses: "Pferde", land: "Felder", landLine: (n) => `${n} Stück Land in der Nähe`, crop: "Auf den Feldern", state: { b: "brach", p: "gepflügt", s: "gesät", g: "keimt", h: "steht hoch", r: "reifes Korn", v: "reifes Gemüse", f: "verfault", x: "Stoppeln", w: "ruht" } },
   btn: { mine: "Zur Grube", kiln: "Zum Meiler", smelter: "Zum Schmelzofen" },
   inside: "drinnen",
   here: "hier",
@@ -77,6 +79,7 @@ const de: typeof en = {
   subLine: (what, n) => `${what} · ${n} bei der Arbeit`,
 };
 const pl: typeof en = {
+  farm: { cows: "Krowy", sheep: "Owce", horses: "Konie", land: "Pola", landLine: (n) => `poletka w pobliżu: ${n}`, crop: "Na polach", state: { b: "ugór", p: "zaorane", s: "obsiane", g: "kiełkuje", h: "stoi wysoko", r: "dojrzałe zboże", v: "dojrzałe warzywa", f: "gnije", x: "ściernisko", w: "odpoczywa" } },
   btn: { mine: "Do kopalni", kiln: "Do kopca węglowego", smelter: "Do pieca hutniczego" },
   inside: "w środku",
   here: "tutaj",

@@ -3,6 +3,7 @@
 import { ico } from "./icons.ts"; // [UI]
 import type { AgentDetail, ZeitungIssue } from "../shared/protocol.ts";
 import { T } from "./text/zeitung.ts";
+import { photograph } from "./foto.ts"; // [Photographer]
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
@@ -40,6 +41,7 @@ const CSS = `
   margin-top: 6px; padding-top: 3px; font-variant: small-caps; letter-spacing: .6px; }
 #zeitung .headline { font-size: 25px; font-weight: 700; text-align: center; margin: 12px 0 4px; line-height: 1.15; }
 #zeitung .byline { text-align: center; font-style: italic; font-size: 12px; color: #6b5134; margin-bottom: 10px; }
+#zeitung .zpic { margin: 0 auto 12px; width: min(320px, 90%); text-align: center; font-size: 12px; font-style: italic; color: #5a4630; } #zeitung .zpic svg { display: block; width: 100%; } /* [Photographer] */
 #zeitung .cols { columns: 2 260px; column-gap: 26px; column-rule: 1px solid rgba(59,44,30,.35); }
 #zeitung article { break-inside: avoid; margin: 0 0 14px; }
 #zeitung article h3 { margin: 0 0 4px; font-size: 16.5px; line-height: 1.2; border-bottom: 1px solid rgba(59,44,30,.3); padding-bottom: 3px; }
@@ -112,6 +114,7 @@ function render() {
     `<div class="mast"><div class="pn">${esc(z.paper)}</div>` +
     `<div class="meta"><span>${T.nr(z.nr)}</span><span>${T.date(z.year, z.day)}</span><span>${T.price}</span></div></div>` +
     `<div class="headline">${esc(z.title)}</div><div class="byline">${esc(T.byline(z.author))}</div>` +
+    (z.pic ? `<div class="zpic">${photograph(z.pic)}${esc(z.pic.title)}</div>` : "") + // [Photographer]
     `<div class="cols">${z.articles.map((a) => `<article class="${a.kind}"><h3>${esc(a.kind === "meinung" ? a.head.replace(T.opinionPrefix, "") : a.head)}</h3><p>${esc(a.text)}</p></article>`).join("")}</div>` +
     `<div class="foot">${z.ai ? T.footAi : T.footPlain} · ${T.footTail}</div>`;
 }

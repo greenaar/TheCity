@@ -72,6 +72,9 @@ kbd { display: inline-block; font: 700 10.5px/1 var(--sans); padding: 3px 5px 2p
 .seg button:hover { color: var(--paper); background: rgba(255,240,210,.08); }
 .seg button.on { background: linear-gradient(180deg, #f3d48c, #d9a853); color: #2d1d0e; box-shadow: inset 0 1px 0 rgba(255,255,255,.5); }
 .seg .ico { width: 14px; height: 14px; }
+#speedSel { appearance: none; border: none; height: 28px; padding: 0 22px 0 8px; border-radius: 7px; cursor: pointer; font: 700 12.5px/1 var(--sans); color: var(--paper); background: transparent; background-image: linear-gradient(45deg, transparent 50%, var(--gold) 50%), linear-gradient(-45deg, transparent 50%, var(--gold) 50%); background-position: calc(100% - 12px) 12px, calc(100% - 7px) 12px; background-size: 5px 5px; background-repeat: no-repeat; }
+#speedSel:hover { background-color: rgba(255,240,210,.08); } #speedSel option { color: #222; background: #f6ecd8; }
+.tb.only { padding: 0 9px; }
 #stats { display: flex; gap: 4px; overflow: hidden; min-width: 0; }
 .chip { display: flex; align-items: center; gap: 5px; border-radius: 9px; padding: 4px 9px 4px 7px; cursor: default; height: 34px;
   background: rgba(0,0,0,.18); box-shadow: inset 0 0 0 1px rgba(236,200,120,.1); }
@@ -124,6 +127,21 @@ kbd { display: inline-block; font: 700 10.5px/1 var(--sans); padding: 3px 5px 2p
 #banner { position: fixed; top: 76px; left: 50%; transform: translateX(-50%); background: linear-gradient(#a8442c, #8a3020); color: #fff4e0;
   padding: 7px 18px; border-radius: 10px; display: none; z-index: 9; box-shadow: var(--shadow); font-weight: 600; border: 1px solid #5a1a10; }
 #banner.show { display: block; }
+
+/* ---------- first load: stays until the village has been drawn once */
+#loading { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 42%, #3c2d1d, #17110b); transition: opacity .6s; }
+#loading.done { opacity: 0; pointer-events: none; }
+.ld { display: flex; flex-direction: column; align-items: center; gap: 10px; color: #f0dfc0; font: 15px/1.4 var(--sans); text-align: center; padding: 0 20px; }
+.ld b { font: 700 34px/1 var(--serif); color: #f3d48c; }
+#loadBar { width: min(260px, 70vw); height: 8px; border-radius: 4px; overflow: hidden; background: rgba(243,212,140,.18); }
+#loadBar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #c8963c, #f3d48c); transform: scaleX(0); transform-origin: 0 50%; will-change: transform; }
+#loadPct { font-variant-numeric: tabular-nums; font-size: 13px; opacity: .75; }
+.ldc { width: 46px; height: 46px; border-radius: 50%; border: 4px solid rgba(243,212,140,.22); border-top-color: #f3d48c; animation: ldspin 1.1s linear infinite; }
+@keyframes ldspin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #loadBar { width: min(260px, 70vw); height: 8px; border-radius: 4px; overflow: hidden; background: rgba(243,212,140,.18); }
+#loadBar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #c8963c, #f3d48c); transform: scaleX(0); transform-origin: 0 50%; will-change: transform; }
+#loadPct { font-variant-numeric: tabular-nums; font-size: 13px; opacity: .75; }
+.ldc { animation-duration: 4s; } }
 
 /* ---------- cards (agent / building / dashboard) */
 .card { border-radius: var(--r); }
@@ -380,6 +398,18 @@ kbd { display: inline-block; font: 700 10.5px/1 var(--sans); padding: 3px 5px 2p
 .dramaFeuds li { display: flex; align-items: center; gap: 6px; font-size: 13.5px; }
 .dramaFeuds .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 #dashDorf .tag.done { opacity: .75; }
+/* [Land tab] groups that can be folded; what is going on today and what comes next stand first */
+#dashLand .lgroup { margin: 0 0 6px; border-top: 1px solid rgba(232,200,96,.14); }
+#dashLand .lhead { display: block; width: 100%; padding: 8px 0 5px; border: 0; background: none; text-align: left; cursor: pointer; color: var(--gold); font: 600 14px/1.4 var(--serif); }
+#dashLand .lhead::before { content: "▾"; display: inline-block; width: 16px; transition: transform .15s; }
+#dashLand .lhead[aria-expanded="false"]::before { transform: rotate(-90deg); }
+#dashLand .lhead:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 4px; }
+#dashLand .lgroup .dgrid { padding: 0 0 8px 16px; }
+#dashLand .lall { margin: 0 0 10px 16px; padding: 5px 12px; border: 1px solid rgba(232,200,96,.35); border-radius: 6px; background: none; color: var(--gold); font: 13px/1.4 var(--serif); cursor: pointer; }
+#dashLand .lall:hover { background: rgba(232,200,96,.1); }
+#dashLand .lall:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+#dashLand .lgroup.today { border-top: 0; }
+#dashLand .lgroup.today .dgrid > span:nth-child(even) { color: var(--paper); }
 #dashDorf .dproj .k, #dashLand .dproj .k { color: var(--dim); font: 400 12.5px var(--sans); margin-right: 4px; }
 #dashSmithy .dgrid { margin-top: 10px; }
 
@@ -449,6 +479,7 @@ kbd { display: inline-block; font: 700 10.5px/1 var(--sans); padding: 3px 5px 2p
 @media (max-width: 1420px) { #stats .chip[data-k="muenzen"] { display: none; } #help { display: none; } }
 @media (max-width: 1280px) { #stats .chip[data-k="wissen"] .sub { display: none; } .brand .bn { display: none; } #date { min-width: 96px; } }
 @media (max-width: 1100px) { #stats .chip[data-k="vorraete"] { display: none; } .seg button { padding: 4px 6px; } }
+@media (max-width: 1100px) { #topbar { gap: 6px; overflow-x: auto; scrollbar-width: none; } #topbar > :not(#stats, .spacer) { flex-shrink: 0; } } /* narrow windows: the bar can be pushed sideways */
 @media (max-width: 1450px), (max-height: 820px) {
   #panel { width: 330px; } #bpanel { width: 346px; }
   #panel.open ~ #mapFrame { right: 348px; } #bpanel.open ~ #mapFrame { right: 364px; }
@@ -482,3 +513,55 @@ html, body { touch-action: manipulation; overscroll-behavior: none; }
 .sucheEmpty { padding: 10px; color: var(--dim); font-size: 13px; }
 .sucheHint { margin-top: 6px; font-size: 11.5px; color: var(--dim); text-align: right; }
 .sucheRow.dead .sn, .sucheRow.dead .ss { opacity: .6; } .sucheRow.dead .ss { white-space: normal; text-align: right; }
+
+/* [Family] family tree in the person panel */
+.tree { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px; }
+.tree .gen { display: grid; grid-template-columns: 92px 1fr; gap: 8px; align-items: baseline; }
+.tree .gl { opacity: .65; font-size: 11px; }
+.tree .gk { display: flex; flex-wrap: wrap; gap: 4px; border-left: 2px solid rgba(236,200,120,.35); padding-left: 8px; }
+.tree .kin { cursor: pointer; padding: 1px 7px; border-radius: 9px; background: rgba(236,200,120,.12); white-space: nowrap; }
+.tree .kin.gone { opacity: .6; }
+.heirloom { border-left: 2px solid rgba(236,200,120,.55); padding: 1px 0 1px 8px; margin: 4px 0; }
+/* [Culture] Land tab */
+#dashboard .legends { margin-top: 10px; }
+#dashboard .legends p { margin: 5px 0; line-height: 1.4; font-style: italic; }
+#dashboard .legends .dim { font-style: normal; }
+/* [Photographer] the album  [Ball club] the league table */
+#dashboard .album { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; margin-top: 6px; }
+#dashboard .album figure { margin: 0; } #dashboard .album svg { display: block; width: 100%; border-radius: 2px; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+#dashboard .album figcaption { font-size: 11px; line-height: 1.25; margin-top: 3px; }
+#dashboard .league { width: 100%; border-collapse: collapse; margin-top: 4px; } #dashboard .league td { padding: 2px 6px; border-top: 1px solid rgba(236,200,120,.18); }
+#dashboard .league td:nth-child(n+3), #dashboard .league td:first-child { text-align: right; width: 34px; } #dashboard .league .us { font-weight: 700; color: #f3d68b; }
+
+/* ---------- petitions, new-game choices, lifted roof */
+#petPanel { position: fixed; top: 76px; left: 10px; width: 380px; max-width: calc(100vw - 20px); max-height: calc(100vh - 100px); overflow-y: auto; scrollbar-width: thin; display: none; z-index: 6; padding: 12px 14px; color: var(--text); }
+#petPanel.open { display: block; animation: drop .18s ease-out; }
+.petH { font: 700 18px/1 var(--serif); color: var(--paper); margin-bottom: 10px; }
+.pet { padding: 10px; margin-bottom: 9px; border-radius: 9px; background: rgba(0,0,0,.24); border-left: 3px solid var(--gold); }
+.pet.grave { border-left-color: var(--bad); }
+.petT { margin: 0 0 9px; font: 15px/1.45 var(--serif); color: var(--paper); }
+.petO { display: flex; flex-wrap: wrap; gap: 7px; } .petO button { padding: 7px 11px; border-radius: 8px; }
+.petF { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; flex-direction: row-reverse; } .petW { padding: 3px 8px; font-size: 12px; border-radius: 7px; }
+.petS { font-size: 12px; margin: 6px 0 0; } .petN { margin-left: 6px; padding: 1px 7px; border-radius: 9px; background: var(--gold); color: #2a1c10; font: 700 12px var(--sans); }
+#gameDlg .gcheck { font-weight: 400; } #gameDlg .gcheck input { padding: 0; } .ghint { font: 12px/1.4 var(--sans); color: var(--dim); margin: 3px 0 0 24px; }
+.ggoals { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font: 600 13px var(--serif); color: var(--dim); }
+#roofBtn { width: 100%; margin: 8px 0 2px; padding: 7px; border-radius: 8px; }
+
+/* [Animals] what one can do for an animal */
+#beastMenu { position: fixed; display: none; z-index: 8; padding: 11px 13px; min-width: 190px; color: var(--text); } #beastMenu.open { display: block; animation: drop .18s ease-out; }
+#beastMenu .petH { font-size: 16px; } #beastMenu button { display: block; width: 100%; margin-top: 6px; padding: 7px 11px; border-radius: 8px; text-align: left; } #beastMenu button:disabled { opacity: .55; cursor: default; } #beastMenu .bad { margin: 0 0 4px; color: var(--bad); font-size: 13px; }
+
+/* [A day in a life] */
+#dayPanel { position: fixed; left: 10px; bottom: 12px; width: 360px; max-width: calc(100vw - 20px); max-height: min(64vh, 620px); display: none; flex-direction: column; z-index: 7; color: var(--text); } #dayPanel.open { display: flex; }
+#dayPanel .dh { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,.12); } #dayPanel .dh div { flex: 1; min-width: 0; } #dayPanel .dh small { display: block; font-size: 12px; opacity: .75; } #dayPanel .dh b { font: 700 17px/1.2 var(--serif); color: var(--paper); }
+#dayPanel #dayEyes { padding: 6px 10px; border-radius: 8px; font-size: 13px; } #dayPanel #dayEyes.on { background: var(--gold); color: #2a1c10; }
+#dayPanel .din { overflow-y: auto; scrollbar-width: thin; padding: 2px 14px 14px; } #dayPanel h4 { margin: 12px 0 5px; } #dayPanel p { margin: 4px 0; } #dayPanel a { cursor: pointer; color: var(--gold); }
+#dayPanel .dl { list-style: none; margin: 0; padding: 0; font-size: 13.5px; line-height: 1.5; } #dayPanel .dl b { display: inline-block; min-width: 46px; font-weight: 600; opacity: .8; } #dayPanel .dl small { opacity: .65; }
+#dayPanel .dp { padding: 9px 12px; margin: 7px 0; border-radius: 4px; background: #efe0ba; color: #33261a; font: 15px/1.45 var(--serif); } #dayPanel .dp small { display: block; color: #7a6040; font: 12px var(--sans); } #dayPanel summary { cursor: pointer; margin-top: 10px; }
+
+/* [Daughter village] while one is there: only the scene, the search for the way home and what one asks about */
+#visitBar { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); width: min(620px, calc(100vw - 20px)); display: none; align-items: center; gap: 14px; padding: 10px 14px; z-index: 9; color: var(--text); background: rgba(48,33,22,.94); box-shadow: var(--shadow); } #visitBar.open { display: flex; }
+#visitBar div { flex: 1; min-width: 0; } #visitBar small { display: block; font-size: 12px; opacity: .8; } #visitBar b { font: 700 19px/1.2 var(--serif); color: var(--paper); } #visitBar span { opacity: .8; margin-left: 6px; font-variant-numeric: tabular-nums; } #visitBar p { margin: 4px 0 0; line-height: 1.4; font-size: 14px; }
+#visitBar button { padding: 8px 12px; border-radius: 8px; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; } #visitBar button svg { width: 16px; height: 16px; }
+body.visiting :is(#topbar, #godPanel, #gameDlg, #panel, #bpanel, #chronicle, #mapFrame, #dashboard, #suche, #petPanel, #beastMenu, #dayPanel, #help) { display: none !important; }
+#dashboard .legends .visit { margin-left: 8px; padding: 4px 11px; border-radius: 8px; font-size: 13px; }

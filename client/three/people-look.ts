@@ -117,7 +117,7 @@ function ageBucket(age: number, job: Job): number {
   return 18 + Math.floor((age - 18) / 6);
 }
 export function lookKey(info: AgentInfo, season: Season): string {
-  return `${ageBucket(ageOf(info), info.job)}|${season}|${PEOPLE_ENV.tierOf(info.homeId) ?? -1}|${info.job}|${info.look.hat ?? ""}|${info.look.shirt}|${info.look.hair}`;
+  return `${ageBucket(ageOf(info), info.job)}|${season}|${PEOPLE_ENV.tierOf(info.homeId) ?? -1}|${info.job}|${info.look.hat ?? ""}|${info.look.shirt}|${info.look.hair}|${info.look.cut ?? 0}|${info.look.ache ? 1 : 0}`;
 }
 
 const EYES = [0x4a2e1e, 0x3a2416, 0x5a7aa0, 0x4f6f8f, 0x6a7a4a, 0x7a5a30, 0x3a4a5a];
@@ -376,7 +376,7 @@ function buildFigure0(info: AgentInfo, season: Season): FigureSpec {
   const hatJob = !!L.hat;
   type Style = "short" | "fringe" | "tousled" | "curly" | "long" | "ponytail" | "bowl" | "receding" | "bald"
     | "bun" | "braid" | "twoBraids" | "crown" | "loose" | "bonnet" | "kerchief" | "tuft"
-    | "sidePart" | "spiky" | "bob" | "puffs" | "wavy" | "topknot"; // [Residents]
+    | "sidePart" | "spiky" | "bob" | "puffs" | "wavy" | "topknot" /* [Residents] */ | "awful"; // [Barber]
   let style: Style;
   const bald0 = job === "elder" && !f && r() < 0.4;
   if (toddler) style = r() < 0.5 && f ? "bonnet" : "tuft";
@@ -391,6 +391,7 @@ function buildFigure0(info: AgentInfo, season: Season): FigureSpec {
     else if (age > 48 && r() < (age - 40) / 45) style = r() < 0.5 ? "receding" : "bald";
     else style = pick(r, ["short", "short", "fringe", "tousled", "curly", "long", "ponytail", "sidePart", "sidePart"] as const);
   }
+  if (L.cut && !toddler && !(style === "bald" && L.cut < 9)) style = L.cut >= 9 ? "awful" : f ? (["bob", "wavy", "crown", "braid", "topknot", "loose"] as const)[(L.cut - 1) % 6]! : (["short", "sidePart", "spiky", "bowl", "curly", "tousled"] as const)[(L.cut - 1) % 6]!; // [Barber] what the barber made of it
   if ((special || hatJob) && (style === "kerchief" || style === "bonnet") && !toddler) style = f ? "bun" : "short"; // no bonnet under a hat
   const ribbon = tierCol(pick(r, [0xc8342c, 0x2f6aa8, 0xe0b030, 0x5a9a4a, 0xd87aa0]), r);
   const braidChain = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, n: number, rad: number) => {
@@ -417,6 +418,7 @@ function buildFigure0(info: AgentInfo, season: Season): FigureSpec {
     case "bowl": capHair(1.09, 0, 0.6); break;
     case "receding": capHair(1.06, -0.75, 0.5); break;
     case "bald": head.push([new THREE.SphereGeometry(hr * 1.05, 14, 6, Math.PI * 0.6, Math.PI * 0.8, Math.PI * 0.45, Math.PI * 0.25), hair, M(0, hr, 0, 0, Math.PI, 0)]); break;
+    case "awful": head.push([new THREE.SphereGeometry(hr * 1.07, 16, 6, 0, Math.PI * 2, 0, Math.PI * 0.34), hair, M(0, hr + 0.004, -0.006, -0.3, 0, 0.2)], [new THREE.SphereGeometry(hr * 1.1, 10, 7, Math.PI * 0.95, Math.PI * 0.7, Math.PI * 0.22, Math.PI * 0.46), hair, M(0, hr + 0.004, -0.006)]); for (let i = 0; i < 6; i++) lumps.push([new THREE.ConeGeometry(0.012, 0.03 + (i % 3) * 0.022, 5), i % 2 ? hair : hairD, M(-0.045 + i * 0.013, hr * 1.95 - Math.abs(i - 3) * 0.006, -0.03 + (i % 2) * 0.05, (i % 3 - 1) * 0.5, 0, 0.5 - i * 0.22)]); break; // [Barber] one side done, the other side also done
     case "tuft": capHair(1.04, -0.3, 0.32); head.push([cap(0.008, 0.02, 5), hair, M(0, hr * 2.05, 0.01, 0.4)]); break;
     case "bun": capHair(); head.push([sph(0.036, 10, 8), hair, M(0, hr + 0.02 + r() * 0.02, -hr * 0.95)]); head.push([new THREE.TorusGeometry(0.03, 0.006, 5, 12), hairD, M(0, hr + 0.025, -hr * 0.9, 0.4)]); break;
     case "braid": capHair(); braidChain(0, hr * 0.95, -hr * 0.98, 0, -0.03, -hr * 0.95, 8, 0.017); break;
@@ -438,6 +440,7 @@ function buildFigure0(info: AgentInfo, season: Season): FigureSpec {
       break;
     }
   }
+  if (L.ache) { const w = 0xf4efe2, s = 1; head.push([new THREE.TorusGeometry(hr * 1.09, 0.0115, 7, 26), w, M(0, hr + 0.002, 0.008, 0, 0, 0, 1, 1.04, 1.9)], [sph(0.03, 9, 7), skin, M(s * hr * 0.66, hr * 0.62, hr * 0.62), SKIN]); for (const k of [-1, 1]) head.push([new THREE.ConeGeometry(0.014, 0.046, 6), w, M(k * 0.022, hr * 2.2, 0.008, 0, 0, k * 0.9)]); } // [Dentist] a scarf round the head, one cheek is bigger
 
   // ---- hats: job hats first (keep every trade recognizable), then seasonal ones
   let top = 0.33 + hr * 2 + (style === "tousled" || style === "curly" ? 0.012 : 0);

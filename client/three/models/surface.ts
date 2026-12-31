@@ -5,8 +5,9 @@
 //   (+ glass, glow, cloth, water, far-detail), all buildings share one shader program.
 // • "glass": fake sky reflection by day (sky gradient + streaks + fresnel), warm interior glow by night that switches
 //   on per window at its own time (vertex colour = lit level, switch-on threshold, flicker phase).
-// Textures: client/assets/tex/<layer>.jpg (+ <layer>_n.jpg normal maps, tools/gen-buildings.py). Until they are
+// Textures: client/assets/tex/<layer>.webp (+ <layer>_n.jpg normal maps, tools/gen-buildings.py). Until they are
 // loaded, every layer shows a flat placeholder colour; missing normal maps are derived from the albedo at runtime.
+import { counted } from "../laden.ts"; // [Loading]
 import * as THREE from "three";
 import { quality } from "../quality.ts";
 
@@ -32,7 +33,7 @@ const NRM = quality === "niedrig" ? 256 : 512;
 
 function loadImage(url: string): Promise<HTMLImageElement | null> {
   return new Promise((res) => {
-    const img = new Image();
+    const img = counted(new Image());
     img.onload = () => res(img);
     img.onerror = () => res(null);
     img.src = url;
@@ -101,7 +102,7 @@ function initArrays() {
   };
   void Promise.all(LAYERS.map(async (name, li) => {
     if (NO_FILE.has(name)) return;
-    const [a, n] = await Promise.all([loadImage(BASE + name + ".jpg"), NO_NORMAL.has(name) ? Promise.resolve(null) : loadImage(BASE + name + "_n.jpg")]);
+    const [a, n] = await Promise.all([loadImage(BASE + (ALB <= 512 ? "s/" : "") + name + ".webp"), NO_NORMAL.has(name) ? Promise.resolve(null) : loadImage(BASE + name + "_n.jpg")]);
     if (a) alb!.data.set(grab(a, ALB), li * ALB * ALB * 4);
     if (n) nrm!.data.set(grab(n, NRM), li * NRM * NRM * 4);
     else if (a) deriveNormal(grab(a, NRM), NRM, nrm!.data, li * NRM * NRM * 4, name === "snow" ? 0.8 : 2.5);

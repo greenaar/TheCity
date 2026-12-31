@@ -32,9 +32,12 @@ interface Act {
   ok: (a: Agent, age: number, h: number) => boolean;
   fit: (a: Agent, age: number) => number;
 }
-interface Session { kind: string; tiles: Pt[]; enter?: Building; until: number; ids: Set<string>; peak: number; leader?: string; started: number; x: number; y: number }
+interface Session { kind: string; tiles: Pt[]; enter?: Building; until: number; ids: Set<string>; peak: number; leader?: string; /** skittles: who throws, until when */ turn?: string; turnUntil?: number; /** children: which game */ games?: Map<string, string>; started: number; x: number; y: number }
 
 const WEEKDAY = (d: number) => d % 7; // 6 = Sunday (Sim.isSunday)
+
+/** [Playground] where the swings hang and the rope is skipped, seen from the centre tile; client/three/freizeit3d.ts builds it */
+export const PLAY = { w: 2, h: 1, swings: [{ x: -2, y: 0 }, { x: -1, y: 0 }], rope: { x: 1, y: 0 }, turn: 14 };
 
 export class Freizeit {
   sessions = new Map<string, Session>();
@@ -48,6 +51,8 @@ export class Freizeit {
   }
 
   // ------------------------------------------------------------ places
+  /** a new village has its playground from the first minute, not only once somebody looks for a place to go */
+  found() { this.places(); this.spots = undefined; }
   private places() {
     if (this.spots) return this.spots;
     const s = this.s, W = s.map.width;
@@ -70,10 +75,32 @@ export class Freizeit {
     const river = near(s.tiles.river, 24);
     const hills = s.tiles.hills.slice().sort((p, q) => (s.map.elevation[q.y * W + q.x]! - s.map.elevation[p.y * W + p.x]!) + (Math.hypot(p.x - c.x, p.y - c.y) - Math.hypot(q.x - c.x, q.y - c.y)) * 0.01).slice(0, 12);
     const school = s.buildings.find((b) => b.kind === "school");
-    const kids = school ? s.neighbourTiles(school.door, 2) : pl;
+    const play = this.playground(best, free, school?.door ?? c), kids: Pt[] = [];
+    if (play) for (let dy = -PLAY.h; dy <= PLAY.h; dy++) for (let dx = -PLAY.w; dx <= PLAY.w; dx++) kids.push({ x: play.x + dx, y: play.y + dy });
+    else kids.push(...(school ? s.neighbourTiles(school.door, 2) : pl));
     this.spots = { green: green.length ? green : pl, river: river.length ? river : s.tiles.river.slice(0, 20), view: hills.length ? hills : s.tiles.meadow.slice(0, 10), kids };
     return this.spots;
   }
+
+  /** [Playground] five by three tiles near the school (or the square) that belong to the children; it stays where it is unless somebody builds on it */
+  private playground(green: Pt | undefined, free: (x: number, y: number) => boolean, near: Pt): Pt | undefined {
+    const s = this.s, M = s.map, all = (x: number, y: number, ok: (x: number, y: number) => boolean) => { for (let dy = -PLAY.h; dy <= PLAY.h; dy++) for (let dx = -PLAY.w; dx <= PLAY.w; dx++) if (!ok(x + dx, y + dy)) return false; return true; };
+    if (M.play && all(M.play.x, M.play.y, free)) return M.play;
+    const taken = new Set<number>(); for (const p of M.props) if (p.kind !== "flowers") taken.add(Math.floor(p.y) * M.width + Math.floor(p.x));
+    for (const b of s.buildings) taken.add(b.door.y * M.width + b.door.x);
+    let best: Pt | undefined, bd = 1e9;
+    for (let y = Math.floor(near.y) - 26; y <= near.y + 26; y++) for (let x = Math.floor(near.x) - 26; x <= near.x + 26; x++) {
+      const d = Math.hypot(x - near.x, y - near.y); if (d < 3 || d >= bd || (green && Math.abs(x - green.x) < 6 && Math.abs(y - green.y) < 4)) continue;
+      if (all(x, y, (a, b) => free(a, b) && !taken.has(b * M.width + a))) { best = { x, y }; bd = d; }
+    }
+    if (best) M.props = M.props.filter((p) => Math.abs(Math.floor(p.x) - best!.x) > PLAY.w || Math.abs(Math.floor(p.y) - best!.y) > PLAY.h);
+    if (best || M.play) { M.play = best; if (s.T > 0) s.outbox.push(s.initMsg()); }
+    return best;
+  }
+  /** the same for a tile number: new lanes go around it */
+  playTile(i: number) { const x = i % this.s.map.width, y = Math.floor(i / this.s.map.width); return this.onPlay(x, y) && (!this.s.wasserbau?.at(x, y) || this.s.wasserbau.ditch(x, y)) && !this.s.eisenbahn?.at(x, y) && !this.s.zirkus?.at(x, y) && !this.s.zeltlager?.at(x, y); /* [Circus] [Children's camp] */ /* [Railway] a level crossing */ /* [Water works] over a footbridge */ }
+  /** nobody builds or ploughs on the playground */
+  onPlay(x: number, y: number) { const p = this.s.map.play, s = this.s; if (s.grabung?.at(x, y) || s.heilige?.at(x, y) || s.wasserbau?.at(x, y) || s.eisenbahn?.at(x, y) || s.winter?.at(x, y) || s.therme?.at(x, y) || s.garten?.at(x, y) || s.zirkus?.at(x, y) || s.zeltlager?.at(x, y)) return true; /* [Beneath] [Saints] [Water works] */ return !!p && Math.abs(x - p.x) <= PLAY.w && Math.abs(y - p.y) <= PLAY.h; }
 
   // ------------------------------------------------------------ catalogue
   private actCache?: { key: string; acts: Act[] };
@@ -88,7 +115,7 @@ export class Freizeit {
     const pt = (a: Agent) => (s.naehe.partnerOf(a) ? 0.6 : 0); // [Romance] a couple likes to do things together
     const acts: Act[] = [
       { key: "kegeln", label: T.labels.kegeln!, group: true, activity: "idle", ok: (a, age, h) => age >= 13 && h >= 14 && h < 20 && !winter && sp.green.length > 0, fit: (a, age) => 0.6 + a.info.temperament.sociability * 0.8 + (a.info.sex === "m" ? 0.2 : 0) - (age > 60 ? 0.3 : 0) },
-      { key: "tanz", label: T.labels.tanz!, group: true, activity: "idle", ok: (a, age, h) => age >= 14 && age < 60 && h >= 18 && h < 22.5 && (wd === 5 || s.festivalUntil > s.T || wd === 6), fit: (a, age) => 0.5 + a.info.temperament.sociability * 1.2 + (age < 30 ? 0.5 : 0) + (a.spouse ? 0.1 : 0.3) + pt(a) },
+      { key: "tanz", label: T.labels.tanz!, group: true, activity: "idle", ok: (a, age, h) => age >= 14 && age < 60 && h >= 18 && h < 22.5 && !s.kloster.noDancing() /* [Monastery] */ && (wd === 5 || s.festivalUntil > s.T || wd === 6), fit: (a, age) => 0.5 + a.info.temperament.sociability * 1.2 + (age < 30 ? 0.5 : 0) + (a.spouse ? 0.1 : 0.3) + pt(a) },
       { key: "erzaehlen", label: T.labels.erzaehlen!, group: true, activity: "talking", ok: (a, age, h) => age >= 6 && h >= 18 && h < 21.5 && has("tavern"), fit: (a, age) => 0.6 + (age > 55 ? 0.9 : 0) + (age < 14 ? 0.5 : 0) + a.info.temperament.curiosity * 0.4 + pt(a) },
       { key: "wuerfeln", label: T.labels.wuerfeln!, group: true, activity: "drinking", ok: (a, age, h) => age >= 16 && a.coins >= 3 && h >= 16 && h < 23 && has("tavern"), fit: (a) => 0.4 + a.info.temperament.sociability * 0.6 + (1 - a.info.conscience) * 0.5 + (a.beliefs.Glaube! < 0 ? 0.3 : 0) },
       { key: "spaziergang", label: T.labels.spaziergang!, group: false, activity: "idle", ok: (a, age, h) => age >= 8 && h >= 7 && h < 20, fit: (a, age) => 0.6 + a.info.temperament.curiosity * 0.6 + (a.spouse ? 0.3 : 0) + (age > 50 ? 0.2 : 0) + pt(a) },
@@ -101,7 +128,7 @@ export class Freizeit {
     this.actCache = { key: ck, acts };
     return acts;
   }
-  private kidGames: { key: string; label: string; verb: string }[] = ["fangen", "verstecken", "murmeln", "seilspringen"].map((key) => ({ key, ...T.kidGames[key]! }));
+  private kidGames: { key: string; label: string; verb: string }[] = ["fangen", "verstecken", "murmeln", "seilspringen", "schaukeln"].map((key) => ({ key, ...T.kidGames[key]! }));
 
 
   // ------------------------------------------------------------ needs
@@ -156,9 +183,9 @@ export class Freizeit {
     if (age < 4 || age >= 14) return false;
     const f = this.ensure(a);
     if (!this.r.chance(0.35 + f.boredom * 0.5)) return false;
-    const g = this.r.weighted(this.kidGames, (x) => this.novelty(f, x.key) * (x.key === "murmeln" ? 0.8 : 1));
-    const sess = this.session("kinder", this.places().kids.concat(s.tiles.plaza.slice(0, 10)), undefined, 90);
-    sess.ids.add(a.info.id);
+    this.places(); const g = this.r.weighted(this.kidGames.filter((x) => x.key !== "schaukeln" || s.map.play), (x) => this.novelty(f, x.key) * (x.key === "murmeln" ? 0.8 : 1));
+    const sess = this.session("kinder", s.map.play ? this.places().kids : this.places().kids.concat(s.tiles.plaza.slice(0, 10)), undefined, 90);
+    sess.ids.add(a.info.id); (sess.games ??= new Map()).set(a.info.id, g.key);
     const dur = this.r.range(30, 70);
     const t = this.mkTask(a, "fz_kinder", "idle", sess.tiles, undefined, T.kidsWalk, T.kidsDo(g.verb), dur, (x) => this.done(x, g.key, sess, 0.35));
     s.assign(a, t);
@@ -221,7 +248,7 @@ export class Freizeit {
         return s.assign(a, this.mkTask(a, "fz_wuerfeln", "drinking", [], tavern, T.wuerfelnWalk, r.pick(T.wuerfelnDo), r.range(50, 120), (x) => {
           // small stakes: a little money changes hands between the players
           const others = [...sess.ids].map((id) => s.agents.get(id)).filter((o): o is Agent => !!o?.alive && o !== x && o.inside === x.inside);
-          if (others.length) { const o = r.pick(others), st = r.range(0.5, 2.5); if (r.chance(0.5)) { x.coins += st; o.coins -= st; } else { x.coins -= st; o.coins += st; } }
+          if (others.length) { const o = r.pick(others), st = r.range(0.5, 2.5); const [win, lose] = r.chance(0.5) ? [x, o] : [o, x]; const paid = Math.min(st, Math.max(0, lose.coins)); lose.coins -= paid; win.coins += paid; }
           x.coins = Math.max(0, x.coins - 0.5);
           this.done(x, key, sess, 0.35);
         }));
@@ -309,6 +336,7 @@ export class Freizeit {
         if (n >= 7) { const m = L(sess.leader); s.story("freizeit:tanz", 9, "festival", T.tanzStory(n, m?.info.name), m ? [m.info.id] : [], 0); }
         break;
       case "erzaehlen":
+        { const m = L(sess.leader); if (m && n >= 3) s.sagen.evening(m, [...sess.ids].map((id) => s.agents.get(id)).filter((x): x is Agent => !!x?.alive)); } // [Culture]
         if (n >= 5) { const m = L(sess.leader); if (m) s.story("freizeit:erzaehlen", 12, "misc", T.erzaehlenStory(m.info.name, r.pick(T.erzaehlenTopics), n - 1), [m.info.id], 0); }
         break;
       case "chor":
@@ -326,10 +354,59 @@ export class Freizeit {
     }
   }
 
+  /** the skittle alley: one player stands at the line and throws, the others wait beside the lane; everybody gets a turn */
+  step() { this.skittles(); this.children(); }
+  /** one child skips at a time, two swing; the others wait beside them for their turn */
+  private children() {
+    const x = this.sessions.get("kinder"), s = this.s, p = s.map.play; if (!x?.games || !p) return;
+    const here = (k: string) => [...x.games!].filter(([, g]) => g === k).map(([id]) => s.agents.get(id)).filter((a): a is Agent => !!a?.alive && a.task?.kind === "fz_kinder" && a.phase === "do" && !a.inside && a.convId === undefined);
+    for (const [key, spots] of [["seilspringen", [PLAY.rope]], ["schaukeln", PLAY.swings]] as const) {
+      const L = here(key); if (!L.length) continue;
+      L.sort((a, b) => (a.info.id < b.info.id ? -1 : 1));
+      const n = Math.min(spots.length, L.length), at = L.length > n ? Math.floor(s.T / PLAY.turn) : 0, due = Array.from({ length: n }, (_, i) => L[(at + i) % L.length]!);
+      // whoever sits already keeps the seat, the others take what is free
+      const sits = (a: Agent) => spots.findIndex((o) => Math.hypot(a.x - p.x - o.x - 0.5, a.y - p.y - o.y - 0.5) < 0.5), on: (Agent | undefined)[] = spots.map((_, i) => due.find((a) => sits(a) === i));
+      for (const a of due) if (!on.includes(a)) on[on.indexOf(undefined)] = a;
+      L.forEach((a, i) => {
+        const k = on.indexOf(a), o = k >= 0 ? spots[k]! : { x: key === "schaukeln" ? -2 + (i % 2) : 1 + (i % 2), y: i % 4 < 2 ? 1 : -1 }, t = { x: p.x + o.x, y: p.y + o.y };
+        const there = Math.hypot(a.x - t.x - 0.5, a.y - t.y - 0.5) <= 0.15 && a.pathIdx >= a.path.length;
+        a.task!.intentDo = k >= 0 && there ? T.kidsDo(T.kidGames[key]!.verb) : T.kidsWait; if (!s.walkable(t.y * s.map.width + t.x)) return;
+        if (k >= 0 && !there && L.some((b) => b !== a && Math.hypot(b.x - t.x - 0.5, b.y - t.y - 0.5) < 0.5)) return; // let the other one off first
+        a.task!.wander = { tiles: [t], next: Infinity }; if (a.pathIdx < a.path.length) return;
+        if (Math.floor(a.x) !== t.x || Math.floor(a.y) !== t.y || (k >= 0 && !there)) s.planPath(a, t, k < 0); else a.facing = k >= 0 ? "s" : o.y < 0 ? "s" : "n";
+      });
+    }
+  }
+  private skittles() {
+    const x = this.sessions.get("kegeln"), s = this.s;
+    if (!x) return;
+    const L = [...s.agents.values()].filter((a) => a.alive && a.task?.kind === "fz_kegeln" && a.phase === "do" && !a.inside && a.convId === undefined);
+    if (!L.length) { x.turn = undefined; return; }
+    const cx = Math.floor(x.x), cy = Math.floor(x.y);
+    if (!L.some((a) => a.info.id === x.turn) || s.T >= (x.turnUntil ?? 0)) {
+      const at = L.findIndex((a) => a.info.id === x.turn);
+      x.turn = L[(at + 1) % L.length]!.info.id; x.turnUntil = s.T + 16;
+      L.forEach((a, i) => { a.task!.intentDo = a.info.id === x.turn ? T.kegelnDo[i % 2]! : T.kegelnDo[i % 4 === 3 ? 3 : 2]!; });
+    }
+    let k = 0;
+    for (const a of L) {
+      const mine = a.info.id === x.turn;
+      // beside the lane, never on it
+      const spot = mine ? { x: cx - 1, y: cy } : { x: cx - (k >> 1) % 3 + 1, y: cy + (k % 2 ? 1 : -1) };
+      if (!mine) k++;
+      if (!s.walkable(spot.y * s.map.width + spot.x)) continue;
+      a.task!.wander = { tiles: [spot], next: Infinity }; // stays there instead of strolling across the green
+      if (a.pathIdx < a.path.length) continue; // on the way
+      if (Math.floor(a.x) !== spot.x || Math.floor(a.y) !== spot.y || (mine && Math.hypot(a.x - spot.x - 0.5, a.y - spot.y - 0.5) > 0.2)) s.planPath(a, spot, !mine);
+      else a.facing = mine ? "e" : spot.y < cy ? "s" : "n";
+    }
+  }
+
   // ------------------------------------------------------------ daily / view
   daily() {
     for (const [k, x] of this.sessions) if (x.until < this.s.T) this.sessions.delete(k);
     this.spots = undefined; // the map may have changed (new roads, houses)
+    this.places(); // [Playground] there from the first day on
   }
 
   view() {
@@ -340,7 +417,7 @@ export class Freizeit {
     for (const [k, x] of this.sessions) {
       if (x.until < s.T || x.enter) continue;
       const n = counts.get(k) ?? 0;
-      if (n >= 2) gatherings.push({ kind: k, label: this.labelOf(k), x: x.x, y: x.y, n });
+      if (n >= (k === "kegeln" || (k === "kinder" && s.map.play) ? 1 : 2)) gatherings.push({ kind: k, label: this.labelOf(k), x: x.x, y: x.y, n });
     }
     const b = L.length ? L.reduce((p, a) => p + (a.freizeit?.boredom ?? 0), 0) / L.length : 0;
     return { boredom: Math.round(b * 100) / 100, gatherings };

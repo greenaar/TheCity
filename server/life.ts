@@ -10,6 +10,7 @@
 //   onMarry / onBirth / onDeath – weddings with feast + dowry, birth celebrations, goals of the bereaved
 //   detail(a)     – goals + life notes for the agent panel; save()/load() for persistence
 // Other modules may read: nightWatch(), hunters(), standing(a), goalsOf(a), masters, arrive().
+import { C } from "./text/chronist.ts";
 import { DAYS_PER_YEAR, MINUTES_PER_DAY, type Activity, type Building, type GoalView, type Job, type Temperament } from "../shared/protocol.ts";
 import { TUNING } from "./wissensbaum.ts"; // [Development]
 import type { Agent, Sim } from "./sim.ts";
@@ -200,7 +201,7 @@ export class Life {
   nightWatch(): number {
     const h = this.sim.hour();
     if (h < 21 && h >= 5) return 0;
-    const on = this.sim.living().filter((a) => a.info.job === "watchman" && a.task?.kind === "patrol").length;
+    const on = this.sim.living().filter((a) => a.info.job === "watchman" && (a.task?.kind === "patrol" || a.task?.kind === "wachstube")).length;
     return Math.min(0.7, (on ? Math.min(0.7, 0.5 + 0.2 * (on - 1)) : 0) + (this.sim.entw?.nightBonus() ?? 0)); // [Development] lanterns, wall
   }
 
@@ -318,6 +319,8 @@ export class Life {
     const near = (c: Pt, rad: number, list: Pt[]) => list.filter((p) => Math.abs(p.x - c.x) <= rad && Math.abs(p.y - c.y) <= rad);
     switch (job) {
       case "healer": {
+        const kt = s.krank.nurse(a); if (kt) return kt; // [Illness] the sick come first
+        const ht = s.heiler.tend(a); if (ht) return ht; // [Medicine] the injured, the herb garden
         const patients = s.living().filter((x) => x !== a && s.age(x) >= 3 && (s.age(x) > 60 || x.needs.faith > 0.6 || x.mournUntil > s.T || x.mood < -0.3 || (s.plagueUntil > s.T && r.chance(0.4))));
         if (patients.length && r.chance(0.45)) {
           const p = r.pick(patients);
@@ -330,7 +333,7 @@ export class Life {
               s.setRel(p, x, (p.rel[x.info.id] ?? 0) + 0.05);
               const fee = Math.min(p.coins, r.int(1, 3)); p.coins -= fee; x.coins += fee;
               this.ensure(x).skill = clamp(this.ensure(x).skill + 0.003);
-              s.story(`heilt:${x.info.id}`, 12, "misc", TX.healStory(x.info.name, p.info.name), [x.info.id, p.info.id]);
+              s.story(`heilt:${x.info.id}`, 12, "misc", s.chronist.say("heal", C.heal(x.info.name, p.info.name)), [x.info.id, p.info.id]);
             } };
         }
         const pool = r.chance(0.6) ? s.tiles.forest : s.tiles.river;
@@ -347,8 +350,8 @@ export class Life {
           onDone: (x) => {
             const sk = this.ensure(x).skill;
             if (r.chance(0.18 - sk * 0.1)) { s.remember(x, TX.huntEmptyMem); return; }
-            const food = r.range(5, 12) * (0.7 + sk * 0.6) * (s.season() === "winter" ? 1.3 : 1) * (lp?.bonus ?? 1) * (s.entw?.mult("jagd") ?? 1); // [Development] Wildwechsel // [Land] hunting grounds
-            if (s.economy) s.economy.add("fleisch", food * 0.6 / 1.2, "jagd"); else s.food += food; // [Economy] game is meat (1.2 rations per unit)
+            const food = r.range(5, 12) * (0.7 + sk * 0.6) * (s.season() === "winter" ? 1.3 : 1) * (lp?.bonus ?? 1) * (s.entw?.mult("jagd") ?? 1), got = food * s.wild.hunt(food); // [Wild] what the woods still hold // [Development] Wildwechsel // [Land] hunting grounds
+            if (s.economy) s.economy.add("fleisch", got * 0.6 / 1.2, "jagd"); else s.food += got; // [Economy] game is meat (1.2 rations per unit)
             x.coins += r.range(0.5, 2); // hides and furs
             this.ensure(x).skill = clamp(sk + 0.002);
             x.carrying = "wood";
@@ -395,6 +398,7 @@ export class Life {
     const night = h >= 21 || h < 5;
     if (night) {
       if (a.needs.hunger > 0.6) return s.assign(a, inside(home, "eating", r.range(15, 25), TX.snackWalk, TX.snackDo, { kind: "eat", onDone: (x) => s.eat(x) })), true;
+      if (s.wache.warm(a)) return true; // [Watch room]
       s.assign(a, outside(this.patrol(), "working", r.range(60, 100), TX.roundsWalk(this.female(a)), TX.roundsDo, { kind: "patrol",
         onDone: (x) => { x.coins += 0.6; } }));
       return true;
@@ -571,7 +575,7 @@ export class Life {
             if (!this.treasury(d)) { const pr = s.priests[0]; if (pr && r.chance(0.3)) pr.coins += d * 0.3; }
             this.cnt("spenden", d);
             for (const o of r.shuffle(s.living().filter((o) => o !== x && s.age(o) >= 16)).slice(0, 6)) s.setRel(o, x, (o.rel[x.info.id] ?? 0) + 0.02);
-            if (d >= 10 && (this.storyCool.spende ?? -99) <= this.day() && s.story(`spende:${x.info.id}`, 60, "event", TX.donateStory(x.info.name, Math.round(d)), [x.info.id])) this.storyCool.spende = this.day() + 14;
+            if (d >= 10 && (this.storyCool.spende ?? -99) <= this.day() && s.story(`spende:${x.info.id}`, 60, "event", s.chronist.say("donate", C.donate(x.info.name, C.coins(Math.round(d)))), [x.info.id])) this.storyCool.spende = this.day() + 14;
             this.updateStanding(x, g);
           } }));
         return true;
@@ -589,7 +593,7 @@ export class Life {
               s.setRel(ally, tgt, (ally.rel[tgt.info.id] ?? 0) - r.range(0.04, 0.09));
               g.progress = clamp(g.progress + 0.13);
               if (x.info.conscience > 0.55) x.needs.faith = clamp(x.needs.faith + 0.06);
-              s.story(`hetze:${x.info.id}`, 25, "conflict", TX.slanderStory(x.info.name, ally.info.name, tgt.info.name), [x.info.id, ally.info.id, tgt.info.id], 0);
+              s.story(`hetze:${x.info.id}`, 25, "conflict", s.chronist.say("slander", C.slander(x.info.name, ally.info.name, tgt.info.name)), [x.info.id, ally.info.id, tgt.info.id], 0);
               if (r.chance(0.15)) { s.setRel(tgt, x, (tgt.rel[x.info.id] ?? 0) - 0.15); s.remember(tgt, TX.slanderMem(x.info.name)); }
               if (g.progress >= 1) this.endGoal(x, g, "erreicht");
             } }));
@@ -604,14 +608,14 @@ export class Life {
             const soft = (tgt.rel[x.info.id] ?? 0) > -0.2 && r.chance(0.25 + 0.35 * x.info.temperament.sociability * (1 - x.info.temperament.stubbornness) + 0.2 * x.info.conscience);
             if (soft) {
               s.setRel(x, tgt, Math.max(x.rel[tgt.info.id] ?? 0, -0.05)); s.setRel(tgt, x, (tgt.rel[x.info.id] ?? 0) + 0.15);
-              s.story(`versoehnt:${s.pair(x, tgt)}`, 30, "misc", TX.madeUpStory(x.info.name, tgt.info.name), [x.info.id, tgt.info.id], 0);
+              s.story(`versoehnt:${s.pair(x, tgt)}`, 30, "misc", s.chronist.say("madeUp", C.madeUp(x.info.name, tgt.info.name)), [x.info.id, tgt.info.id], 0);
               this.endGoal(x, g, "aufgegeben", TX.noteReconciled);
               this.addJoy(x, 0.15); this.addJoy(tgt, 0.1);
             } else {
               s.setEmotion(x, "anger", 0.6); s.setEmotion(tgt, "anger", 0.5);
               s.setRel(tgt, x, (tgt.rel[x.info.id] ?? 0) - 0.08);
               g.progress = clamp(g.progress + 0.2);
-              s.story(`rede:${s.pair(x, tgt)}`, 20, "conflict", TX.confrontStory(x.info.name, tgt.info.name), [x.info.id, tgt.info.id], 0);
+              s.story(`rede:${s.pair(x, tgt)}`, 20, "conflict", s.chronist.say("confront", C.confront(x.info.name, tgt.info.name)), [x.info.id, tgt.info.id], 0);
               if (g.progress >= 1) this.endGoal(x, g, "erreicht");
             }
           } }));
@@ -734,8 +738,8 @@ export class Life {
     const d = this.day();
     const cands: { kind: GoalKind; w: number; target?: string; base?: number; aim?: number; horizon: number }[] = [];
     // familie: single → partner
-    if (single && age >= 17 && age < 42 && a.info.job !== "priest" && !s.figures.kindOf(a) && !has("familie")) {
-      const opts = s.living().filter((o) => o.info.sex !== a.info.sex && (!o.spouse || !s.agents.get(o.spouse)?.alive) && s.age(o) >= 17 && Math.abs(s.age(o) - age) < 13 && !s.related(a, o) && o.info.job !== "priest" && !s.figures.kindOf(o) && (o.rel[a.info.id] ?? 0) > -0.3);
+    if (single && age >= 17 && age < 42 && a.info.job !== "priest" && a.info.job !== "monk" && !s.figures.kindOf(a) && !has("familie")) {
+      const opts = s.living().filter((o) => o.info.sex !== a.info.sex && (!o.spouse || !s.agents.get(o.spouse)?.alive) && s.age(o) >= 17 && Math.abs(s.age(o) - age) < 13 && !s.related(a, o) && o.info.job !== "priest" && o.info.job !== "monk" && !s.figures.kindOf(o) && (o.rel[a.info.id] ?? 0) > -0.3);
       const best = opts.map((o) => ({ o, v: (a.rel[o.info.id] ?? 0) + r.range(0, 0.35) })).sort((p, q) => q.v - p.v)[0];
       if (best) cands.push({ kind: "familie", w: 1.2 + t.sociability + (b.Teilen ?? 0) * 0.3 + (age < 30 ? 0.6 : 0), target: best.o.info.id, horizon: 220 });
     }
@@ -921,7 +925,7 @@ export class Life {
       this.endGoal(a, g, "erreicht");
       this.cnt("masterChallenge");
     } else if (r.chance(0.1)) {
-      s.story(`meisterzwist:${job}`, 45, "conflict", TX.masterQuarrel(a.info.name, title(a), cur.info.name), [a.info.id, cur.info.id], 0);
+      s.story(`meisterzwist:${job}`, 45, "conflict", s.chronist.say("master", C.master(a.info.name, title(a), cur.info.name)), [a.info.id, cur.info.id], 0);
       s.setRel(a, cur, (a.rel[cur.info.id] ?? 0) - 0.06);
     }
   }
@@ -991,7 +995,7 @@ export class Life {
     const cands: { x: number; y: number; d: number }[] = [];
     for (let y = 3; y < H - 5; y++) for (let x = 3; x < W - 4; x++) {
       const d = Math.hypot(x + 1 - 26, (y + 1 - 22) * 1.2);
-      if (d < 8 || d > 20) continue;
+      if (d < 8 || (d > 20 && !s.land.canBuild(x, y))) continue; // [Growth] nearest first, but no fixed limit
       let ok = true;
       for (let yy = y - 1; yy <= y + 2 && ok; yy++) for (let xx = x - 1; xx <= x + 2 && ok; xx++) {
         if (busy(xx, yy)) ok = false;
@@ -1085,7 +1089,7 @@ export class Life {
   private dailyDepartures() {
     const s = this.sim, r = this.r;
     for (const a of s.living()) {
-      if (s.age(a) < 17 || a.info.job === "priest" || a.info.job === "child") continue;
+      if (s.age(a) < 17 || a.info.job === "priest" || a.info.job === "monk" || a.info.job === "child") continue;
       const l = this.ensure(a);
       if (a.mood < -0.2) l.unhappy++; else l.unhappy = Math.max(0, l.unhappy - 2);
     }
@@ -1157,8 +1161,8 @@ export class Life {
     const pop = s.living().length;
     if (this.nextArrival < 0) this.nextArrival = d + r.int(12, 35);
     if (d < this.nextArrival) return;
-    this.nextArrival = d + (pop < 45 ? r.int(15, 30) : pop > 70 ? r.int(60, 100) : r.int(28, 52));
-    if (pop >= 80 || s.wohnen.crowded() /* [Housing] no room → no newcomers */ || !this.strangersAllowed()) {
+    this.nextArrival = d + (pop < 45 ? r.int(15, 30) : s.land.thrives() ? r.int(25, 50) : pop > 70 ? r.int(60, 100) : r.int(28, 52));
+    if ((pop >= 80 && !s.land.thrives()) /* [Growth] a town with land and bread to spare keeps drawing people */ || s.wohnen.crowded() /* [Housing] no room → no newcomers */ || !this.strangersAllowed()) {
       if (!this.strangersAllowed()) s.story("abgewiesen", 60, "arrival", TX.turnedAwayStory, [], 0);
       return;
     }
@@ -1275,7 +1279,12 @@ export class Life {
       hunter: (1 - t.anxiety) * 0.6 + (1 - t.sociability) * 0.3,
       weaver: t.stubbornness * 0.4 + (1 - t.curiosity) * 0.3 + 0.1,
       watchman: (1 - t.anxiety) * 0.5 + Math.max(0, b.Obrigkeit ?? 0) * 0.4 + t.stubbornness * 0.2,
+      forester: (1 - t.sociability) * 0.4 + c * 0.4 + t.curiosity * 0.2, // [Forest]
+      shepherd: (1 - t.sociability) * 0.5 + (1 - t.curiosity) * 0.2 + c * 0.2, // [Herds]
+      explorer: t.curiosity * 0.8 + (1 - t.anxiety) * 0.3 + Math.max(0, b.Neues ?? 0) * 0.3 - 0.2, // [Explorer]
       tanner: t.stubbornness * 0.5 + (1 - t.anxiety) * 0.2 + 0.1, // [Development]
+      potter: t.stubbornness * 0.3 + t.curiosity * 0.4 + 0.1, // [Craft]
+      brewer: t.sociability * 0.5 + t.curiosity * 0.2, // [Table]
     };
     return T[job] ?? 0;
   }
@@ -1308,8 +1317,8 @@ export class Life {
   private chooseApprenticeship(a: Agent, late = false) {
     const s = this.sim, r = this.r, l = this.ensure(a);
     const parents = a.info.parents.map((id) => s.agents.get(id)).filter((p): p is Agent => !!p?.alive);
-    const jobs: Job[] = ["farmer", "woodcutter", "miller", "baker", "smith", "innkeeper", "merchant", "scholar", "healer", "hunter", "weaver", "watchman", "teacher", ...(s.buildings.some((b) => b.kind === "gerberei") ? ["tanner"] : [])].filter((j) => !late || j !== "farmer") as Job[]; // [Development] Gerber
-    const scored = jobs.map((j) => ({ j, v: this.jobDemand(j) * 1.1 + this.talent(a, j) + (parents.some((p) => p.info.job === j) ? 0.35 : 0) + r.range(0, 0.25) }))
+    const jobs: Job[] = ["farmer", "woodcutter", "miller", "baker", "smith", "innkeeper", "merchant", "scholar", "healer", "hunter", "weaver", "watchman", "teacher", ...(s.buildings.some((b) => b.kind === "gerberei") ? ["tanner"] : []), ...(s.meister.pottery() ? ["potter"] : []), ...(s.kueche.brewery() ? ["brewer"] : []), ...(s.forst.lodge() ? ["forester"] : []), ...(s.herde.shepherdsWanted() ? ["shepherd" as Job] : []), ...(s.land.explorersWanted() ? ["explorer"] : [])].filter((j) => !late || j !== "farmer") as Job[]; // [Development] Gerber
+    const scored = jobs.map((j) => ({ j, v: this.jobDemand(j) * 1.1 + this.talent(a, j) + (parents.some((p) => p.info.job === j) ? 0.35 : 0) + s.jugend.weigh(a, j) /* [Youth] dreams */ + r.range(0, 0.25) }))
       .filter((o) => o.v > 0.2).sort((p, q) => q.v - p.v).slice(0, 4);
     if (!scored.length) scored.push({ j: "farmer", v: 1 });
     const master = (j: Job) => {
@@ -1336,6 +1345,7 @@ export class Life {
       s.story(`lehre:${a.info.id}`, 1, "misc", m ? TX.apprenticeStart(a.info.name, jn, m.info.name) : TX.apprenticeSelf(a.info.name, jn, this.female(a)), [a.info.id, ...(m ? [m.info.id] : [])], 0);
       s.remember(a, m ? TX.apprenticeStartMem(jn, m.info.name) : TX.apprenticeSelfMem(jn));
       this.addJoy(a, 0.1);
+      s.jugend.onTrade(a, job); // [Youth]
     };
     const rule = () => r.weighted(scored, (o) => o.v * o.v).j;
     if (s.ai && scored.length > 1) {
@@ -1387,7 +1397,7 @@ export class Life {
       a.task = undefined;
     }
     s.addChron("festival", f ? r.pick(f.text) : TX.festivalFallback, [], 0);
-    const e = s.chronicle[s.chronicle.length - 1]!;
+    const e = s.chronicle[s.chronicle.length - 1]!; s.musik.play("feast", s.tiles.plaza[0]); // [Band]
     for (const a of s.living()) {
       s.learn(a, e.id);
       const t = a.info.temperament;
@@ -1452,7 +1462,7 @@ export class Life {
     this.cnt("sink.hochzeit", cost * 0.65);
     this.cnt("weddingFeasts");
     s.food = Math.max(0, s.food - list.length * 1.5);
-    s.addChron("festival", TX.weddingFeast(list.length, list.length <= 10 && tavern ? tavern.name : undefined, m.info.name, f.info.name), [m.info.id, f.info.id], 0);
+    s.addChron("festival", TX.weddingFeast(list.length, list.length <= 10 && tavern ? tavern.name : undefined, m.info.name, f.info.name), [m.info.id, f.info.id], 0); s.musik.play("wedding", s.tiles.plaza[0], ids);
   }
 
   /** hook from Sim.birth */
@@ -1533,7 +1543,7 @@ export class Life {
         g.needs.faith = clamp(g.needs.faith - 0.1);
         this.addJoy(g, 0.03);
         this.cnt("almosen", gift);
-        s.story(`almosen:${g.info.id}`, 30, "event", TX.almsStory(g.info.name, p.info.name, Math.round(gift)), [g.info.id, p.info.id], 0);
+        s.story(`almosen:${g.info.id}`, 30, "event", s.chronist.say("alms", C.alms(g.info.name, p.info.name, C.coins(Math.round(gift)))), [g.info.id, p.info.id], 0);
       }
     }
     // envy: large wealth gaps between acquaintances
@@ -1559,7 +1569,7 @@ export class Life {
           // gossip about the rich one
           const f = s.friendsOf(a, 3)[0];
           if (f && f !== worst) s.setRel(f, worst, (f.rel[worst.info.id] ?? 0) - 0.02);
-          if (s.story(`neid:${a.info.id}`, 45, "conflict", r.pick(TX.envyStories(a.info.name, worst.info.name, this.female(worst))), [a.info.id, worst.info.id], 0)) { s.remember(a, TX.envyMem(worst.info.name)); this.cnt("envyStories"); this.storyCool.neid = this.day() + 12; }
+          if (s.story(`neid:${a.info.id}`, 45, "conflict", s.chronist.say("envy", C.envy(a.info.name, worst.info.name)), [a.info.id, worst.info.id], 0)) { s.remember(a, TX.envyMem(worst.info.name)); this.cnt("envyStories"); this.storyCool.neid = this.day() + 12; }
         }
       }
     }

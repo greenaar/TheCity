@@ -4,7 +4,7 @@ import type { AgentDetail, Building, GeldView, GodEvent } from "../shared/protoc
 import { LANG, LOCALE } from "../shared/i18n.ts";
 import { T } from "./text/geld.ts";
 
-export const GOD_GELD: { ev: GodEvent; label: string; tip: string }[] = (["geld_zins", "geld_fest", "geld_schaden"] as const).map((ev) => ({ ev, ...T.god[ev] }));
+export const GOD_GELD: { ev: GodEvent; label: string; tip: string }[] = (["geld_zins", "geld_erlass", "geld_schaden", "geld_reparatur", "geld_fest", "geld_ausbau"] as const).map((ev) => ({ ev, ...T.god[ev] }));
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const fmt = (n: number) => Math.round(n).toLocaleString(LOCALE[LANG]);
@@ -76,7 +76,7 @@ export function drawGeld(dash: HTMLElement, v: GeldView | undefined, onAgent?: (
     (L.privileges.length ? `<div class="ok">${T.privileges}${esc(L.privileges.join(", "))}</div>` : "") +
     (L.history.length ? `<table style="margin-top:3px">${L.history.map((h) => `<tr><td class="dim">${T.histYear(h.y)}</td><td class="n">${fmt(h.paid)} ${c}</td><td class="dim">&nbsp;${esc(T.how[h.how] ?? h.how)}</td></tr>`).join("")}</table>` : "") + `</div>` +
     `<div class="gcard"><h5>${T.upkeepHead}</h5>` +
-    (v.anlagen.length ? v.anlagen.slice(0, 9).map((a) => `<div>${esc(a.name)} <span class="dim">${T.perYear(fmt(a.jahr))}${a.rep ? T.repair(fmt(a.rep)) : ""}</span></div><div class="bar"><span style="width:${Math.round(a.cond * 100)}%;background:${condCol(a.cond)}"></span></div>`).join("") + (v.anlagen.length > 9 ? `<div class="dim">${T.moreGood(v.anlagen.length - 9)}</div>` : "") : `<div class="dim">${T.noBuildings}</div>`) + `</div>` +
+    (v.anlagen.length ? v.anlagen.slice(0, 9).map((a) => `<div>${esc(a.name)}${a.lvl > 1 ? ` <span class="dim">${T.lvlTag(a.lvl)}</span>` : ""}${a.bau !== undefined ? ` 🏗 ${Math.round(a.bau * 100)} %` : ""} <span class="dim">${T.perYear(fmt(a.jahr))}${a.rep ? T.repair(fmt(a.rep)) : ""}</span></div><div class="bar"><span style="width:${Math.round(a.cond * 100)}%;background:${condCol(a.cond)}"></span></div>`).join("") + (v.anlagen.length > 9 ? `<div class="dim">${T.moreGood(v.anlagen.length - 9)}</div>` : "") : `<div class="dim">${T.noBuildings}</div>`) + `</div>` +
     `<div class="gcard"><h5>${T.festHead}</h5>` +
     (v.plan ? `<div><b>${T.planned}</b> ${esc(v.plan.name)} (${dayTxt(v.plan.day)})</div>` : "") +
     (v.feste.length ? `<table>${v.feste.map((f) => `<tr><td>${esc(f.name)}</td><td class="dim">${dayTxt(f.day)}</td><td class="n">${fmt(f.cost)} ${c}</td></tr>`).join("")}</table>` : `<div class="dim">${T.noFeste}</div>`) +
@@ -127,5 +127,5 @@ export function updateGeldPanel(b: Building, v: GeldView | undefined) {
   }
   const t = v?.haus[b.id];
   const an = v?.anlagen.find((a) => b.id === `bEntw_${a.id}`);
-  el.innerHTML = t ? `<span class="dim">${T.householdStores}</span> ${esc(t)}` : an ? `<span class="dim">${T.condition}</span> <b style="color:${condCol(an.cond)}">${Math.round(an.cond * 100)} %</b> <span class="dim">${T.upkeepLine(fmt(an.jahr), an.rep ? fmt(an.rep) : undefined)}</span>` : "";
+  el.innerHTML = t ? `<span class="dim">${T.householdStores}</span> ${esc(t)}` : an ? `<span class="dim">${T.condition}</span> <b style="color:${condCol(an.cond)}">${Math.round(an.cond * 100)} %</b>${an.lvl > 1 ? ` · <span class="dim">${T.lvlTag(an.lvl)}</span>` : ""} <span class="dim">${T.upkeepLine(fmt(an.jahr), an.rep ? fmt(an.rep) : undefined)}</span>` : "";
 }

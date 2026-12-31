@@ -1,6 +1,7 @@
 // TheCity mock simulation.
 // Rules-first: needs, temperament, conscience and beliefs are numbers that drive behaviour in code.
 // Speech is template based for now (later: local LLM for dialogue, value model for decisions).
+import { C } from "./text/chronist.ts";
 import {
   DAYS_PER_YEAR, MINUTES_PER_DAY, REAL_SECONDS_PER_VILLAGE_MINUTE,
   type Activity, type AgentDetail, type AgentInfo, type AgentState, type Building, type BuildingKind,
@@ -29,6 +30,115 @@ import { Wohnen, type WohnenSave } from "./wohnen.ts"; // [Housing] housing tier
 import { Freizeit, type FreizeitAgent } from "./freizeit.ts"; // [Leisure] boredom + leisure activities
 import { Wesen, type WesenSave } from "./wesen.ts"; // [Being] the higher being, its altar, wishes, miracles, oracle
 import { Gilden, type GildenSave } from "./gilden.ts"; // [Guilds] guilds + the Collegium in the Mist
+import { Forst, type ForstSave } from "./forst.ts"; // [Forest]
+import { Weiler, type WeilerSave } from "./weiler.ts"; // [Villages]
+import { Krankheit, type KrankSave } from "./krankheit.ts"; // [Illness]
+import { Herde, type HerdeSave } from "./herde.ts"; // [Herds]
+import { Dorf, type DorfSave } from "./dorf.ts"; // [Village life]
+import { Nachbarn, type NachbarnSave } from "./nachbarn.ts"; // [Neighbours]
+import { Familie, type FamilieSave } from "./familie.ts"; // [Family]
+import { Erben, type ErbenSave } from "./erben.ts"; // [Generations]
+import { Jahreszeiten, type JahrSave } from "./jahreszeiten.ts"; // [Seasons]
+import { Ordnung, type OrdnungSave } from "./ordnung.ts"; // [Order]
+import { Recht, type RechtSave } from "./recht.ts"; // [Law]
+import { Pfade, type PfadeSave } from "./pfade.ts"; // [Paths]
+import { Leerstand, type LeerSave } from "./leerstand.ts"; // [Abandoned]
+import { Sagen, type SagenSave } from "./sagen.ts"; // [Culture]
+import { Reife } from "./reife.ts"; // [Maturity]
+import { AWAY, Pferde, type PferdeSave } from "./pferde.ts"; // [Horses]
+import { BOAT, Fluss, type FlussSave } from "./fluss.ts"; // [River]
+import { Fuersorge, type SorgeSave } from "./fuersorge.ts"; // [Care]
+import { Obst, type ObstSave } from "./obst.ts"; // [Craft]
+import { Meister, type MeisterSave } from "./meister.ts"; // [Craft]
+import { Buehne, type BuehneSave } from "./buehne.ts"; // [Stage]
+import { Kloster, type KlosterSave } from "./kloster.ts"; // [Monastery]
+import { Wahl, type WahlSave } from "./wahl.ts"; // [Election]
+import { Jugend, type JugendSave } from "./jugend.ts"; // [Youth]
+import { Bitten, type BittenSave } from "./bitten.ts"; // [Petitions]
+import { Tiere, type TiereSave } from "./tiere.ts"; // [Animals]
+import { Alltag, type AlltagSave } from "./alltag.ts"; // [A day in a life]
+import { Hafen, type HafenSave } from "./hafen.ts"; // [Harbour]
+import { Schacht, type SchachtSave } from "./schacht.ts"; // [Deep mine]
+import { Kredit, type KreditSave } from "./kredit.ts"; // [Lending]
+import { Druck, type DruckSave } from "./druck.ts"; // [Printing]
+import { Tochter, type TochterSave } from "./tochter.ts"; // [Daughter village]
+import { Fremde, type FremdeSave } from "./fremde.ts"; // [Newcomers]
+import { Rivale, type RivaleSave } from "./rivale.ts"; // [Rival town]
+import { Grosswerk, type GrosswerkSave } from "./grosswerk.ts"; // [Great works]
+import { Denker, type DenkerSave } from "./denker.ts"; // [School of thought]
+import { Heiler, type HeilerSave } from "./heiler.ts"; // [Medicine]
+import { Nacht, type NachtSave } from "./nacht.ts"; // [After dark]
+import { Gefaehrten, type GefaehrtenSave } from "./gefaehrten.ts"; // [Companions]
+import { Grabung, type GrabungSave } from "./grabung.ts"; // [Beneath]
+import { Messe, type MesseSave } from "./messe.ts"; // [Great fair]
+import { Erfinder, type ErfinderSave } from "./erfinder.ts"; // [Inventors]
+import { Heilige, type HeiligeSave } from "./heilige.ts"; // [Saints]
+import { Wache, type WacheSave } from "./wache.ts"; // [Watch room]
+import { Wasserbau, type WasserbauSave } from "./wasserbau.ts"; // [Water works]
+import { Keller, type KellerSave } from "./keller.ts";
+import { Post, type PostSave } from "./post.ts";
+import { Winter, type WinterSave } from "./winter.ts";
+import { Himmel, type HimmelSave } from "./himmel.ts";
+import { Museum, type MuseumSave } from "./museum.ts";
+import { Therme, type ThermeSave } from "./therme.ts";
+import { Musik, type MusikSave } from "./musik.ts";
+import { Mode, type ModeSave } from "./mode.ts";
+import { Garten, type GartenSave } from "./garten.ts";
+import { Eremit, type EremitSave } from "./eremit.ts";
+import { Raetsel, type RaetselSave } from "./raetsel.ts";
+import { Kaffee, type KaffeeSave } from "./kaffee.ts";
+import { Akademie, type AkademieSave } from "./akademie.ts"; // [Academy]
+import { Wetterwarte, type WetterSave } from "./wetterwarte.ts"; // [Weather house]
+import { Kutsche, type KutscheSave } from "./kutsche.ts"; // [Coach]
+import { Alchemie, type AlchemieSave } from "./alchemie.ts"; // [Alchemy]
+import { Maler, type MalerSave } from "./maler.ts"; // [Studio]
+import { Maschine, type MaschineSave } from "./maschine.ts"; // [Steam]
+import { Chronist } from "./chronist.ts";
+import { Richtfest, type RichtfestSave } from "./richtfest.ts"; // [Raising]
+import { Feuerwehr, type FeuerwehrSave } from "./feuerwehr.ts"; // [Fire crew]
+import { Falken, type FalkenSave } from "./falken.ts"; // [Working animals]
+import { Eisenbahn, type EisenbahnSave } from "./eisenbahn.ts"; // [Railway]
+import { Gaslicht, type GaslichtSave } from "./gaslicht.ts"; // [Gas light]
+import { Theater, type TheaterSave } from "./theater.ts"; // [Theatre]
+import { Kasse, type KasseSave } from "./kasse.ts"; // [Mutual fund]
+import { Telegraf, type TelegrafSave } from "./telegraf.ts"; // [Telegraph]
+import { Photo, type PhotoSave } from "./photo.ts"; // [Photographer]
+import { Ballspiel, type BallspielSave } from "./ballspiel.ts"; // [Ball club]
+import { Hotel, type HotelSave } from "./hotel.ts"; // [Grand hotel]
+import { Zirkus, type ZirkusSave } from "./zirkus.ts"; // [Circus]
+import { Ausflug, type AusflugSave } from "./ausflug.ts"; // [School trips]
+import { Imker, type ImkerSave } from "./imker.ts"; // [Beekeeper]
+import { Nachtmarkt, type NachtmarktSave } from "./nachtmarkt.ts"; // [Night market]
+import { Rad, type RadSave } from "./rad.ts"; // [Bicycles]
+import { Zoo, type ZooSave } from "./zoo.ts"; // [Little zoo]
+import { Strom, type StromSave } from "./strom.ts"; // [Electric light]
+import { Pilze, type PilzeSave } from "./pilze.ts"; // [Mushrooms]
+import { Kaeserei, type KaeseSave } from "./kaeserei.ts"; // [Dairy]
+import { Spielzeug, type SpielzeugSave } from "./spielzeug.ts"; // [Toys]
+import { Telefon, type TelefonSave } from "./telefon.ts"; // [Telephone]
+import { Kino, type KinoSave } from "./kino.ts"; // [Moving pictures]
+import { Tram, type TramSave } from "./tram.ts"; // [Tram]
+import { Handwerk, type HandwerkSave } from "./handwerk.ts"; // [Homes]
+import { Lauben, type LaubenSave } from "./lauben.ts"; // [Allotments]
+import { Flohmarkt, type FlohSave } from "./flohmarkt.ts"; // [Flea market]
+import { Barbier, type BarbierSave } from "./barbier.ts"; // [Barber]
+import { Radio, type RadioSave } from "./radio.ts"; // [Radio]
+import { Auto, type AutoSave } from "./auto.ts"; // [Motor car]
+import { Tischler, type TischlerSave } from "./tischler.ts"; // [Furniture]
+import { Badestelle, type BadeSave } from "./badestelle.ts"; // [Swimming hole]
+import { Eiskeller, type EisSave } from "./eiskeller.ts"; // [Ice house]
+import { Zeltlager, type LagerSave } from "./zeltlager.ts"; // [Children's camp]
+import { Zahn, type ZahnSave } from "./zahn.ts"; // [Dentist]
+import { Flieger, type FliegerSave } from "./flieger.ts"; // [Flying machine]
+import { Naechste } from "./naechste.ts"; // [What comes next]
+import { Anfang, type AnfangSave } from "./anfang.ts"; // [Beginnings]
+import { Stadtleben, type StadtlebenSave } from "./stadtleben.ts"; // [Town]
+import { Krieg, type KriegSave } from "./krieg.ts"; // [War]
+import { Wasser, type WasserSave } from "./wasser.ts"; // [Water]
+import { Kueche, type KuecheSave } from "./kueche.ts"; // [Table]
+import { Wild, type WildSave } from "./wild.ts"; // [Wild]
+import { Buch, type BuchSave } from "./buch.ts"; // [Book]
+import { Zeitraffer, type RafferSave } from "./zeitraffer.ts"; // [Time-lapse]
 import { Entwicklung, type EntwSave } from "./entwicklung.ts"; // [Development] knowledge tree, major projects, apprentices, strangers, town charter
 import { Geld, type GeldSave } from "./geld.ts"; // [Money] upkeep, liege lord, festivals & endowments, consumer goods
 import { llmView } from "./ai/llm.ts"; // [LLM stats]
@@ -41,7 +151,7 @@ import { T, isDeparture } from "./text/sim.ts";
 type Carry = AgentState["carrying"];
 interface Pt { x: number; y: number }
 
-interface Task {
+export interface Task {
   kind: string;
   activity: Activity;          // while doing
   intentWalk: string;
@@ -50,7 +160,7 @@ interface Task {
   enter?: string;              // building id: be "inside" on arrival
   duration: number;            // village minutes after arrival
   until?: number;              // absolute end (set on arrival)
-  wander?: { tiles: Pt[]; next: number };
+  wander?: { tiles: Pt[]; next: number; /** [Bicycles] one tile after the other, round and round, at full speed */ ring?: number };
   carryWalk?: Carry;
   carryDo?: Carry;
   partner?: string;
@@ -91,11 +201,12 @@ export interface Agent {
   /** [Leisure] boredom + recent leisure activities (server/freizeit.ts) */
   freizeit?: FreizeitAgent;
   numbness: number;            // conscience desensitisation
+  dreamNight?: number;         // dayAbs() of the last night with a dream roll (at most one dream per night)
   chrono: number;              // -1 early bird .. +1 night owl
   talkCooldown: number;
   mournUntil: number;
   mournFor?: string;
-  dilemma?: { kind: "purse"; ownerId: string; amount: number; counselled: boolean; /** JEV gut feeling p(return), null = no AI answer */ aiP?: number | null };
+  dilemma?: { kind: "purse"; ownerId: string; amount: number; counselled: boolean; /** decided to give it back and on the way (survives interruptions and saves) */ returning?: boolean; /** JEV gut feeling p(return), null = no AI answer */ aiP?: number | null };
   /** JEV estimate how likely this person hides negative feelings (undefined = temperament formula) */
   maskBias?: number;
   // transient
@@ -122,6 +233,8 @@ interface Conv {
 
 /** max. everyday stories per village day (big events are not limited) */
 const STORIES_PER_DAY = 6;
+/** chance that a sleeper dreams in the night (children more often, the old less) */
+const DREAM_CHANCE = 0.25;
 /** some everyday story kinds only every n days at most */
 const STORY_CAT_EVERY: Record<string, number> = { probe: 2, erkundet: 3, gottesdienst: 1, gasthaus: 2, rat: 2, froh: 2, freund: 1 };
 
@@ -167,6 +280,16 @@ export interface SaveState {
   wesen?: WesenSave; // [Being]
   gilden?: GildenSave; // [Guilds]
   entw?: EntwSave; // [Development]
+  forst?: ForstSave; // [Forest]
+  weiler?: WeilerSave; // [Villages]
+  krank?: KrankSave; // [Illness]
+  herde?: HerdeSave; // [Herds]
+  dorf?: DorfSave; nachbarn?: NachbarnSave; familie?: FamilieSave; pferde?: PferdeSave; erben?: ErbenSave; jahr?: JahrSave; ordnung?: OrdnungSave; recht?: RechtSave; pfade?: PfadeSave; leer?: LeerSave; sagen?: SagenSave; // [Village life] [Neighbours] [Family]
+  fluss?: FlussSave; sorge?: SorgeSave; obst?: ObstSave; meister?: MeisterSave; buehne?: BuehneSave; kloster?: KlosterSave; raffer?: RafferSave; // [River] [Care] [Craft] [Stage] [Monastery] [Time-lapse]
+  jugend?: JugendSave; bitten?: BittenSave; anfang?: AnfangSave; stadtleben?: StadtlebenSave; krieg?: KriegSave; tiere?: TiereSave; alltag?: AlltagSave; // [Youth] [Petitions] [Beginnings] [Town] [War]
+  hafen?: HafenSave; schacht?: SchachtSave; kredit?: KreditSave; druck?: DruckSave; tochter?: TochterSave; // [Harbour] [Deep mine] [Lending] [Printing] [Daughter village]
+  chronist?: ReturnType<Chronist["save"]>; fremde?: FremdeSave; rivale?: RivaleSave; grosswerk?: GrosswerkSave; denker?: DenkerSave; heiler?: HeilerSave; nacht?: NachtSave; gefaehrten?: GefaehrtenSave; grabung?: GrabungSave; messe?: MesseSave; erfinder?: ErfinderSave; heilige?: HeiligeSave; wasserbau?: WasserbauSave; wache?: WacheSave; keller?: KellerSave; post?: PostSave; winter?: WinterSave; himmel?: HimmelSave; museum?: MuseumSave; therme?: ThermeSave; musik?: MusikSave; mode?: ModeSave; garten?: GartenSave; eremit?: EremitSave; raetsel?: RaetselSave; kaffee?: KaffeeSave; akademie?: AkademieSave; wetterwarte?: WetterSave; kutsche?: KutscheSave; alchemie?: AlchemieSave; maler?: MalerSave; maschine?: MaschineSave; richtfest?: RichtfestSave; feuerwehr?: FeuerwehrSave; falken?: FalkenSave; eisenbahn?: EisenbahnSave; gaslicht?: GaslichtSave; theater?: TheaterSave; kasse?: KasseSave; telegraf?: TelegrafSave; photo?: PhotoSave; ballspiel?: BallspielSave; hotel?: HotelSave; zirkus?: ZirkusSave; ausflug?: AusflugSave; imker?: ImkerSave; nachtmarkt?: NachtmarktSave; rad?: RadSave; zoo?: ZooSave; strom?: StromSave; pilze?: PilzeSave; kaeserei?: KaeseSave; spielzeug?: SpielzeugSave; telefon?: TelefonSave; kino?: KinoSave; tram?: TramSave; handwerk?: HandwerkSave; lauben?: LaubenSave; flohmarkt?: FlohSave; barbier?: BarbierSave; radio?: RadioSave; auto?: AutoSave; tischler?: TischlerSave; badestelle?: BadeSave; eiskeller?: EisSave; zeltlager?: LagerSave; zahn?: ZahnSave; flieger?: FliegerSave; // [Newcomers] [Rival town] [Great works] [School of thought] [Medicine] [After dark]
+  wahl?: WahlSave; wasser?: WasserSave; kueche?: KuecheSave; wild?: WildSave; buch?: BuchSave; // [Election] [Water] [Table] [Wild] [Book]
   geld?: GeldSave; // [Money]
   naehe?: NaeheSave; // [Romance]
   stormUntil: number; festivalUntil: number; plagueUntil: number;
@@ -220,6 +343,115 @@ export class Sim {
   bericht = new Monatsbericht(this); // [Monthly report] monthly report (server/monatsbericht.ts)
   wesen = new Wesen(this); // [Being] the higher being and its altar (server/wesen.ts)
   gilden = new Gilden(this); // [Guilds] guilds and the Collegium in the Mist (server/gilden.ts)
+  forst = new Forst(this); // [Forest] server/forst.ts
+  weiler = new Weiler(this); // [Villages] server/weiler.ts
+  krank = new Krankheit(this); // [Illness] server/krankheit.ts
+  herde = new Herde(this); // [Herds] server/herde.ts
+  dorf = new Dorf(this); // [Village life] server/dorf.ts
+  nachbarn = new Nachbarn(this); // [Neighbours] server/nachbarn.ts
+  familie = new Familie(this); // [Family] server/familie.ts
+  pferde = new Pferde(this); // [Horses] server/pferde.ts
+  erben = new Erben(this); // [Generations] server/erben.ts
+  jahr = new Jahreszeiten(this); // [Seasons] server/jahreszeiten.ts
+  ordnung = new Ordnung(this); // [Order] server/ordnung.ts
+  pfade = new Pfade(this); // [Paths] server/pfade.ts: trodden paths
+  leer = new Leerstand(this); // [Abandoned] server/leerstand.ts: empty houses
+  recht = new Recht(this); // [Law] server/recht.ts: quarrels, repeated offences
+  sagen = new Sagen(this); // [Culture] server/sagen.ts
+  fluss = new Fluss(this); // [River] server/fluss.ts: boats, ferry, rafts, barge
+  fuersorge = new Fuersorge(this); // [Care] server/fuersorge.ts: foster families, old age
+  obst = new Obst(this); // [Craft] server/obst.ts: orchard, preserves
+  meister = new Meister(this); // [Craft] server/meister.ts: pottery, renown, commissions
+  buehne = new Buehne(this); // [Stage] server/buehne.ts: travelling players
+  kloster = new Kloster(this); // [Monastery] server/kloster.ts
+  jugend = new Jugend(this); // [Youth] server/jugend.ts: friends, dares, trades, wandering years
+  bitten = new Bitten(this); // [Petitions] server/bitten.ts: dilemmas for the player (a setting, off by default)
+  anfang = new Anfang(this); // [Beginnings] server/anfang.ts: landscape, founding story, goals
+  tiere = new Tiere(this); // [Animals] server/tiere.ts: small miracles for animals, only while petitions are on
+  hafen = new Hafen(this); // [Harbour] server/hafen.ts: sea-going ships, lighthouse
+  schacht = new Schacht(this); // [Deep mine] server/schacht.ts: shaft, veins, water, rescue
+  kredit = new Kredit(this); // [Lending] server/kredit.ts: loans, guild bank, shares
+  druck = new Druck(this); // [Printing] server/druck.ts: pamphlets
+  tochter = new Tochter(this); // [Daughter village] server/tochter.ts
+  fremde = new Fremde(this); // [Newcomers] server/fremde.ts: people from afar
+  rivale = new Rivale(this); // [Rival town] server/rivale.ts: fame, contests, sabotage
+  grosswerk = new Grosswerk(this); // [Great works] server/grosswerk.ts: cathedral, stone bridge, town wall
+  denker = new Denker(this); // [School of thought] server/denker.ts: debates, university, heresy
+  heiler = new Heiler(this); // [Medicine] server/heiler.ts: injuries, doctor, midwife, quacks
+  nacht = new Nacht(this); // [After dark] server/nacht.ts: secret circles, smugglers, burglars
+  gefaehrten = new Gefaehrten(this); // [Companions] server/gefaehrten.ts: dogs and cats with names
+  grabung = new Grabung(this); // [Beneath] server/grabung.ts: the buried settlement
+  messe = new Messe(this); // [Great fair] server/messe.ts: four days a year
+  erfinder = new Erfinder(this); // [Inventors] server/erfinder.ts: a workshop full of prototypes
+  heilige = new Heilige(this); // [Saints] server/heilige.ts: shrines, pilgrims, movements
+  wache = new Wache(this); // [Watch room] server/wache.ts
+  wasserbau = new Wasserbau(this); // [Water works] server/wasserbau.ts: canal, lock, ponds
+  keller = new Keller(this); // [Cellars] server/keller.ts: cider, wine, harvest festival
+  post = new Post(this); // [Post] server/post.ts: letters and riders
+  winter = new Winter(this); // [Winter] server/winter.ts: sledges, skating, snowmen, winter market
+  himmel = new Himmel(this); // [Sky] server/himmel.ts: eclipses, comets, shooting stars, prophets
+  museum = new Museum(this); // [Museum] server/museum.ts: finds, inventions and heirlooms on show
+  therme = new Therme(this); // [Hot springs] server/therme.ts: a warm pool, guests and cures
+  musik = new Musik(this); // [Band] server/musik.ts: fiddle, flute, drum and choir
+  mode = new Mode(this); // [Fashion] server/mode.ts: dye plants, clothes, fashions
+  garten = new Garten(this); // [Gardens] server/garten.ts: front gardens, flower show, glasshouse
+  eremit = new Eremit(this); // [Hermit] server/eremit.ts: the hermit and the mountain hut
+  raetsel = new Raetsel(this); // [Riddles] server/raetsel.ts: suspects, clues, solutions
+  kaffee = new Kaffee(this); // [Coffee] server/kaffee.ts: coffee house and board game
+  akademie = new Akademie(this); // [Academy] server/akademie.ts: questions, experiments, rivals
+  wetterwarte = new Wetterwarte(this); // [Weather house] server/wetterwarte.ts: forecasts and the bell
+  kutsche = new Kutsche(this); // [Coach] server/kutsche.ts: journeys and guests
+  alchemie = new Alchemie(this); // [Alchemy] server/alchemie.ts: ink, spirit, powder, porcelain
+  maler = new Maler(this); // [Studio] server/maler.ts: portraits and pictures of events
+  maschine = new Maschine(this); // [Steam] server/maschine.ts: engine, belts, strikes
+  chronist = new Chronist(this); // [Wording] server/chronist.ts: how the chronicle says it, and what a quarrel is about
+  richtfest = new Richtfest(this); // [Raising] server/richtfest.ts: the neighbours raise a frame
+  feuerwehr = new Feuerwehr(this); // [Fire crew] server/feuerwehr.ts: volunteers, drills, bucket chain
+  falken = new Falken(this); // [Working animals] server/falken.ts: falcon, ferrets, pigeon post
+  eisenbahn = new Eisenbahn(this); // [Railway] server/eisenbahn.ts: track, trains, trouble on the line
+  gaslicht = new Gaslicht(this); // [Gas light] server/gaslicht.ts: gas lamps, balloon
+  theater = new Theater(this); // [Theatre] server/theater.ts: troupe, plays, critics
+  kasse = new Kasse(this); // [Mutual fund] server/kasse.ts
+  telegraf = new Telegraf(this); // [Telegraph] server/telegraf.ts
+  photo = new Photo(this); // [Photographer] server/photo.ts
+  ballspiel = new Ballspiel(this); // [Ball club] server/ballspiel.ts
+  hotel = new Hotel(this); // [Grand hotel] server/hotel.ts
+  zirkus = new Zirkus(this); // [Circus] server/zirkus.ts
+  ausflug = new Ausflug(this); // [School trips] server/ausflug.ts
+  imker = new Imker(this); // [Beekeeper] server/imker.ts
+  nachtmarkt = new Nachtmarkt(this); // [Night market] server/nachtmarkt.ts
+  rad = new Rad(this); // [Bicycles] server/rad.ts
+  zoo = new Zoo(this); // [Little zoo] server/zoo.ts
+  strom = new Strom(this); // [Electric light] server/strom.ts
+  pilze = new Pilze(this); // [Mushrooms] server/pilze.ts
+  kaeserei = new Kaeserei(this); // [Dairy] server/kaeserei.ts
+  spielzeug = new Spielzeug(this); // [Toys] server/spielzeug.ts
+  telefon = new Telefon(this); // [Telephone] server/telefon.ts
+  kino = new Kino(this); // [Moving pictures] server/kino.ts
+  tram = new Tram(this); // [Tram] server/tram.ts
+  handwerk = new Handwerk(this); // [Homes] server/handwerk.ts
+  lauben = new Lauben(this); // [Allotments] server/lauben.ts
+  flohmarkt = new Flohmarkt(this); // [Flea market] server/flohmarkt.ts
+  barbier = new Barbier(this); // [Barber] server/barbier.ts
+  radio = new Radio(this); // [Radio] server/radio.ts
+  auto = new Auto(this); // [Motor car] server/auto.ts
+  tischler = new Tischler(this); // [Furniture] server/tischler.ts
+  badestelle = new Badestelle(this); // [Swimming hole] server/badestelle.ts
+  eiskeller = new Eiskeller(this); // [Ice house] server/eiskeller.ts
+  zeltlager = new Zeltlager(this); // [Children's camp] server/zeltlager.ts
+  zahn = new Zahn(this); // [Dentist] server/zahn.ts
+  flieger = new Flieger(this); // [Flying machine] server/flieger.ts
+  naechste = new Naechste(this); // [What comes next] server/naechste.ts
+  alltag = new Alltag(this); // [A day in a life] server/alltag.ts: day sheets and diaries
+  stadtleben = new Stadtleben(this); // [Town] server/stadtleben.ts: quarters, shops, rooms, market day
+  krieg = new Krieg(this); // [War] server/krieg.ts: refugees, soldiers, militia, peace talks
+  wahl = new Wahl(this); // [Election] server/wahl.ts: elder, head of the village, promises
+  wasser = new Wasser(this); // [Water] server/wasser.ts: wells, washing, bathhouse, foul water
+  kueche = new Kueche(this); // [Table] server/kueche.ts: honey, beer, dishes
+  wild = new Wild(this); // [Wild] server/wild.ts: deer, boar, hares, foxes
+  buch = new Buch(this); // [Book] server/buch.ts: annals, village book, "while you were away"
+  zeitraffer = new Zeitraffer(this); // [Time-lapse] server/zeitraffer.ts
+  reife = new Reife(this); // [Maturity] server/reife.ts: which hardships the village can bear
   entw = new Entwicklung(this); // [Development] server/entwicklung.ts
   geld = new Geld(this); // [Money] server/geld.ts
   nextConv = 1;
@@ -235,7 +467,9 @@ export class Sim {
 
   // ------------------------------------------------------------ setup
   initFresh() {
-    const w = generateWorld(this.seed);
+    this.naehe.reseed(); this.transport.reseed(); this.forst.reseed(); this.weiler.reseed(); this.krank.reseed(); this.herde.reseed(); this.dorf.reseed(); this.nachbarn.reseed(); this.pferde.reseed(); this.erben.reseed(); this.jahr.reseed(); this.ordnung.reseed(); this.recht.reseed(); this.sagen.reseed(); for (const m of [this.fluss, this.fuersorge, this.obst, this.meister, this.buehne, this.kloster, this.wahl, this.wasser, this.kueche, this.wild]) m.reseed(); // their own dice follow the seed of this world
+    for (const m of [this.jugend, this.bitten, this.stadtleben, this.krieg, this.tiere, this.alltag, this.hafen, this.schacht, this.kredit, this.druck, this.tochter, this.fremde, this.rivale, this.grosswerk, this.denker, this.heiler, this.nacht, this.gefaehrten, this.grabung, this.messe, this.erfinder, this.heilige, this.wasserbau, this.wache, this.keller, this.post, this.winter, this.himmel, this.museum, this.therme, this.musik, this.mode, this.garten, this.eremit, this.raetsel, this.kaffee, this.akademie, this.wetterwarte, this.kutsche, this.alchemie, this.maler, this.maschine, this.richtfest, this.feuerwehr, this.falken, this.eisenbahn, this.gaslicht, this.theater, this.kasse, this.telegraf, this.photo, this.ballspiel, this.hotel, this.zirkus, this.ausflug, this.imker, this.nachtmarkt, this.rad, this.zoo, this.strom, this.pilze, this.kaeserei, this.spielzeug, this.telefon, this.kino, this.tram, this.handwerk, this.lauben, this.flohmarkt, this.barbier, this.radio, this.auto, this.tischler, this.badestelle, this.eiskeller, this.zeltlager, this.zahn, this.flieger]) m.reseed();
+    const w = generateWorld(this.seed, this.anfang.start.land);
     this.map = w.map;
     this.buildings = w.buildings;
     this.land.load(); // [Land] grow the board to the full world (old tiles keep their coordinates)
@@ -243,8 +477,10 @@ export class Sim {
     this.indexWorld();
     this.populate();
     this.wohnen.load(); // [Housing] tiers + looks for the new houses
+    this.freizeit.found(); // [Playground]
     this.lastDay = Math.floor(this.T / MINUTES_PER_DAY);
     this.addChron("event", T.wakes(SEASON_LABEL.spring, this.living().length), []);
+    this.anfang.found(); // [Beginnings]
   }
 
   indexWorld() {
@@ -282,18 +518,26 @@ export class Sim {
   walkable(i: number) { return !this.blocked[i] && this.map.terrain[i] !== "water"; }
   walkCost = (i: number) => {
     if (this.blocked[i]) return Infinity;
+    const wade = this.wasserbau?.wade(i) ?? 0; if (wade) return wade; // [Water works] through the canal
     switch (this.map.terrain[i]) {
-      case "water": return Infinity;
+      case "water": return this.fluss.onFerry(i) ? 2.5 : Infinity; // [River] the rope ferry
       case "road": case "plaza": return 1;
       case "field": return 1.6;
-      case "forest": return 2.1;
+      case "forest": return 2.1 - this.pfade.level(i) * 0.25;
       case "rock": return 2.6;
-      default: return 1.35;
+      default: return 1.35 - this.pfade.level(i) * 0.1; // [Paths] people like to take a path
     }
   };
+  /** [Paths] */
+  pathStory() { return T.paths; }
   speedAt(x: number, y: number) {
     const t = this.map.terrain[Math.floor(y) * this.map.width + Math.floor(x)];
-    return t === "road" || t === "plaza" ? 1 * this.entw.mult("weg") /* [Development] stone roads */ : t === "forest" ? 0.65 : t === "rock" ? 0.55 : 0.85;
+    if (t === "water") return 0.45; // [River] on the ferry
+    if (t === "plaza") return this.entw.mult("weg"); // always paved
+    if (t === "road" && this.dorf.onGravel(Math.floor(y) * this.map.width + Math.floor(x))) return this.entw.mult("weg") * Math.max(0.95, this.entw.mudFactor(true)) * 1.06; // [Village life] gravel to a village
+    if (t === "road") return this.entw.mult("weg") * this.entw.mudFactor(true); // [Development] gravel & stone roads, mud
+    const l = this.pfade.level(Math.floor(y) * this.map.width + Math.floor(x)); // [Paths] trodden ground carries better
+    return t === "forest" ? 0.65 + l * 0.08 : t === "rock" ? 0.55 : (0.85 + l * 0.04) * this.entw.mudFactor(false);
   }
 
   newId() { return `a${this.nextAgentId++}`; }
@@ -313,8 +557,12 @@ export class Sim {
       carpenter: ["#8a6a3a", "#6a5a3a"], brickmaker: ["#9a4a32", "#8a5a42"], limeburner: ["#d8d4c8", "#bdb8aa"], glassmaker: ["#3a6a7a", "#4a5a6a"], // [Economy]
       pilgrim: ["#e6e0d2"], peddler: ["#5a1a1e"], // [Angel/Demon]
       tanner: ["#6a4a2a", "#7a5a3a"], // [Development]
+      forester: ["#3f6e4a", "#4a5f34"], // [Forest]
+      explorer: ["#9a6a2e", "#7a5a34", "#a8763a"], // [Explorer]
+      shepherd: ["#b8a888", "#a09070", "#8a7a5e"], // [Herds]
+      potter: ["#a8705a", "#8a6a5a"], monk: ["#4a3a2e", "#54443a"], brewer: ["#8a5a2a", "#a87838"], bather: ["#7aa0a8", "#a8c4c8"], // [Craft] [Monastery] [Table] [Water]
     };
-    const hats: Partial<Record<Job, string>> = { farmer: "#d8c07a", woodcutter: "#5a3d2b", baker: "#ffffff", miller: "#ffffff", merchant: "#2e2a40", hunter: "#3f5a2a", watchman: "#1f2430", healer: "#7a9a5a", weaver: "#c9a0b8" /* [Life] */, charcoaler: "#2a2622", miner: "#6a5a40" /* [Smithy] */, carpenter: "#6a4a2a", brickmaker: "#7a3a2a", limeburner: "#e8e4d8" /* [Economy] */ };
+    const hats: Partial<Record<Job, string>> = { farmer: "#d8c07a", woodcutter: "#5a3d2b", forester: "#2f5234", explorer: "#6b4526", shepherd: "#c8b070", baker: "#ffffff", miller: "#ffffff", merchant: "#2e2a40", hunter: "#3f5a2a", watchman: "#1f2430", healer: "#7a9a5a", weaver: "#c9a0b8" /* [Life] */, charcoaler: "#2a2622", miner: "#6a5a40" /* [Smithy] */, carpenter: "#6a4a2a", brickmaker: "#7a3a2a", limeburner: "#e8e4d8" /* [Economy] */ };
     const skin = parents.length ? r.pick(parents).info.look.skin : r.weighted(skins, (s) => (s === "#b9845c" ? 0.3 : 1));
     const hair = job === "elder" ? r.pick(["#c8c8c8", "#a9a9a9", "#e0ddd5"]) : parents.length && r.chance(0.8) ? r.pick(parents).info.look.hair : r.pick(hairs);
     const look: AgentInfo["look"] = {
@@ -403,7 +651,7 @@ export class Sim {
   workplaceFor(job: Job, a?: Agent): string | undefined {
     const kind: Partial<Record<Job, BuildingKind>> = {
       farmer: "farm", woodcutter: "woodcutter", miller: "mill", baker: "bakery", smith: "smithy", priest: "church",
-      innkeeper: "tavern", merchant: "market", teacher: "school", scholar: "school", child: "school",
+      innkeeper: "tavern", merchant: "market", teacher: "school", scholar: "school", child: "school", explorer: "school", shepherd: "farm",
     };
     const lw = this.life.workplaceFor(job, a); if (lw) return lw; // [Life] new trades
     const ew = this.economy.workplaceFor(job, a); if (ew) return ew; // [Economy] carpenter, brickmaker, lime burner, glassmaker
@@ -527,6 +775,7 @@ export class Sim {
     this.setRel(m, f, Math.max(m.rel[f.info.id] ?? 0, this.rng.range(0.45, 0.95)));
     this.setRel(f, m, Math.max(f.rel[m.info.id] ?? 0, this.rng.range(0.45, 0.95)));
     this.naehe.onMarry(m, f); // [Romance] courtships end, jilted sweethearts
+    this.photo?.wedding(m, f); // [Photographer]
     if (announce) {
       this.addChron("festival", T.wedding(m.info.name, f.info.name), [m.info.id, f.info.id]);
       this.setEmotion(m, "love", 0.9); this.setEmotion(f, "love", 0.9);
@@ -609,6 +858,7 @@ export class Sim {
   mutual(a: Agent, b: Agent) { return ((a.rel[b.info.id] ?? 0) + (b.rel[a.info.id] ?? 0)) / 2; }
   pair(a: Agent, b: Agent) { return [a.info.id, b.info.id].sort().join("+"); }
 
+  /** serious quarrels from dialogues today */ private rows = 0; private rowDay = -1;
   /** effects of an LLM dialogue's outcome (tagged by the LLM, strength from JEV "persuade") */
   dialogueOutcome(a: Agent, b: Agent, s: Script) {
     const bk = ({ faith: "Glaube", food: "Teilen", stranger: "Fremde", discovery: "Neues", work: "Obrigkeit" } as Partial<Record<Topic, string>>)[s.topic];
@@ -623,14 +873,18 @@ export class Sim {
         this.story(`einig:${this.pair(a, b)}:${bk}`, 15, "misc", T.agreed(a.info.name, b.info.name, this.placeOf(a), about), [a.info.id, b.info.id]);
       }
     } else if (s.outcome === "streit") {
-      this.setRel(a, b, (a.rel[b.info.id] ?? 0) - 0.08); this.setRel(b, a, (b.rel[a.info.id] ?? 0) - 0.08);
+      // [Pacing] The language model likes to let conversations end in a quarrel. Between people who get on it is a tiff that is forgotten
+      // tomorrow, and only so many quarrels a day are serious; otherwise a whole village ends up in feuds and before the court.
+      const day = this.dayAbs(); if (this.rowDay !== day) { this.rowDay = day; this.rows = 0; }
+      const sore = this.mutual(a, b) < -0.15 || (!!bk && Math.abs(a.beliefs[bk]! - b.beliefs[bk]!) > 0.9), serious = sore && this.rows < Math.max(1, Math.round(this.living().length / 50)), hurt = serious ? 0.08 : 0.02; if (serious) this.rows++;
+      this.setRel(a, b, (a.rel[b.info.id] ?? 0) - hurt); this.setRel(b, a, (b.rel[a.info.id] ?? 0) - hurt);
       if (bk) { // arguments polarise a little
         const d = Math.sign(b.beliefs[bk]! - a.beliefs[bk]!) * 0.02;
         b.beliefs[bk] = clamp(b.beliefs[bk]! + d, -1, 1);
       }
       this.setEmotion(a, "anger", 0.4); this.setEmotion(b, "anger", 0.4);
-      this.drama.onDispute(a, b, 1, bk ? T.disputeWhy(T.belief[bk]!) : undefined); // drama: grudge / feud
-      this.story(`disput:${this.pair(a, b)}:${bk ?? s.topic}`, 12, "conflict", T.quarrel(a.info.name, b.info.name, this.placeOf(a), about), [a.info.id, b.info.id]);
+      if (serious) this.drama.onDispute(a, b, 0.5, bk ? T.disputeWhy(T.belief[bk]!) : undefined); // drama: grudge / feud
+      this.story(`disput:${this.pair(a, b)}:${bk ?? s.topic}`, 12, "conflict", this.chronist.say("argue", C.argue(a.info.name, b.info.name, this.placeOf(a), about)), [a.info.id, b.info.id]);
     } else if (s.outcome === "trost") {
       this.setRel(b, a, (b.rel[a.info.id] ?? 0) + 0.06); this.setRel(a, b, (a.rel[b.info.id] ?? 0) + 0.06);
       const sad = a.mournUntil > this.T || NEG.includes(a.emotion) ? a : b, other = sad === a ? b : a;
@@ -659,13 +913,13 @@ export class Sim {
     const b = t.enter ? this.bById.get(t.enter) : undefined;
     if (t.kind === "pray" && a.needs.faith > 0.6 && a.info.job !== "priest" && r.chance(0.5)) {
       const pr = this.priests[0];
-      this.story(`rat:${a.info.id}`, 6, "misc", T.seeksCounsel(name, pr?.info.name), [a.info.id, ...(pr ? [pr.info.id] : [])]);
+      this.story(`rat:${a.info.id}`, 6, "misc", this.chronist.say("counsel", C.counsel(name, pr?.info.name)), [a.info.id, ...(pr ? [pr.info.id] : [])]);
     } else if (t.kind === "drink" && t.worry && r.chance(0.5)) {
       this.story(`sorgen:${a.info.id}`, 8, "misc", T.drownsSorrows(name, f), [a.info.id]);
     }
     if (b?.kind === "tavern") {
       const n = this.insideCount(b.id);
-      if (n >= 6) this.story("gasthaus", 1, "festival", T.fullInn(b.name, n), [a.info.id]);
+      if (n >= 6) this.story("gasthaus", 1, "festival", this.chronist.say("inn", C.inn(b.name, n)), [a.info.id]);
     }
     if (b?.kind === "church" && this.isSunday()) {
       const n = this.insideCount(b.id);
@@ -689,7 +943,7 @@ export class Sim {
       if (a.mood < -0.55 && r.chance(0.3))
         this.story(`truebsal:${a.info.id}`, 12, "misc", T.downcast(a.info.name), [a.info.id]);
       else if (a.mood > 0.75 && r.chance(0.12))
-        this.story(`froh:${a.info.id}`, 20, "misc", T.happy(a.info.name), [a.info.id]);
+        this.story(`froh:${a.info.id}`, 20, "misc", this.chronist.say("happy", C.happy(a.info.name)), [a.info.id]);
       else if (a.shown !== a.emotion && NEG.includes(a.emotion) && a.intensity > 0.45 && r.chance(0.25))
         this.story(`maske:${a.info.id}`, 20, "misc", T.masked(a.info.name, EMOTION_LABEL[a.shown], EMOTION_LABEL[a.emotion], f), [a.info.id], 0);
     }
@@ -702,6 +956,7 @@ export class Sim {
     const e = { id: this.nextChron++, year: t.year, day: t.day, text, agentIds, kind };
     this.chronicle.push(e);
     if (this.chronicle.length > 600) this.chronicle.shift();
+    this.familie.note(e); // [Family] life stories
     this.outbox.push({ type: "chronicle", entry: { year: e.year, day: e.day, text, agentIds, kind } });
     // who knows about it? the involved, their households, and nearby witnesses
     const involved = agentIds.map((id) => this.agents.get(id)).filter(Boolean) as Agent[];
@@ -744,6 +999,10 @@ export class Sim {
   mkTask(t: Task): Task { return t; }
 
   assign(a: Agent, t: Task) {
+    if (a.inside === AWAY && t.enter !== AWAY) return; // [Horses] not on the map: nobody can call them
+    if (this.recht.held(a, t)) return; // [Law] in the cells
+    if (t.kind !== "verschuettet" && this.schacht.held(a.info.id)) return; // [Deep mine] cut off below
+    if (a.inside === BOAT && a.task?.kind === "boot" && a.task.until !== undefined && this.T < a.task.until && a.alive) return; // [River] out on the water
     a.task = t;
     a.path = []; a.pathIdx = 0;
     if (a.convId !== undefined && t.kind !== "talk") this.endConv(a.convId);
@@ -790,15 +1049,19 @@ export class Sim {
     t.until = this.T + t.duration;
     if (t.enter) {
       const b = this.bById.get(t.enter);
+      if (t.enter === AWAY) a.inside = AWAY; // [Horses]
+      if (t.enter === BOAT) { a.inside = BOAT; this.fluss.board(a); } // [River]
       if (b) { a.inside = b.id; a.x = b.door.x + 0.5; a.y = b.door.y + 0.5; a.facing = "n"; }
     }
-    if (t.wander) t.wander.next = this.T + this.rng.range(2, 10);
+    if (t.wander) t.wander.next = this.T + (t.wander.ring === undefined ? this.rng.range(2, 10) : 0);
+    this.alltag.began(a); // [A day in a life]
     this.arrivalStory(a, t);
   }
 
   /** move along path; returns true when path finished */
   move(a: Agent, dt: number): boolean {
-    let dist = WALK_SPEED * dt * this.speedAt(a.x, a.y) * this.ageSpeed(a);
+    if (this.tram.carry(a)) return false; // [Tram] waits at the stop or sits in the car
+    let dist = WALK_SPEED * dt * this.speedAt(a.x, a.y) * this.ageSpeed(a) * this.rad.speed(a);
     while (dist > 0 && a.pathIdx < a.path.length) {
       const p = a.path[a.pathIdx]!;
       const dx = p.x - a.x, dy = p.y - a.y;
@@ -807,6 +1070,7 @@ export class Sim {
       if (d <= dist) { a.x = p.x; a.y = p.y; dist -= d; a.pathIdx++; }
       else { a.x += (dx / d) * dist; a.y += (dy / d) * dist; dist = 0; }
     }
+    if (a.phase === "walk") this.pfade.tread(a); // [Paths] only real ways count, not pottering about at the workplace
     a.moving = a.pathIdx < a.path.length;
     return !a.moving;
   }
@@ -832,6 +1096,13 @@ export class Sim {
     const sleepAt = 21.5 + a.chrono * 0.75 + t.sociability * 0.5;
     const minutesUntil = (hour: number) => { let d = (hour - h) * 60; if (d <= 0) d += MINUTES_PER_DAY; return d; };
 
+    if (this.recht.preDecide(a)) return; // [Law] in the cells
+    if (this.jugend.preDecide(a)) return; // [Youth] on the road, run away
+    if (this.hafen.preDecide(a)) return; // [Harbour] at sea
+    if (this.kutsche.preDecide(a)) return; // [Coach] on a journey
+    if (this.gaslicht.preDecide(a)) return; // [Gas light] in the basket of the balloon
+    if (this.schacht.preDecide(a)) return; // [Deep mine] trapped, or digging for them
+    if (this.pferde.preDecide(a)) return; // [Horses] travellers
     // babies and toddlers stay home
     if (age < 3) {
       const night = h >= 20 || h < 7;
@@ -847,14 +1118,30 @@ export class Sim {
       return this.assign(a, inside(shelter, "idle", Math.max(10, this.stormUntil - this.T), T.i.stormWalk, T.i.stormDo(shelter.name), { kind: "shelter", noTalk: true }));
     }
 
+    if (this.krank.preDecide(a)) return; // [Illness] the sick stay in bed
+    if (this.eremit.preDecide(a)) return; // [Hermit] alone on the mountain, lost in the fog, digging after an avalanche
+    if (this.himmel.gaze(a)) return; // [Sky] the sun goes dark
+    if (this.heiler.preDecide(a)) return; // [Medicine] a broken leg
     if (this.life.preDecide(a)) return; // [Life] feasts, festivals, night watch
+    if (this.denker.preDecide(a)) return; // [School of thought] lectures
+    if (this.erfinder.preWork(a)) return; // [Inventors] an hour at the workbench
+    if (this.messe.visit(a)) return; // [Great fair]
+    if (this.richtfest.lend(a)) return; // [Raising] the neighbours raise a frame, and eat afterwards
+    if (this.wache.build(a)) return; // [Watch room] the building site by the well
     if (this.smithy.preDecide(a)) return; // [Smithy] night watch at the burning charcoal stack
+    if (this.zeltlager.day(a)) return; // [Children's camp] four days outside
     if (this.seelen.preDecide(a)) return; // [Angel/Demon] the peddler avoids the Sunday service
     if (this.gilden.preDecide(a)) return; // [Guilds] cellar meeting, Collegium session, guild evening
+    if (this.buehne.evening(a)) return; // [Stage] a play on the square
+    if (this.denker.evening(a)) return; // [School of thought] a debate on the square
+    if (this.nacht.evening(a)) return; // [After dark] the secret circle
+    if (this.himmel.evening(a)) return; // [Sky] shooting stars and comets
+    if (this.wahl.square(a)) return; // [Election] speeches and the vote
     if (this.naehe.preDecide(a)) return; // [Romance] off to a date with the sweetheart / secret lover
 
     // sleep
     const night = h >= sleepAt || h < wake;
+    if (night && this.zeltlager.night(a, minutesUntil(wake))) return; // [Children's camp] in a tent
     if (night || n.energy < 0.12) {
       return this.assign(a, inside(home, "sleeping", night ? minutesUntil(wake) : 120, T.i.goSleep, T.i.sleep, { kind: "sleep", noTalk: true }));
     }
@@ -879,7 +1166,7 @@ export class Sim {
       const tavern = byKind("tavern");
       const lunch = (h > 11 && h < 14) || (h > 18 && h < 20.5);
       if (tavern && lunch && age >= 16 && a.coins >= 2 && r.chance(t.sociability * 0.6)) {
-        return this.assign(a, inside(tavern, "eating", r.range(35, 60), T.i.eatInnWalk, T.i.eatInnDo, { kind: "eat", onDone: (x) => { x.coins -= 2; this.eat(x); } }));
+        return this.assign(a, inside(tavern, "eating", r.range(35, 60), T.i.eatInnWalk, T.i.eatInnDo, { kind: "eat", onDone: (x) => { this.pay(x, 2); this.eat(x); } }));
       }
       return this.assign(a, inside(home, "eating", r.range(20, 40), T.i.eatHomeWalk, T.i.eatHomeDo, { kind: "eat", onDone: (x) => this.eat(x) }));
     }
@@ -888,8 +1175,8 @@ export class Sim {
     const church = byKind("church");
     if (church && n.faith > 0.65 && a.info.job !== "priest") {
       if (this.ai?.faith(a)) return;
-      const toTavern = a.beliefs.Glaube! < -0.3 && byKind("tavern");
-      if (toTavern) return this.assign(a, inside(byKind("tavern")!, "drinking", r.range(40, 90), T.i.distractWalk, T.i.drownRule(a.info.sex === "f"), { kind: "drink", worry: true, onDone: (x) => { x.needs.faith = clamp(x.needs.faith - 0.25); x.coins -= 1; } }));
+      const toTavern = a.beliefs.Glaube! < -0.3 && this.mayDrink(a) && byKind("tavern");
+      if (toTavern) return this.assign(a, inside(byKind("tavern")!, "drinking", r.range(40, 90), T.i.distractWalk, T.i.drownRule(a.info.sex === "f"), { kind: "drink", worry: true, onDone: (x) => { x.needs.faith = clamp(x.needs.faith - 0.25); this.pay(x, 1); } }));
       return this.assign(a, inside(church, "praying", r.range(40, 80), T.i.counselWalk, T.i.prayDo, { kind: "pray" }));
     }
     // Sunday service
@@ -897,16 +1184,25 @@ export class Sim {
       return this.assign(a, inside(church, "praying", Math.max(20, (11 - h) * 60), T.i.sundayWalk, T.i.sundayDo, { kind: "pray" }));
     }
 
+    if (this.kloster.preWork(a)) return; // [Monastery] their own day
+    if (this.wasser.preWork(a)) return; // [Water] fetching water, cleaning day
+    if (this.fluss.preWork(a)) return; // [River] fishing from the boats
+    if (this.ausflug.go(a)) return; // [School trips] the class is out
+    if (this.pilze.go(a)) return; // [Mushrooms] into the woods with a basket
+    if (this.flohmarkt.free(a) && this.flohmarkt.freeTime(a)) return; // [Flea market] whoever has a stall takes the morning off
     if (this.entw.preWork(a)) return; // [Development] young apprentices at school in the morning, communal work, visiting scholars
     // work / school
     const job = a.info.job;
     const workday = !this.isSunday();
     const workPlace = a.workId ? this.bById.get(a.workId) : undefined;
+    if (this.zahn.duty(a)) return; // [Dentist] works by day, and whoever has a toothache may leave work
     if (job === "child") {
       const school = byKind("school");
       if (school && workday && age >= 6 && h >= 7.8 && h < 13) {
         return this.assign(a, inside(school, "learning", Math.max(15, (13 - h) * 60), T.i.schoolWalk, T.i.schoolDo, { kind: "school" }));
       }
+      if (this.eiskeller.freeTime(a) || this.flieger.freeTime(a) || this.badestelle.freeTime(a)) return; // [Ice house] [Flying machine] [Swimming hole]
+      if (this.jugend.freeTime(a)) return; // [Youth] dares, chores
       if (this.freizeit.childPlay(a)) return; // [Leisure] tag, hide-and-seek, marbles
       const play = near(home.door, 5, [...this.tiles.plaza, ...this.tiles.meadow, ...this.tiles.river].concat(this.neighbourTiles(home.door, 3)));
       if (r.chance(0.3 + t.curiosity * 0.4)) return this.assign(a, outside(play.length ? play : this.tiles.plaza, "idle", r.range(30, 80), T.i.playWalk, T.i.playDo, { kind: "play" }));
@@ -920,6 +1216,64 @@ export class Sim {
     }
 
     // free time: maybe test a hunch / practise a conviction (knowledge as a process)
+    if (this.bitten.freeTime(a)) return; // [Petitions] asks for a sign
+    if (this.krieg.freeTime(a)) return; // [War] militia drill
+    if (this.druck.freeTime(a)) return; // [Printing] reads
+    if (this.stadtleben.freeTime(a)) return; // [Town] market day, evening strolls
+    if (this.wasserbau.freeTime(a)) return; // [Water works] the broken bank, the silted canal
+    if (this.fuersorge.freeTime(a)) return; // [Care] look in on an old person
+    if (this.erfinder.freeTime(a)) return; // [Inventors] at the workbench, kites
+    if (this.keller.freeTime(a)) return; // [Cellars] grape harvest
+    if (this.winter.freeTime(a)) return; // [Winter] snow, ice, winter market
+    if (this.post.freeTime(a)) return; // [Post] a letter
+    if (this.museum.freeTime(a)) return; // [Museum] a visit
+    if (this.therme.freeTime(a)) return; // [Hot springs] a warm bath
+    if (this.musik.freeTime(a)) return; // [Band] rehearsal
+    if (this.raetsel.freeTime(a)) return; // [Riddles] questions from door to door
+    if (this.mode.freeTime(a)) return; // [Fashion] dye plants, vats, needle
+    if (this.garten.freeTime(a)) return; // [Gardens] an hour in the garden
+    if (this.eremit.freeTime(a)) return; // [Hermit] up the mountain for advice
+    if (this.kaffee.freeTime(a)) return; // [Coffee] a cup and a game
+    if (this.akademie.freeTime(a)) return; // [Academy] an hour in the lecture hall
+    if (this.wetterwarte.freeTime(a)) return; // [Weather house] instruments, questions about tomorrow
+    if (this.kutsche.freeTime(a)) return; // [Coach] looks at the horses
+    if (this.alchemie.freeTime(a)) return; // [Alchemy] at the still, watching the fireworks
+    if (this.maler.freeTime(a)) return; // [Studio] paints, sits, looks
+    if (this.maschine.freeTime(a)) return; // [Steam] at the boiler, in front of the window
+    if (this.feuerwehr.freeTime(a)) return; // [Fire crew] Sunday drill
+    if (this.falken.freeTime(a)) return; // [Working animals] at the loft, out with the falcon
+    if (this.eisenbahn.freeTime(a)) return; // [Railway] lays rails, takes the train
+    if (this.ballspiel.freeTime(a)) return; // [Ball club] trains, plays, shouts advice
+    if (this.ausflug.freeTime(a)) return; // [School trips] looks for the missing child
+    if (this.zirkus.freeTime(a)) return; // [Circus] under the big top
+    if (this.nachtmarkt.freeTime(a)) return; // [Night market] under the lanterns
+    if (this.rad.freeTime(a)) return; // [Bicycles] the race, a ride
+    if (this.zoo.freeTime(a)) return; // [Little zoo] feeding time
+    if (this.imker.freeTime(a)) return; // [Beekeeper] at the hives, after a swarm
+    if (this.strom.freeTime(a)) return; // [Electric light] at the switchboard, under the lamps
+    if (this.pilze.freeTime(a)) return; // [Mushrooms] soup on the square
+    if (this.spielzeug.freeTime(a)) return; // [Toys] the puppet stage
+    if (this.kino.freeTime(a)) return; // [Moving pictures] at the crank, in the audience
+    if (this.kaeserei.freeTime(a)) return; // [Dairy] in the cellar, tasting
+    if (this.telefon.freeTime(a)) return; // [Telephone] at the exchange, a call
+    if (this.tram.freeTime(a)) return; // [Tram] in the depot, laying rails
+    if (this.radio.freeTime(a)) return; // [Radio] at the microphone, at home for the serial, in the street
+    if (this.auto.freeTime(a)) return; // [Motor car] under the car, at the pond
+    if (this.flieger.freeTime(a)) return; // [Flying machine] builds, or looks up
+    if (this.eiskeller.freeTime(a)) return; // [Ice house] saws ice, eats ice
+    if (this.badestelle.freeTime(a)) return; // [Swimming hole]
+    if (this.flohmarkt.freeTime(a)) return; // [Flea market]
+    if (this.barbier.freeTime(a)) return; // [Barber]
+    if (this.lauben.freeTime(a)) return; // [Allotments]
+    if (this.gaslicht.freeTime(a)) return; // [Gas light] looks up at the balloon, strolls under the lamps
+    if (this.theater.freeTime(a)) return; // [Theatre] rehearses, plays, sits in the third row
+    if (this.kasse.freeTime(a)) return; // [Mutual fund] collects, waits for the pension
+    if (this.telegraf.freeTime(a)) return; // [Telegraph] poles, the key, a move at chess
+    if (this.photo.freeTime(a)) return; // [Photographer] holds still
+    if (this.hotel.freeTime(a)) return; // [Grand hotel] tea, trunks
+    if (this.grabung.freeTime(a)) return; // [Beneath] digging
+    if (this.gefaehrten.freeTime(a)) return; // [Companions] a round with the dog
+    if (this.heilige.freeTime(a)) return; // [Saints] a candle at the shrine
     if (this.figures.decide(a)) return; // [Figures] everyday role of a special figure
     if (this.know.maybeTest(a)) return;
     // the AI (JEV) may choose; otherwise rules
@@ -928,6 +1282,12 @@ export class Sim {
     if (this.wesen.freeTime(a)) return; // [Being] pray / build at the altar
     if (this.wohnen.freeTime(a)) return; // [Housing] lend a hand at a construction site
     if (this.life.freeTime(a)) return; // [Life] a step towards a life goal
+    if (this.obst.freeTime(a)) return; // [Craft] fruit picking
+    if (this.wasser.freeTime(a)) return; // [Water] laundry, bathhouse
+    if (this.kueche.freeTime(a)) return; // [Table] beehives
+    if (this.jahr.freeTime(a)) return; // [Seasons] firewood, supplies
+    if (this.dorf.freeTime(a)) return; // [Village life] skittles match
+    if (this.weiler.freeTime(a)) return; // [Villages] build together
     if (this.land.freeTime(a)) return; // [Land] gathering / fishing trips
     if (this.freizeit.freeTime(a)) return; // [Leisure] varied leisure (skittles, dancing, storytelling evenings, …)
     if (this.ai?.leisure(a)) return;
@@ -943,7 +1303,7 @@ export class Sim {
       const dest = tiles.length ? r.pick(tiles) : this.nearestWalkable(Math.floor(a.x), Math.floor(a.y));
       return { kind: extra.kind ?? activity, activity, duration, intentWalk, intentDo, dest, wander: { tiles: tiles.length ? tiles : [dest], next: 0 }, ...extra };
     };
-    const byKind = (k: BuildingKind) => this.buildings.find((b) => b.kind === k);
+    const byKind = (k: BuildingKind) => this.weiler.near(a, k) /* [Villages] their own chapel, market, well */ ?? this.buildings.find((b) => b.kind === k);
     const home = this.bById.get(a.info.homeId) ?? this.buildings.find((b) => b.kind === "tavern")!;
     return { inside, outside, byKind, home };
   }
@@ -991,8 +1351,8 @@ export class Sim {
       const pool = this.land.explorePool(a) /* [Land] to the edge of the known land */ ?? r.weighted([this.tiles.forest, this.tiles.river, this.tiles.hills, this.tiles.meadow], (l) => l.length ? 1 : 0);
       return this.assign(a, outside(pool.length ? pool.slice() : this.tiles.meadow, "exploring", r.range(40, 100), T.i.exploreWalk, T.i.exploreDo, { kind: "explore", onDone: (x) => this.tryDiscover(x) }));
     };
-    const tavernTask = () => this.assign(a, inside(tavern!, "drinking", r.range(50, 140), T.i.innWalk, T.i.innDo, { kind: "drink", onDone: (x) => { x.coins -= 1; x.needs.social = clamp(x.needs.social - 0.4); } }));
-    const plazaTask = () => this.assign(a, outside(this.tiles.plaza, "idle", r.range(25, 70), T.i.plazaWalk, T.i.plazaDo, { kind: "plaza" }));
+    const tavernTask = () => this.assign(a, inside(tavern!, "drinking", r.range(50, 140), T.i.innWalk, T.i.innDo, { kind: "drink", onDone: (x) => { this.kueche.meal(x) /* [Table] */; this.pay(x, 1); x.needs.social = clamp(x.needs.social - 0.4); } }));
+    const plazaTask = () => this.assign(a, outside((r.chance(0.7) ? this.weiler.green(a) : undefined) /* [Villages] around their own well */ ?? this.tiles.plaza, "idle", r.range(25, 70), T.i.plazaWalk, T.i.plazaDo, { kind: "plaza" }));
     const visitTask = (friend: Agent) => {
       const fh = this.bById.get(friend.info.homeId);
       if (!fh) return false;
@@ -1038,14 +1398,19 @@ export class Sim {
     return homeTask();
   }
 
+  /** old enough for the inn and able to pay for a jug */
+  mayDrink(a: Agent) { return this.age(a) >= 16 && a.coins >= 1; }
+  /** pay up to `n` coins; nobody's purse goes below zero */
+  pay(a: Agent, n: number) { a.coins = Math.max(0, a.coins - n); }
+
   /** restless conscience: AI choice (church / tavern / friend / home) or rules */
   faithChoice(a: Agent, choice?: string, friendId?: string) {
     const r = this.rng;
     const { inside, outside, byKind, home } = this.taskHelpers(a);
     const church = byKind("church"), tavern = byKind("tavern");
     const f = a.info.sex === "f";
-    if (choice === "tavern" && tavern)
-      return this.assign(a, inside(tavern, "drinking", r.range(40, 90), T.i.distractWalk, T.i.drown(f), { kind: "drink", worry: true, onDone: (x) => { x.needs.faith = clamp(x.needs.faith - 0.25); x.coins -= 1; } }));
+    if (choice === "tavern" && tavern && this.mayDrink(a))
+      return this.assign(a, inside(tavern, "drinking", r.range(40, 90), T.i.distractWalk, T.i.drown(f), { kind: "drink", worry: true, onDone: (x) => { x.needs.faith = clamp(x.needs.faith - 0.25); this.pay(x, 1); } }));
     if (choice === "home")
       return this.assign(a, inside(home, "idle", r.range(40, 90), T.i.broodWalk, T.i.broodDo, { kind: "brood", onDone: (x) => { x.needs.faith = clamp(x.needs.faith - 0.15); } }));
     if (choice === "friend" && friendId) {
@@ -1056,8 +1421,8 @@ export class Sim {
     if (choice === "church" && church)
       return this.assign(a, inside(church, "praying", r.range(40, 80), T.i.counselWalk, T.i.prayDo, { kind: "pray" }));
     // rules
-    const toTavern = a.beliefs.Glaube! < -0.3 && tavern;
-    if (toTavern) return this.assign(a, inside(tavern!, "drinking", r.range(40, 90), T.i.distractWalk, T.i.drownRule(f), { kind: "drink", worry: true, onDone: (x) => { x.needs.faith = clamp(x.needs.faith - 0.25); x.coins -= 1; } }));
+    const toTavern = a.beliefs.Glaube! < -0.3 && this.mayDrink(a) && tavern;
+    if (toTavern) return this.assign(a, inside(tavern!, "drinking", r.range(40, 90), T.i.distractWalk, T.i.drownRule(f), { kind: "drink", worry: true, onDone: (x) => { x.needs.faith = clamp(x.needs.faith - 0.25); this.pay(x, 1); } }));
     return this.assign(a, inside(church!, "praying", r.range(40, 80), T.i.counselWalk, T.i.prayDo, { kind: "pray" }));
   }
 
@@ -1134,12 +1499,16 @@ export class Sim {
     const near = (c: Pt, rad: number, list: Pt[]) => list.filter((p) => Math.abs(p.x - c.x) <= rad && Math.abs(p.y - c.y) <= rad);
     const inside = (intentWalk: string, intentDo: string, activity: Activity = "working", extra: Partial<Task> = {}): Task =>
       ({ kind: "work", activity, duration: dur, intentWalk, intentDo, dest: wp.door, enter: wp.id, ...extra });
+    const pt = this.land.partyTask(a, dur); if (pt) return pt; // [Finds] out against a danger
+    const vt = this.weiler.workTask(a, dur); if (vt) return vt; // [Villages]
+    const he = this.herde.workTask(a, dur); if (he) return he; // [Herds] shepherds
     const ec = this.economy.workTask(a, wp, workEnd); if (ec) return ec; // [Economy] field cycle, mill, bakery, timber, workshops
     const ld = this.land.workTask(a, wp, workEnd); if (ld) return ld; // [Land] clearing, fishing, new fields, quarry
     const sm = this.smithy.workTask(a, wp, workEnd); if (sm) return sm; // [Smithy] charcoal burner, ore mine, forge, wood for the charcoal stack
+    const hw = this.handwerk.workTask(a) ?? this.tischler.workTask(a); if (hw) return hw; // [Homes] roofers, masons and carpenters with a customer, [Furniture] the joiner
     const wt = this.wohnen.workTask(a); if (wt) return wt; // [Housing] carpenters/woodcutters at construction sites
     const lt = this.life.workTask(a, wp, workEnd); if (lt) return lt; // [Life] new trades
-    const nt = this.entw.workTask(a, wp, workEnd); if (nt) return nt; // [Development] tanner
+    const nt = this.entw.workTask(a, wp, workEnd) ?? this.forst.workTask(a, wp, workEnd) ?? this.meister.workTask(a, wp, workEnd) /* [Craft] potter */ ?? this.kueche.workTask(a, wp, workEnd) /* [Table] brewer */ ?? this.wasser.workTask(a, wp, workEnd) /* [Water] bath keeper */; if (nt) return nt; // [Development] tanner, [Forest] forester
     switch (a.info.job) {
       case "farmer": {
         if (season === "winter" || r.chance(0.15)) return inside(T.i.farmWalk, T.i.farmDo);
@@ -1213,6 +1582,7 @@ export class Sim {
     const owner = this.agents.get(d.ownerId);
     const t = a.info.temperament;
     const r = this.rng;
+    if (d.returning && owner?.alive) return this.returnPurse(a, owner);
     // nonlinear conscience: sigmoid of (conscience − need − numbness); counselling nudges
     const need = clamp(1 - a.coins / 40) * 0.8 + a.needs.hunger * 0.6;
     const share = a.beliefs.Teilen! * 0.5;
@@ -1228,30 +1598,12 @@ export class Sim {
       d.aiP = undefined; // ask again after the counsel
       a.needs.faith = clamp(a.needs.faith + 0.3 * a.info.conscience);
       this.setEmotion(a, "fear", 0.5);
-      const toChurch = a.beliefs.Glaube! > -0.2 || !tavern;
+      const toChurch = a.beliefs.Glaube! > -0.2 || !tavern || this.age(a) < 16;
       const b = toChurch ? church! : tavern!;
       return this.assign(a, { kind: "counsel", activity: toChurch ? "praying" : "drinking", duration: r.range(30, 60), intentWalk: toChurch ? T.i.purseChurchWalk : T.i.purseTavernWalk, intentDo: toChurch ? T.i.purseChurchDo : T.i.purseTavernDo, dest: b.door, enter: b.id, carryWalk: "coins", noTalk: false });
     }
+    if (r.chance(pRight) && owner?.alive) { d.returning = true; return this.returnPurse(a, owner); }
     a.dilemma = undefined;
-    if (r.chance(pRight) && owner?.alive) {
-      const hb = this.bById.get(owner.info.homeId)!;
-      return this.assign(a, {
-        kind: "return_purse", activity: "talking", duration: 10, intentWalk: T.i.purseBackWalk(this.first(owner)), intentDo: T.i.purseBackDo(this.first(owner)),
-        dest: hb.door, carryWalk: "coins",
-        onDone: (x) => {
-          owner.coins += d.amount;
-          this.setRel(owner, x, (owner.rel[x.info.id] ?? 0) + 0.4);
-          this.setRel(x, owner, (x.rel[owner.info.id] ?? 0) + 0.2);
-          this.setEmotion(owner, "joy", 0.8); this.setEmotion(x, "joy", 0.6);
-          x.needs.faith = clamp(x.needs.faith - 0.3);
-          x.numbness = Math.max(0, x.numbness - 0.05);
-          this.remember(x, T.purseReturnedA(owner.info.name));
-          this.drama.addRep(x, 0.12); // drama: reputation
-          this.remember(owner, T.purseReturnedB(x.info.name));
-          this.addChron("event", T.purseReturnedChron(x.info.name, owner.info.name), [x.info.id, owner.info.id]);
-        },
-      });
-    }
     // keeps it
     a.coins += d.amount;
     a.numbness = clamp(a.numbness + 0.15);
@@ -1263,6 +1615,30 @@ export class Sim {
     if (owner) { this.setEmotion(owner, "sadness", 0.5); this.remember(owner, T.purseGone); }
     const home = this.bById.get(a.info.homeId)!;
     return this.assign(a, { kind: "hide", activity: "idle", duration: r.range(20, 40), intentWalk: T.i.hideWalk, intentDo: T.i.hideDo, dest: home.door, enter: home.id, carryWalk: "coins", noTalk: true });
+  }
+
+  /** walk to the owner's door and hand the purse over; the dilemma ends only then, so an interrupted walk is taken up again */
+  private returnPurse(a: Agent, owner: Agent) {
+    const d = a.dilemma!;
+    const hb = this.bById.get(owner.info.homeId)!;
+    return this.assign(a, {
+      kind: "return_purse", activity: "talking", duration: 10, intentWalk: T.i.purseBackWalk(this.first(owner)), intentDo: T.i.purseBackDo(this.first(owner)),
+      dest: hb.door, carryWalk: "coins", noTalk: true,
+      onDone: (x) => {
+        if (!owner.alive) return; // too late: the finder has to decide again
+        x.dilemma = undefined;
+        owner.coins += d.amount;
+        this.setRel(owner, x, (owner.rel[x.info.id] ?? 0) + 0.4);
+        this.setRel(x, owner, (x.rel[owner.info.id] ?? 0) + 0.2);
+        this.setEmotion(owner, "joy", 0.8); this.setEmotion(x, "joy", 0.6);
+        x.needs.faith = clamp(x.needs.faith - 0.3);
+        x.numbness = Math.max(0, x.numbness - 0.05);
+        this.remember(x, T.purseReturnedA(owner.info.name));
+        this.drama.addRep(x, 0.12); // drama: reputation
+        this.remember(owner, T.purseReturnedB(x.info.name));
+        this.addChron("event", T.purseReturnedChron(x.info.name, owner.info.name), [x.info.id, owner.info.id]);
+      },
+    });
   }
 
   priestBelief(b: Belief) {
@@ -1294,6 +1670,7 @@ export class Sim {
         if (working) p *= 0.3;
         if (this.naehe.partnered(a, b)) p *= 2.5; // [Romance] partners talk more
         if (aff < -0.4) p *= 0.3; // enemies avoid each other
+        if (aff < 0 && this.recht.apart(a, b)) p *= 0.05; // [Law] by order of the court
         if (this.rng.chance(Math.min(0.9, p * dtMin))) { this.startConv(a, b); break; }
       }
     }
@@ -1303,7 +1680,7 @@ export class Sim {
     const id = this.nextConv++;
     const r = this.rng;
     const conv: Conv = { id, a: a.info.id, b: b.info.id, turn: 0, nextAt: this.T, nextReal: 0, lines: 0, topic: "greeting", aff0: this.mutual(a, b) };
-    this.convs.set(id, conv);
+    this.convs.set(id, conv); this.alltag.met(a, b);
     const dur = r.range(4, 9) + (a.info.temperament.sociability + b.info.temperament.sociability) * 3;
     for (const [x, y] of [[a, b], [b, a]] as [Agent, Agent][]) {
       const prev = x.task;
@@ -1336,9 +1713,9 @@ export class Sim {
     if (ca?.alive && cb?.alive && c.aff0 !== undefined && c.lines >= 2) {
       const aff = this.mutual(ca, cb);
       if (aff >= 0.5 && c.aff0 < 0.5)
-        this.story(`freund:${this.pair(ca, cb)}`, 40, "misc", T.friends(ca.info.name, cb.info.name), [ca.info.id, cb.info.id]);
+        this.story(`freund:${this.pair(ca, cb)}`, 40, "misc", this.chronist.say("friends", C.friends(ca.info.name, cb.info.name)), [ca.info.id, cb.info.id]);
       else if (aff <= -0.3 && c.aff0 > -0.3 && (this.drama.onDispute(ca, cb, 0.7), true)) // drama: grudge
-        this.story(`zwist:${this.pair(ca, cb)}`, 15, "conflict", T.fellOut(ca.info.name, cb.info.name), [ca.info.id, cb.info.id]);
+        this.story(`zwist:${this.pair(ca, cb)}`, 15, "conflict", this.chronist.say("fellOut", C.fellOut(ca.info.name, cb.info.name, this.drama.feuds[this.pair(ca, cb)]?.why ?? this.chronist.cause(ca, cb))), [ca.info.id, cb.info.id]);
     }
     if (ca?.alive && cb?.alive && c.lines >= 2) this.naehe.onTalk(ca, cb); // [Romance] two people who like each other may fall in love
     for (const pid of [c.a, c.b]) {
@@ -1475,7 +1852,7 @@ export class Sim {
     const topicBelief: Partial<Record<Topic, Belief>> = { faith: "Glaube", food: "Teilen", stranger: "Fremde", discovery: "Neues", work: "Obrigkeit" };
     const bk = topicBelief[topic];
     if (bk && Math.abs(sp.beliefs[bk]! - li.beliefs[bk]!) > 0.9 && (sp.emotion === "anger" || perceived === "anger" || r.chance(0.12)) && (this.drama.onDispute(sp, li, 0.5, T.disputeWhy(T.belief[bk]!)), true)) // drama
-      this.story(`disput:${this.pair(sp, li)}:${bk}`, 12, "conflict", T.argue(sp.info.name, li.info.name, this.placeOf(sp), T.belief[bk]!), [sp.info.id, li.info.id]);
+      this.story(`disput:${this.pair(sp, li)}:${bk}`, 12, "conflict", this.chronist.say("argue", C.argue(sp.info.name, li.info.name, this.placeOf(sp), T.belief[bk]!)), [sp.info.id, li.info.id]);
     if (topic === "grief" && sp.mournFor && lt.sociability > 0.5 && aff > -0.1)
       this.story(`trost:${li.info.id}:${sp.info.id}`, 20, "misc", T.consoles(li.info.name, sp.info.name, sp.info.sex === "f", this.firstById(sp.mournFor)), [li.info.id, sp.info.id]);
     if (bk && aff > -0.2) {
@@ -1502,6 +1879,54 @@ export class Sim {
 
   expireSay(nowReal: number) { for (const a of this.agents.values()) if (a.say && a.say.untilReal < nowReal) a.say = undefined; }
 
+  /** a sleeper may dream: a memory, a small mood/faith/energy effect, and now and then a line in the chronicle */
+  dream(a: Agent) {
+    if (this.age(a) < 4) return; // babies dream too, but nobody remembers
+    const day = this.dayAbs();
+    if (a.dreamNight === day) return; // one roll per night
+    a.dreamNight = day;
+    const r = this.rng, n = a.needs, t = a.info.temperament;
+    if (!r.chance(DREAM_CHANCE * (this.age(a) < 12 ? 1.35 : this.age(a) > 65 ? 0.85 : 1))) return;
+    const female = a.info.sex === "f";
+    const dead = a.mournFor && a.mournUntil > this.T ? this.agents.get(a.mournFor) : undefined;
+    const spouse = a.spouse ? this.agents.get(a.spouse) : undefined;
+    const beloved = spouse?.alive ? spouse
+      : this.living().filter((x) => x !== a && this.age(x) >= 16 && (a.rel[x.info.id] ?? 0) > 0.45)
+          .sort((x, y) => (a.rel[y.info.id] ?? 0) - (a.rel[x.info.id] ?? 0))[0];
+    let text: string;
+    if (dead) {
+      text = T.dream.dead(this.first(dead), female);
+      a.mood = clamp(a.mood + 0.1, -1, 1);
+      this.setEmotion(a, "calm", 0.5);
+    } else if (n.hunger > 0.7 || t.anxiety > 0.65 || a.mood < -0.35) {
+      text = r.pick(T.dream.nightmare)(female);
+      a.mood = clamp(a.mood - 0.12, -1, 1);
+      n.energy = clamp(n.energy - 0.08);
+      this.setEmotion(a, "fear", 0.6);
+    } else if (a.beliefs.Glaube! > 0.55 && r.chance(0.35)) {
+      text = r.pick(T.dream.faith)(female);
+      n.faith = clamp(n.faith + 0.08);
+      this.setEmotion(a, "calm", 0.4);
+    } else if (beloved) {
+      text = T.dream.love(this.first(beloved), female);
+      a.mood = clamp(a.mood + 0.12, -1, 1);
+      this.setEmotion(a, "love", 0.5);
+    } else if (t.curiosity > 0.6 && r.chance(0.35)) {
+      text = r.pick(T.dream.vision)(female);
+      n.curiosity = clamp(n.curiosity + 0.12);
+      this.know.observe(a, 0.7); // [Knowledge] a dream may plant an idea
+    } else if (r.chance(0.5)) {
+      text = r.pick(T.dream.good)(female);
+      a.mood = clamp(a.mood + 0.08, -1, 1);
+      this.setEmotion(a, "joy", 0.4);
+    } else {
+      text = r.pick(T.dream.strange)(female);
+      n.curiosity = clamp(n.curiosity + 0.05);
+    }
+    this.remember(a, text);
+    this.story("traum", 1, "misc", T.dreamStory(this.first(a), text), [a.info.id], 0);
+  }
+
   lawCache = new Map<string, number>();
   priests: Agent[] = [];
 
@@ -1511,13 +1936,15 @@ export class Sim {
     const day = this.dayAbs();
     this.economy.step(dt); // [Economy] fold sim.food changes into goods, spoilage per good
     if (day !== this.lastDay) { this.lastDay = day; this.daily(); }
+    this.recht.step(); // [Law] who is in whose way
     this.drama.step(); // drama: timed events (council, fire, theft, …)
     this.figures.step(); // [Figures] inspirations of the special figures
     this.land.step(); // [Land] exploration reveals the fog, grain deliveries
     this.houses.step(); // [Houses] visible house work, festival garlands
     this.seelen.step(); // [Angel/Demon] overnight healings, night meeting at the well
-    this.transport.step(); this.naehe.step(); // [Transport] sites, carts; [Romance] couples, hearts
+    this.transport.step(); this.naehe.step(); this.krank.step(); // [Transport] sites, carts; [Romance] couples, hearts
     this.wesen.step(); // [Being] vigil + oracle hour, timed miracle effects
+    this.freizeit.step(); // [Leisure] whose turn it is at the skittle alley
     this.gilden.step(); // [Guilds] meetings, sessions, break-ins, contracts
     this.entw.step(); // [Development] new discoveries → unlocks, eras
     // [Economy] spoilage per good now in economy.step()
@@ -1533,12 +1960,12 @@ export class Sim {
         const t = a.task!;
         a.carrying = t.carryDo;
         if (t.wander && !a.inside) {
-          if (a.pathIdx < a.path.length) this.move(a, dt * 0.6);
+          if (a.pathIdx < a.path.length) this.move(a, t.wander.ring === undefined ? dt * 0.6 : dt);
           else {
             a.moving = false;
             if (this.T >= t.wander.next && t.wander.tiles.length && a.convId === undefined) {
-              t.wander.next = this.T + this.rng.range(4, 14);
-              this.planPath(a, this.rng.pick(t.wander.tiles), true);
+              const ring = t.wander.ring; if (ring !== undefined) t.wander.ring = (ring + 1) % t.wander.tiles.length; else t.wander.next = this.T + this.rng.range(4, 14);
+              this.planPath(a, ring !== undefined ? t.wander.tiles[ring]! : this.rng.pick(t.wander.tiles), true);
               if (a.path.length > 12) a.path = []; // wander only locally
             }
           }
@@ -1548,6 +1975,7 @@ export class Sim {
           a.task = undefined;
           if (a.convId !== undefined && t.kind === "talk") this.endConv(a.convId);
           done?.(a);
+          if (a.alive && (t.kind === "sleep" || t.kind === "sleeping")) this.dream(a); // a chance to dream in the night
           // working outdoors / playing: one may notice a pattern in nature
           if (a.alive && (t.kind === "work" || t.kind === "play" || t.kind === "home_out")) this.know.observe(a, t.kind === "work" ? 1 : 0.6);
           if (!a.task && a.alive) this.decide(a);
@@ -1555,12 +1983,16 @@ export class Sim {
       }
       this.updateNeeds(a, dt);
     }
+    this.tram.tidy(); // [Tram]
+    this.auto.tick(); // [Motor car] leaves and comes back
+    this.flieger.tick(); // [Flying machine] starts and lands
     this.tryEncounters(dt);
     this.stepConvs(nowReal);
     this.expireSay(nowReal);
   }
 
   updateNeeds(a: Agent, dt: number) {
+    if (a.inside === AWAY) return; // [Horses] looked after in the town
     const n = a.needs;
     const t = a.info.temperament;
     const act = a.phase === "walk" ? "walking" : a.task?.activity ?? "idle";
@@ -1594,6 +2026,9 @@ export class Sim {
     // work produces food and money
     if (act === "working" && a.phase === "do") {
       this.entw.work(a, dt); // [Development] tannery
+      this.forst.work(a, dt); // [Forest] planting
+      this.meister.work(a, dt); // [Craft] pottery
+      this.kueche.work(a, dt); // [Table] brewery
       this.economy.work(a, dt); // [Economy] real production: field stages, mill, bakery, timber, stall, workshops (replaces flat farmer/baker food)
       a.coins += dt * 0.004 * (1 + 0.1 * this.knownLaws("wealth"));
     }
@@ -1604,7 +2039,7 @@ export class Sim {
     if (a.emotion === "calm" && n.curiosity > 0.7 && this.rng.chance(dt * 0.01)) this.setEmotion(a, "curious", 0.4);
     // mood
     this.freizeit.tick(a, dt, act); // [Leisure] boredom
-    const target = clamp(this.life.moodBonus(a) /* [Life] joy & contentment */ - this.wohnen.moodMalus(a) - this.freizeit.moodMalus(a) /* [Housing] crowding, [Leisure] boredom */ + 0.6 - n.hunger * 0.8 + (n.energy - 0.5) * 0.3 - n.social * 0.25 - n.faith * 0.4 + VALENCE[a.emotion] * a.intensity * 0.8 + this.entw.moodAdd() /* [Development] Badehaus, Bienen, Talglicht */ + this.geld.mood(a) /* [Money] Feste, Stiftungen, Waren, Verlangen, Einquartierung */ - (this.plagueUntil > this.T ? 0.2 : 0), -1, 1);
+    const target = clamp(this.land.beauty() /* [Finds] pretty places */ + this.life.moodBonus(a) /* [Life] joy & contentment */ - this.wohnen.moodMalus(a) - this.freizeit.moodMalus(a) /* [Housing] crowding, [Leisure] boredom */ + 0.6 - n.hunger * 0.8 + (n.energy - 0.5) * 0.3 - n.social * 0.25 - n.faith * 0.4 + VALENCE[a.emotion] * a.intensity * 0.8 + this.entw.moodAdd() /* [Development] Badehaus, Bienen, Talglicht */ + this.geld.mood(a) /* [Money] Feste, Stiftungen, Waren, Verlangen, Einquartierung */ - (this.plagueUntil > this.T ? 0.2 : 0), -1, 1);
     a.mood += (target - a.mood) * Math.min(1, dt * 0.02);
   }
 
@@ -1626,10 +2061,30 @@ export class Sim {
     this.smithy.daily(); // [Smithy] charcoal stack, tool wear & orders, workers, council motions
     this.economy.daily(); // [Economy] field year, labour market / retraining, workshops, stories
     this.houses.daily(); // [Houses] decay, renovation decisions, decorations
+    this.leer.daily(); // [Abandoned]
     this.wohnen.daily(); this.freizeit.daily(); // [Housing] households, tiers, sites, emigration; [Leisure]
     this.seelen.daily(); // [Angel/Demon] scales of souls, Raffael's strength, rumours, leaving/returning
     this.wesen.daily(); // [Being] sensing, altar, miracles, fading
     this.gilden.daily(); // [Guilds] founding, membership, guild life, conflicts
+    this.weiler.daily(); // [Villages] hamlets grow
+    this.dorf.daily(); // [Village life] elders, dues, specialities, matches
+    this.nachbarn.daily(); // [Neighbours] towns beyond the map
+    this.herde.daily(); // [Herds] young, slaughter, murrain
+    this.pferde.daily(); // [Horses] foals, cartwright, journeys
+    this.erben.daily(); // [Generations] heirlooms, upbringing, families
+    this.jahr.daily(); // [Seasons] firewood, frost, drought
+    this.pfade.daily(); // [Paths] grass wears down and grows over
+    this.recht.daily(); // [Law] quarrels grow and fade, families mediate, old offences are forgotten
+    this.ordnung.daily(); this.sagen.daily(); // [Order] cases, robbers; [Culture] legends, customs
+    this.krank.daily(); // [Illness] spread, recovery, outbreaks
+    this.forst.daily(); // [Forest] saplings grow, stumps sprout
+    this.fluss.daily(); // [River] boats, rafts
+    this.fuersorge.daily(); // [Care] orphans, the old
+    this.obst.daily(); this.meister.daily(); // [Craft] orchard, renown, commissions
+    this.buehne.daily(); this.kloster.daily(); // [Stage] [Monastery]
+    this.jugend.daily(); this.bitten.daily(); this.anfang.daily(); this.stadtleben.daily(); this.krieg.daily(); this.kredit.daily(); this.hafen.daily(); this.schacht.daily(); this.druck.daily(); this.tochter.daily(); this.fremde.daily(); this.rivale.daily(); this.grosswerk.daily(); this.denker.daily(); this.heiler.daily(); this.nacht.daily(); this.gefaehrten.daily(); this.grabung.daily(); this.messe.daily(); this.erfinder.daily(); this.heilige.daily(); this.wasserbau.daily(); this.wache.daily(); this.keller.daily(); this.post.daily(); this.winter.daily(); this.himmel.daily(); this.museum.daily(); this.therme.daily(); this.musik.daily(); this.mode.daily(); this.garten.daily(); this.eremit.daily(); this.raetsel.daily(); this.kaffee.daily(); this.akademie.daily(); this.wetterwarte.daily(); this.kutsche.daily(); this.alchemie.daily(); this.maler.daily(); this.maschine.daily(); this.richtfest.daily(); this.feuerwehr.daily(); this.falken.daily(); this.eisenbahn.daily(); this.gaslicht.daily(); this.theater.daily(); this.kasse.daily(); this.telegraf.daily(); this.photo.daily(); this.ballspiel.daily(); this.hotel.daily(); this.zirkus.daily(); this.ausflug.daily(); this.imker.daily(); this.nachtmarkt.daily(); this.rad.daily(); this.zoo.daily(); this.strom.daily(); this.pilze.daily(); this.kaeserei.daily(); this.spielzeug.daily(); this.telefon.daily(); this.kino.daily(); this.tram.daily(); this.handwerk.daily(); this.lauben.daily(); this.flohmarkt.daily(); this.barbier.daily(); this.radio.daily(); this.auto.daily(); this.tischler.daily(); this.badestelle.daily(); this.eiskeller.daily(); this.zeltlager.daily(); this.zahn.daily(); this.flieger.daily(); this.alltag.daily(); // [Youth] [Petitions] [Beginnings] [Town] [War]
+    this.wahl.daily(); this.wasser.daily(); this.kueche.daily(); this.wild.daily(); this.buch.daily(); // [Election] [Water] [Table] [Wild] [Book]
+    this.zeitraffer.daily(); // [Time-lapse]
     this.entw.daily(); // [Development] projects, caravans, town charter, apprentices
     this.geld.daily(); // [Money] upkeep, liege lord, festivals, endowments, consumer goods
     this.bericht.daily(); // [Monthly report] at month boundaries: snapshot, diff, report files
@@ -1638,24 +2093,28 @@ export class Sim {
       // death hazard per day (Gompertz-like), plague and starvation raise it
       let hz = 0.00001 + 0.00002 * Math.exp((age - 30) / 8);
       if (age < 2) hz += 0.0002;
-      if (this.plagueUntil > this.T) hz *= age > 60 || age < 6 ? 15 : 5;
+      hz += this.krank.hazard(a); // [Illness] only whoever is seriously ill
+      hz += this.heiler.hazard(a); // [Medicine] a wound that has turned bad
+      hz += this.jahr.hazard(a); // [Seasons] a cold house in a hard frost
       if (a.needs.hunger > 0.95) hz += 0.01;
       hz *= Math.pow(0.85, this.knownLaws("health"));
       hz *= this.life.hazardMult(a); // [Life] healers
+      hz *= this.fuersorge.hazardMult(a); // [Care] old people nobody looks after
       hz *= this.wohnen.hazardMult(a); // [Housing] overcrowding spreads disease
       hz *= this.seelen.hazardMult(a); // [Angel/Demon] the two are not mortal; the pilgrim's blessing
       hz *= this.wesen.hazardMult(a); // [Being] blessed / cursed by a miracle
-      hz *= this.entw.mult("gesund") * (age < 6 ? this.entw.mult("kinder") : 1); // [Development] soap, wound care, infirmary, water pipes
+      hz *= this.weiler.health(a) * this.land.health() /* [Finds] springs */ * this.entw.mult("gesund") * (age < 6 ? this.entw.mult("kinder") : 1); // [Development] soap, wound care, infirmary, water pipes
       hz *= this.geld.healthMult(a); // [Money] salt, soap and herbal tea help; smoking herb and wine harm a little
       if (r.chance(hz)) {
-        const cause = this.plagueUntil > this.T ? T.cause.plague : a.needs.hunger > 0.95 ? T.cause.hunger : age > 60 ? T.cause.oldAge : r.pick(T.cause.other);
+        const cause = this.krank.cause(a) ?? this.jahr.cause(a) ?? (a.needs.hunger > 0.95 ? T.cause.hunger : age > 60 ? T.cause.oldAge : r.pick(this.reife.open("illness") ? T.cause.other : T.cause.young));
         this.die(a, cause);
         continue;
       }
       // coming of age and retirement
       if (a.info.job === "child" && age >= 15) this.comeOfAge(a);
-      else if (age >= 66 && a.info.job !== "elder" && r.chance(0.02)) {
+      else if (age >= 66 && a.info.job !== "elder" && a.info.job !== "monk" && r.chance(0.02)) {
         const old = a.info.job;
+        this.fuersorge.onRetire(a, old); // [Care] old masters teach
         this.setJob(a, "elder");
         this.remember(a, T.retired);
         if (old === "priest" || old === "innkeeper" || old === "teacher" || old === "smith" || old === "miller") this.fillVacancy(old as Job);
@@ -1663,7 +2122,7 @@ export class Sim {
     }
     // marriages
     const single = (a: Agent) => !a.spouse || !this.agents.get(a.spouse)?.alive;
-    const cands = this.living().filter((a) => single(a) && this.age(a) >= 18 && this.age(a) < 50 && a.info.job !== "priest");
+    const cands = this.living().filter((a) => single(a) && this.age(a) >= 18 && this.age(a) < 50 && a.info.job !== "priest" && a.info.job !== "monk");
     for (const a of cands) {
       if (a.info.sex !== "m" || !single(a)) continue;
       const partner = cands.filter((b) => b.info.sex === "f" && single(b) && !this.related(a, b))
@@ -1702,6 +2161,7 @@ export class Sim {
     const nb = this.bById.get(homeId)!;
     nb.residents = [...(nb.residents ?? []).filter((id) => id !== a.info.id), a.info.id];
     a.info.homeId = homeId;
+    this.leer.onMove(nb); // [Abandoned] somebody claims it
     this.outbox.push({ type: "agentAdded", agent: a.info });
   }
 
@@ -1714,8 +2174,11 @@ export class Sim {
     if (vacant.length && r.chance(0.7)) job = vacant[0]!;
     else if (t.curiosity > 0.72 && r.chance(0.6)) job = "scholar";
     else if (parents.length && r.chance(0.5)) { const pj = r.pick(parents).info.job; if (!["elder", "child", "priest", "innkeeper", "teacher"].includes(pj)) job = pj; }
+    { const o = this.jugend.dreams[a.info.id]; if (o && !vacant.includes(job) && r.chance(0.7)) job = o.yields && o.want ? o.want : o.job; } // [Youth]
     if (!vacant.includes(job)) job = this.economy.pickJob(a, job); // [Economy] no oversupplied trade; shortages first
     this.setJob(a, job);
+    this.erben.onComeOfAge(a); // [Generations]
+    this.jugend.onTrade(a, job); // [Youth]
     this.remember(a, T.cameOfAgeMemory(JOB_LABEL[job]!));
     this.addChron("misc", T.cameOfAge(a.info.name, JOB_LABEL[job]!), [a.info.id], 0);
   }
@@ -1744,8 +2207,9 @@ export class Sim {
     this.setEmotion(m, "joy", 0.8); this.setEmotion(f, "love", 0.9);
     this.outbox.push({ type: "agentAdded", agent: baby.info });
     this.life.onBirth(baby, m, f); // [Life]
+    this.fremde.onBirth(baby, m, f); this.heiler.onBirth(baby, f); // [Newcomers] [Medicine]
     this.houses.onBirth(baby); // [Houses] christening wreath
-    this.addChron("birth", T.birth(f.info.name, m.info.name, baby.info.name), [baby.info.id, f.info.id, m.info.id]);
+    this.addChron("birth", this.chronist.say("birth", C.birth(f.info.name, m.info.name, baby.info.name)), [baby.info.id, f.info.id, m.info.id]);
   }
 
   die(a: Agent, cause: string) {
@@ -1778,10 +2242,12 @@ export class Sim {
     }
     const home = this.bById.get(a.info.homeId);
     if (home) home.residents = (home.residents ?? []).filter((id) => id !== a.info.id);
-    if (["priest", "innkeeper", "teacher", "smith", "miller"].includes(a.info.job)) this.fillVacancy(a.info.job);
+    if (!this.erben.onDeath(a) /* [Generations] a child takes over */ && ["priest", "innkeeper", "teacher", "smith", "miller"].includes(a.info.job)) this.fillVacancy(a.info.job);
     // funeral the next morning at 10:00
     const next = (this.dayAbs() + 1) * MINUTES_PER_DAY + 600;
     this.funerals.push({ at: next, deadId: a.info.id });
+    this.sagen.onDeath(a); // [Culture] sayings
+    this.heilige.onDeath(a); // [Saints] who will be missed
     this.life.onDeath(a); // [Life]
     this.houses.onDeath(a); // [Houses] mourning crepe
   }
@@ -1794,7 +2260,7 @@ export class Sim {
       if (this.age(o) < 3) continue;
       this.assign(o, { kind: "funeral", activity: o.info.job === "priest" ? "praying" : "mourning", duration: this.rng.range(50, 80), intentWalk: T.i.funeralWalk(this.first(dead)), intentDo: T.i.funeralDo(this.first(dead)), dest: this.rng.pick(this.tiles.graveyard), noTalk: true });
     }
-    this.addChron("event", T.buried(dead.info.name, mourners.length), [deadId], 0);
+    this.addChron("event", T.buried(dead.info.name, mourners.length), [deadId], 0); this.musik.play("funeral", this.tiles.graveyard[0]);
   }
 
   // ------------------------------------------------------------ god events
@@ -1822,6 +2288,18 @@ export class Sim {
           a.mood = Math.max(-1, a.mood - 0.3);
         }
         this.addChron("event", T.harvestFail, living.filter((a) => a.info.job === "farmer").map((a) => a.info.id), 0);
+        for (const a of living) this.learn(a, this.chronicle[this.chronicle.length - 1]!.id);
+        break;
+      }
+      case "harvest_bless": {
+        const farmers = living.filter((a) => a.info.job === "farmer");
+        if (!this.economy.bless()) this.food *= 1.08; // [Economy] fields flourish (stores fill a little when no crops stand)
+        for (const a of living) {
+          this.setEmotion(a, a.info.job === "farmer" ? "joy" : "calm", a.info.job === "farmer" ? 0.85 : 0.4 + a.info.temperament.sociability * 0.3);
+          a.mood = Math.min(1, a.mood + 0.25);
+          a.needs.faith = clamp(a.needs.faith + 0.1);
+        }
+        this.addChron("festival", T.harvestBless, farmers.map((a) => a.info.id), 0);
         for (const a of living) this.learn(a, this.chronicle[this.chronicle.length - 1]!.id);
         break;
       }
@@ -1856,6 +2334,16 @@ export class Sim {
         for (const a of living) this.learn(a, this.chronicle[this.chronicle.length - 1]!.id);
         break;
       }
+      case "fair_weather": {
+        this.stormUntil = 0;
+        for (const a of living) {
+          this.setEmotion(a, "joy", 0.4 + a.info.temperament.sociability * 0.3);
+          a.mood = Math.min(1, a.mood + 0.15);
+        }
+        this.addChron("event", T.fairWeather, [], 0);
+        for (const a of living) this.learn(a, this.chronicle[this.chronicle.length - 1]!.id);
+        break;
+      }
       case "festival": {
         this.festivalUntil = this.T + r.range(240, 360);
         for (const a of living) if (a.task?.kind !== "sleep" || r.chance(0.5)) reset(a);
@@ -1864,12 +2352,23 @@ export class Sim {
         break;
       }
       case "plague": {
-        this.plagueUntil = this.T + 30 * MINUTES_PER_DAY;
+        if (this.krank.outbreak("plague", !this.drama.byFate) !== "plague") break; // [Illness] by itself a small or young village only gets colds; god mode always gets its plague
         for (const a of living) {
           this.setEmotion(a, "fear", 0.4 + a.info.temperament.anxiety * 0.5);
           a.needs.faith = clamp(a.needs.faith + 0.3 * a.info.temperament.anxiety + 0.1);
         }
-        this.addChron("event", T.plague, [], 0);
+        for (const a of living) this.learn(a, this.chronicle[this.chronicle.length - 1]!.id);
+        break;
+      }
+      case "healing": {
+        this.krank.healAll();
+        this.drama.injured = {};
+        for (const a of living) {
+          this.setEmotion(a, "calm", 0.5);
+          a.needs.faith = clamp(a.needs.faith + 0.12 * a.info.temperament.anxiety + 0.06);
+          a.mood = Math.min(1, a.mood + 0.2);
+        }
+        this.addChron("event", T.healing, [], 0);
         for (const a of living) this.learn(a, this.chronicle[this.chronicle.length - 1]!.id);
         break;
       }
@@ -1899,9 +2398,11 @@ export class Sim {
         const finders = living.filter((a) => this.age(a) >= 12 && !a.dilemma);
         if (finders.length < 2) break;
         const f = r.pick(finders);
-        const owner = r.pick(living.filter((a) => a !== f && this.age(a) >= 18));
-        const amount = r.int(15, 40);
-        owner.coins = Math.max(0, owner.coins - amount);
+        const owners = living.filter((a) => a !== f && this.age(a) >= 18 && a.coins >= 1);
+        if (!owners.length) break;
+        const owner = r.pick(owners);
+        const amount = Math.min(r.int(15, 40), Math.floor(owner.coins)); // nobody loses more than they had
+        owner.coins -= amount;
         f.dilemma = { kind: "purse", ownerId: owner.info.id, amount, counselled: false };
         this.setEmotion(f, "curious", 0.7);
         if (f.convId !== undefined) this.endConv(f.convId);
@@ -1924,7 +2425,7 @@ export class Sim {
       div += Math.sqrt(vals.reduce((s, v) => s + (v - m) ** 2, 0) / (vals.length || 1));
     }
     div = clamp(div / BELIEFS.length / 0.6);
-    return {
+    const out: Stats = {
       population: living.length,
       avgMood: r2(living.reduce((s, a) => s + a.mood, 0) / n),
       avgFaith: r2(living.reduce((s, a) => s + a.needs.faith, 0) / n),
@@ -1935,6 +2436,9 @@ export class Sim {
       ...this.know.stats(),
       village: this.drama.view(), // drama
       land: this.land.view(), // [Land]
+      ...(this.weiler.list.length ? { weiler: this.weiler.view() } : {}), // [Villages]
+      youth: this.jugend.view(), petitions: this.bitten.view(), start: this.anfang.view(), townLife: this.stadtleben.view(), war: this.krieg.view(), animals: this.tiere.view(), harbour: this.hafen.view(), deepMine: this.schacht.view(), lending: this.kredit.view(), print: this.druck.view(), daughter: this.tochter.view(), newcomers: this.fremde.view(), rival: this.rivale.view(), greatWork: this.grosswerk.view(), thought: this.denker.view(), medicine: this.heiler.view(), night: this.nacht.view(), companions: this.gefaehrten.view(), ruin: this.grabung.view(), fair: this.messe.view(), inventors: this.erfinder.view(), saints: this.heilige.view(), canal: this.wasserbau.view(), cellar: this.keller.view(), mail: this.post.view(), winterFun: this.winter.view(), sky: this.himmel.view(), museum: this.museum.view(), spring: this.therme.view(), band: this.musik.view(), fashion: this.mode.view(), gardens: this.garten.view(), hermit: this.eremit.view(), riddle: this.raetsel.view(), coffee: this.kaffee.view(), academy: this.akademie.view(), forecast: this.wetterwarte.view(), coach: this.kutsche.view(), alchemy: this.alchemie.view(), studio: this.maler.view(), steam: this.maschine.view(), raising: this.richtfest.view(), crew: this.feuerwehr.view(), falconry: this.falken.view(), rail: this.eisenbahn.view(), gas: this.gaslicht.view(), theatre: this.theater.view(), fund: this.kasse.view(), wire: this.telegraf.view(), photo: this.photo.view(), ball: this.ballspiel.view(), hotel: this.hotel.view(), circus: this.zirkus.view(), trips: this.ausflug.view(), bees: this.imker.view(), nightMarket: this.nachtmarkt.view(), bikes: this.rad.view(), zoo: this.zoo.view(), power: this.strom.view(), mushrooms: this.pilze.view(), dairy: this.kaeserei.view(), toys: this.spielzeug.view(), phone: this.telefon.view(), film: this.kino.view(), tram: this.tram.view(), repairs: this.handwerk.view(), plots: this.lauben.view(), flea: this.flohmarkt.view(), barber: this.barbier.view(), radio: this.radio.view(), car: this.auto.view(), furniture: this.tischler.view(), swim: this.badestelle.view(), ice: this.eiskeller.view(), camp: this.zeltlager.view(), dentist: this.zahn.view(), plane: this.flieger.view(), // [Youth] [Petitions] [Beginnings] [Town] [War]
+      health: this.krank.view(), herds: this.herde.view(), horses: this.pferde.view(), seasons: this.jahr.view(), families: this.erben.view(), order: this.ordnung.view(), culture: this.sagen.view(), maturity: this.reife.view(), neighbours: this.nachbarn.view(), river: this.fluss.view(), care: this.fuersorge.view(), orchard: this.obst.view(), craft: this.meister.view(), stage: this.buehne.view(), monastery: this.kloster.view(), election: this.wahl.view(), water: this.wasser.view(), kitchen: this.kueche.view(), wild: this.wild.view(), // [Illness] [Herds] [Neighbours]
       smithy: this.smithy.view(), // [Smithy]
       economy: this.economy.view(), // [Economy]
       seelen: this.seelen.view(), // [Angel/Demon] scales of souls
@@ -1945,6 +2449,8 @@ export class Sim {
       geld: this.geld.view(), // [Money]
       llm: llmView(), // [LLM stats] request timings and errors (server/ai/llm.ts)
     };
+    out.upcoming = this.naechste.view(out); if (this.naechste.more > 0) out.upcomingMore = this.naechste.more; // [What comes next] last, it looks at what is there
+    return out;
   }
 
   state(a: Agent): AgentState {
@@ -1965,6 +2471,7 @@ export class Sim {
   }
 
   initMsg(): ServerMsg {
+    const g = this.grabung.keep(), keep = [...(g ? [g] : []), ...[this.winter.keep(), this.therme.keep(), ...this.garten.keep()].filter((q) => !!q), ...this.heilige.saints.map((o): [number, number, number, number] => [o.x, o.y, 1, 1]), ...this.wasserbau.route.map((p): [number, number, number, number] => [p.x, p.y, 1, 1])]; if (keep.length) this.map.keep = keep; else delete this.map.keep; // [Beneath] [Saints] [Water works] no trees and no decoration there
     return {
       type: "init", lang: LANG, map: this.map, buildings: this.buildings, agents: this.living().map((a) => a.info),
       time: this.time(), stats: this.stats(),
@@ -1994,6 +2501,7 @@ export class Sim {
       if (a.info.parents.includes(o.info.id)) return R.parent[f];
       if (o.info.parents.includes(a.info.id)) return R.child[f];
       if (a.info.parents.some((p) => o.info.parents.includes(p))) return R.sibling[f];
+      const fo = this.fuersorge.relLabel(a, o); if (fo) return fo; // [Care]
       if (v > 0.5) return R.friend[f];
       if (v > 0.15) return R.acquaintance[f];
       if (v < -0.4) return R.enemy[f];
@@ -2025,7 +2533,8 @@ export class Sim {
       romance: this.naehe.romanceText(a), // [Romance]
       beliefs: BELIEFS.map((b) => ({ topic: b, value: r2(a.beliefs[b]!) })),
       ideas: this.know.detail(a),
-      ...(() => { const l = this.life.detail(a); return { goals: l.goals, lifeNotes: l.notes }; })(), // [Life]
+      ...(() => { const l = this.life.detail(a); return { goals: l.goals, lifeNotes: [...this.krank.notes(a), ...this.dorf.notes(a), ...this.pferde.notes(a), ...this.jahr.notes(a), ...this.recht.notes(a), ...this.fluss.notes(a), ...this.fuersorge.notes(a), ...this.meister.notes(a), ...this.wahl.notes(a), ...this.jugend.notes(a), ...this.bitten.notes(a), ...this.stadtleben.notes(a), ...this.krieg.notes(a), ...this.hafen.notes(a), ...this.schacht.notes(a), ...this.kredit.notes(a), ...this.druck.notes(a), ...this.tochter.notes(a), ...this.fremde.notes(a), ...this.rivale.notes(a), ...this.grosswerk.notes(a), ...this.denker.notes(a), ...this.heiler.notes(a), ...this.nacht.notes(a), ...this.gefaehrten.notes(a), ...this.grabung.notes(a), ...this.messe.notes(a), ...this.erfinder.notes(a), ...this.heilige.notes(a), ...this.wasserbau.notes(a), ...this.keller.notes(a), ...this.post.notes(a), ...this.winter.notes(a), ...this.himmel.notes(a), ...this.museum.notes(a), ...this.therme.notes(a), ...this.musik.notes(a), ...this.mode.notes(a), ...this.garten.notes(a), ...this.eremit.notes(a), ...this.raetsel.notes(a), ...this.kaffee.notes(a), ...this.akademie.notes(a), ...this.wetterwarte.notes(a), ...this.kutsche.notes(a), ...this.alchemie.notes(a), ...this.maler.notes(a), ...this.maschine.notes(a), ...this.richtfest.notes(a), ...this.feuerwehr.notes(a), ...this.falken.notes(a), ...this.eisenbahn.notes(a), ...this.gaslicht.notes(a), ...this.theater.notes(a), ...this.kasse.notes(a), ...this.telegraf.notes(a), ...this.photo.notes(a), ...this.ballspiel.notes(a), ...this.hotel.notes(a), ...this.zirkus.notes(a), ...this.ausflug.notes(a), ...this.imker.notes(a), ...this.rad.notes(a), ...this.zoo.notes(a), ...this.strom.notes(a), ...this.pilze.notes(a), ...this.kaeserei.notes(a), ...this.spielzeug.notes(a), ...this.telefon.notes(a), ...this.kino.notes(a), ...this.tram.notes(a), ...this.handwerk.notes(a), ...this.lauben.notes(a), ...this.flohmarkt.notes(a), ...this.barbier.notes(a), ...this.radio.notes(a), ...this.auto.notes(a), ...this.tischler.notes(a), ...this.badestelle.notes(a), ...this.zeltlager.notes(a), ...this.zahn.notes(a), ...this.flieger.notes(a), ...this.kueche.notes(a), ...l.notes] }; })(), // [Life]
+      ...this.familie.detail(a), ...this.erben.detail(a), // [Family] [Generations]
       ...this.drama.detail(a), // drama: reputation, feuds, standing
       ...this.know.detailExtra(a), ...this.chronik.detailExtra(a), // [Knowledge & Chronicle] skeptic/keeper, chronicler
       ...this.figures.detail(a), // [Figures] badge, the Being, camps
@@ -2057,6 +2566,12 @@ export class Sim {
       monatsbericht: this.bericht.save(), // [Monthly report]
       wesen: this.wesen.save(), // [Being]
       gilden: this.gilden.save(), // [Guilds]
+      forst: this.forst.save(), // [Forest]
+      weiler: this.weiler.save(), // [Villages]
+      krank: this.krank.save(), herde: this.herde.save(), dorf: this.dorf.save(), nachbarn: this.nachbarn.save(), familie: this.familie.save(), pferde: this.pferde.save(), erben: this.erben.save(), jahr: this.jahr.save(), ordnung: this.ordnung.save(), recht: this.recht.save(), pfade: this.pfade.save(), leer: this.leer.save(), sagen: this.sagen.save(), // [Illness] [Herds] [Village life] [Neighbours] [Family]
+      fluss: this.fluss.save(), sorge: this.fuersorge.save(), obst: this.obst.save(), meister: this.meister.save(), buehne: this.buehne.save(), kloster: this.kloster.save(), raffer: this.zeitraffer.save(), // [River] [Care] [Craft] [Stage] [Monastery] [Time-lapse]
+      chronist: this.chronist.save(), jugend: this.jugend.save(), bitten: this.bitten.save(), anfang: this.anfang.save(), stadtleben: this.stadtleben.save(), krieg: this.krieg.save(), tiere: this.tiere.save(), alltag: this.alltag.save(), hafen: this.hafen.save(), schacht: this.schacht.save(), kredit: this.kredit.save(), druck: this.druck.save(), tochter: this.tochter.save(), fremde: this.fremde.save(), rivale: this.rivale.save(), grosswerk: this.grosswerk.save(), denker: this.denker.save(), heiler: this.heiler.save(), nacht: this.nacht.save(), gefaehrten: this.gefaehrten.save(), grabung: this.grabung.save(), messe: this.messe.save(), erfinder: this.erfinder.save(), heilige: this.heilige.save(), wasserbau: this.wasserbau.save(), wache: this.wache.save(), keller: this.keller.save(), post: this.post.save(), winter: this.winter.save(), himmel: this.himmel.save(), museum: this.museum.save(), therme: this.therme.save(), musik: this.musik.save(), mode: this.mode.save(), garten: this.garten.save(), eremit: this.eremit.save(), raetsel: this.raetsel.save(), kaffee: this.kaffee.save(), akademie: this.akademie.save(), wetterwarte: this.wetterwarte.save(), kutsche: this.kutsche.save(), alchemie: this.alchemie.save(), maler: this.maler.save(), maschine: this.maschine.save(), richtfest: this.richtfest.save(), feuerwehr: this.feuerwehr.save(), falken: this.falken.save(), eisenbahn: this.eisenbahn.save(), gaslicht: this.gaslicht.save(), theater: this.theater.save(), kasse: this.kasse.save(), telegraf: this.telegraf.save(), photo: this.photo.save(), ballspiel: this.ballspiel.save(), hotel: this.hotel.save(), zirkus: this.zirkus.save(), ausflug: this.ausflug.save(), imker: this.imker.save(), nachtmarkt: this.nachtmarkt.save(), rad: this.rad.save(), zoo: this.zoo.save(), strom: this.strom.save(), pilze: this.pilze.save(), kaeserei: this.kaeserei.save(), spielzeug: this.spielzeug.save(), telefon: this.telefon.save(), kino: this.kino.save(), tram: this.tram.save(), handwerk: this.handwerk.save(), lauben: this.lauben.save(), flohmarkt: this.flohmarkt.save(), barbier: this.barbier.save(), radio: this.radio.save(), auto: this.auto.save(), tischler: this.tischler.save(), badestelle: this.badestelle.save(), eiskeller: this.eiskeller.save(), zeltlager: this.zeltlager.save(), zahn: this.zahn.save(), flieger: this.flieger.save(), // [Youth] [Petitions] [Beginnings] [Town] [War]
+      wahl: this.wahl.save(), wasser: this.wasser.save(), kueche: this.kueche.save(), wild: this.wild.save(), buch: this.buch.save(), // [Election] [Water] [Table] [Wild] [Book]
       entw: this.entw.save(), // [Development]
       geld: this.geld.save(), // [Money]
       naehe: this.naehe.save(), // [Romance]
@@ -2095,6 +2610,17 @@ export class Sim {
     this.wesen.load(s.wesen); // [Being] old saves: unknown being, no altar
     this.entw.load(s.entw); // [Development] old saves: past discoveries count as announced, era derived
     this.geld.load(s.geld); // [Money] old saves: works in good repair, a new liege lord, empty larders
+    this.transport.reseed(this.T);
+    this.weiler.load(s.weiler); // [Villages]
+    this.krank.load(s.krank); // [Illness] old saves: everybody is well
+    this.dorf.load(s.dorf); this.nachbarn.load(s.nachbarn); this.familie.load(s.familie); // [Village life] [Neighbours] [Family]
+    this.herde.load(s.herde); // [Herds] old saves: the usual animals on every farm
+    this.erben.load(s.erben); this.jahr.load(s.jahr); this.ordnung.load(s.ordnung); this.recht.load(s.recht); this.pfade.load(s.pfade); this.leer.load(s.leer); this.sagen.load(s.sagen); // [Generations] [Seasons]
+    this.pferde.load(s.pferde); // [Horses] after the herds (they share Building.herd)
+    this.fluss.load(s.fluss); this.fuersorge.load(s.sorge); this.obst.load(s.obst); this.meister.load(s.meister); this.buehne.load(s.buehne); this.kloster.load(s.kloster); this.zeitraffer.load(s.raffer); // [River] [Care] [Craft] [Stage] [Monastery] [Time-lapse]
+    this.chronist.load(s.chronist); this.jugend.load(s.jugend); this.bitten.load(s.bitten); this.anfang.load(s.anfang); this.stadtleben.load(s.stadtleben); this.krieg.load(s.krieg); this.tiere.load(s.tiere); this.alltag.load(s.alltag); this.hafen.load(s.hafen); this.schacht.load(s.schacht); this.kredit.load(s.kredit); this.druck.load(s.druck); this.tochter.load(s.tochter); this.fremde.load(s.fremde); this.rivale.load(s.rivale); this.grosswerk.load(s.grosswerk); this.denker.load(s.denker); this.heiler.load(s.heiler); this.nacht.load(s.nacht); this.gefaehrten.load(s.gefaehrten); this.grabung.load(s.grabung); this.messe.load(s.messe); this.erfinder.load(s.erfinder); this.heilige.load(s.heilige); this.wasserbau.load(s.wasserbau); this.wache.load(s.wache); this.keller.load(s.keller); this.post.load(s.post); this.winter.load(s.winter); this.himmel.load(s.himmel); this.museum.load(s.museum); this.therme.load(s.therme); this.musik.load(s.musik); this.mode.load(s.mode); this.garten.load(s.garten); this.eremit.load(s.eremit); this.raetsel.load(s.raetsel); this.kaffee.load(s.kaffee); this.akademie.load(s.akademie); this.wetterwarte.load(s.wetterwarte); this.kutsche.load(s.kutsche); this.alchemie.load(s.alchemie); this.maler.load(s.maler); this.maschine.load(s.maschine); this.richtfest.load(s.richtfest); this.feuerwehr.load(s.feuerwehr); this.falken.load(s.falken); this.eisenbahn.load(s.eisenbahn); this.gaslicht.load(s.gaslicht); this.theater.load(s.theater); this.kasse.load(s.kasse); this.telegraf.load(s.telegraf); this.photo.load(s.photo); this.ballspiel.load(s.ballspiel); this.hotel.load(s.hotel); this.zirkus.load(s.zirkus); this.ausflug.load(s.ausflug); this.imker.load(s.imker); this.nachtmarkt.load(s.nachtmarkt); this.rad.load(s.rad); this.zoo.load(s.zoo); this.strom.load(s.strom); this.pilze.load(s.pilze); this.kaeserei.load(s.kaeserei); this.spielzeug.load(s.spielzeug); this.telefon.load(s.telefon); this.kino.load(s.kino); this.tram.load(s.tram); this.handwerk.load(s.handwerk); this.lauben.load(s.lauben); this.flohmarkt.load(s.flohmarkt); this.barbier.load(s.barbier); this.radio.load(s.radio); this.auto.load(s.auto); this.tischler.load(s.tischler); this.badestelle.load(s.badestelle); this.eiskeller.load(s.eiskeller); this.zeltlager.load(s.zeltlager); this.zahn.load(s.zahn); this.flieger.load(s.flieger); // [Youth] [Petitions] [Beginnings] [Town] [War]
+    this.wahl.load(s.wahl); this.wasser.load(s.wasser); this.kueche.load(s.kueche); this.wild.load(s.wild); this.buch.load(s.buch); // [Election] [Water] [Table] [Wild] [Book]
+    this.forst.load(s.forst); // [Forest] old saves: the forest as it stands counts as full
     this.naehe.load(s.naehe); // [Romance] old saves: no couples yet (they form over the next weeks)
     this.gilden.load(s.gilden); // [Guilds] old saves: no guilds yet (they emerge over the next months)
   }

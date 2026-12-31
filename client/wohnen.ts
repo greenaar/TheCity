@@ -12,13 +12,17 @@ function progressBar(p: number, col = "#d8b060") {
 
 /** building panel block (houses and construction sites) */
 export function wohnenHtml(b: Building, residents: number): string {
+  const pct = b.umbau ?? (b.wohnen ? undefined : b.construction), o = b.site; // [Building time]
+  if (pct !== undefined) return `<div class="wsite"><div class="wsh">🏗 ${b.umbau !== undefined ? T.umbau : T.neubau}</div>${progressBar(pct)}${o?.miss ? `<div class="wneed bad">${T.missing(esc(o.miss))}</div>` : ""}<div class="dim">${o?.days ? T.daysLeft(o.days) : T.daysOpen} · ${T.hands(o?.hands ?? 0)}</div></div>`;
   if (b.kind !== "house" && b.kind !== "baustelle") return "";
   let h = "";
+  if (b.abandoned !== undefined) h += `<div class="wneed bad">🏚 ${T.abandoned}</div>`;
   if (b.kind === "house" && b.stufe) {
     const cap = b.capacity ?? 0;
     const over = cap && residents > cap;
     h += `<div class="wrow"><span class="wst s${b.stufe}">${T.tierLine(b.stufe, T.stufe[b.stufe]!)}</span>` +
       `<span class="wcap${over ? " over" : ""}" title="${T.capTitle}">${T.capLine(residents, cap, !!over)}</span></div>`;
+    h += `<div class="wneed dim">${T.stoff[b.stufe]}</div>`; // [Materials]
     if (b.unmet?.length) h += `<div class="wneed bad">${T.missing(b.unmet.map(esc).join(", "))}</div>`;
     if (b.stufe < 4) h += b.nextNeeds?.length
       ? `<div class="wneed dim">${T.missingFor(T.stufe[b.stufe + 1]!, b.nextNeeds.map(esc).join(", "))}</div>`

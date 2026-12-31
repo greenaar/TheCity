@@ -328,7 +328,7 @@ const en = {
   },
   place: {
     towerBuilt: "Tower of the Collegium", towerSite: "Tower building site", school: "School", diebe: "Cellar of the inn",
-    handwerk: "Guild room in the smithy", haendler: "Counting-house at the market", nachtwache: "Watch room by the well", witwen: "At night in the graveyard",
+    handwerk: "Guild room in the smithy", haendler: "Counting-house at the market", nachtwache: "Watch room by the well", watchSoon: "By the well, until the watch room is built", witwen: "At night in the graveyard",
   },
   dissolvedView: (when: string) => `smashed/dissolved ${when}`,
   relLabel: (v: number): string => (v >= 0.4 ? "alliance" : v > 0 ? "good terms" : v <= -0.4 ? "enmity" : "tensions"),
@@ -639,7 +639,7 @@ const de: typeof en = {
   },
   place: {
     towerBuilt: "Turm des Kollegiums", towerSite: "Baustelle des Turms", school: "Schule", diebe: "Keller des Gasthauses",
-    handwerk: "Zunftstube in der Schmiede", haendler: "Kontor am Markt", nachtwache: "Wachstube am Brunnen", witwen: "nachts auf dem Friedhof",
+    handwerk: "Zunftstube in der Schmiede", haendler: "Kontor am Markt", nachtwache: "Wachstube am Brunnen", watchSoon: "am Brunnen, bis die Wachstube steht", witwen: "nachts auf dem Friedhof",
   },
   dissolvedView: (when) => `zerschlagen/aufgelöst ${when}`,
   relLabel: (v) => (v >= 0.4 ? "Bündnis" : v > 0 ? "gutes Verhältnis" : v <= -0.4 ? "Feindschaft" : "Spannungen"),
@@ -950,7 +950,7 @@ const pl: typeof en = {
   },
   place: {
     towerBuilt: "Wieża Kolegium", towerSite: "Plac budowy wieży", school: "Szkoła", diebe: "Piwnica karczmy",
-    handwerk: "Izba cechowa w kuźni", haendler: "Kantor na targu", nachtwache: "Izba straży przy studni", witwen: "nocą na cmentarzu",
+    handwerk: "Izba cechowa w kuźni", haendler: "Kantor na targu", nachtwache: "Izba straży przy studni", watchSoon: "przy studni, dopóki nie stanie izba straży", witwen: "nocą na cmentarzu",
   },
   dissolvedView: (when: string) => `rozbity/rozwiązany ${when}`,
   relLabel: (v: number) => (v >= 0.4 ? "przymierze" : v > 0 ? "dobre stosunki" : v <= -0.4 ? "wrogość" : "napięcia"),

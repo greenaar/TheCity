@@ -23,15 +23,18 @@ import { persona } from "./ai/persona.ts";
 import { T } from "./text/geld.ts";
 import { T as ST } from "./text/sim.ts";
 
-export const GELD_GODS: GodEvent[] = ["geld_zins", "geld_fest", "geld_schaden"];
+export const GELD_GODS: GodEvent[] = ["geld_zins", "geld_erlass", "geld_fest", "geld_schaden", "geld_reparatur", "geld_ausbau"];
 
 // ====================================================================== tuning knobs
 export const GELD = {
   /** yearly upkeep as a share of the build value (coins + material + wages) */
   unterhalt: {
-    schulhaus: 0.05, kornhaus: 0.03, gerberei: 0.03, wassermuehle: 0.05, steinwege: 0.03, badehaus: 0.07, laternen: 0.12,
+    schulhaus: 0.05, kornhaus: 0.03, gerberei: 0.03, saegewerk: 0.03, wassersaege: 0.04, gattersaege: 0.04, forsthaus: 0.03, baumschule: 0.04, wassermuehle: 0.05, kirche2: 0.02, kirche3: 0.02, schotterwege: 0.02, steinwege: 0.03, badehaus: 0.07, laternen: 0.12,
     wasserleitung: 0.04, steinbruecke: 0.02, buecherei: 0.04, spital: 0.08, rathaus: 0.04, marktplatz: 0.03, stadtmauer: 0.03,
-    brunnen: 0.03, kornspeicher: 0.03, bruecke: 0.04, palisade: 0.06,
+    anleger: 0.05, faehre: 0.06, kahn: 0.06, obstgarten: 0.04, toepferei: 0.03, kloster: 0.01, // [River] [Craft] [Monastery]
+    latrinen: 0.05, waschhaus: 0.03, abfluss: 0.03, brauhaus: 0.03, wirtskueche: 0.02, // [Water] [Table]
+    hafen: 0.05, leuchtturm: 0.03, tiefschacht: 0.05, pumpwerk: 0.05, gildenbank: 0.02, druckerei: 0.03, dom: 0.05, hochschule: 0.04, kraeutergarten: 0.01, erfinderhaus: 0.03, kanal: 0.03, schleuse: 0.03, fischteich: 0.01, muehlteich: 0.01, kelterei: 0.03, weinberg: 0.03, posthaus: 0.04, museum: 0.03, therme: 0.04, musikpavillon: 0.01, faerberei: 0.03, glashaus: 0.04, berghuette: 0.03, kaffeehaus: 0.03, akademie: 0.05, wetterwarte: 0.02, kutschstation: 0.05, alchemie: 0.03, malstube: 0.02, maschinenhaus: 0.06, spritzenhaus: 0.02, taubenhaus: 0.01, bahnhof: 0.07, gaswerk: 0.05, theater: 0.05, kassenhaus: 0.02, telegrafenamt: 0.04, fotoatelier: 0.03, sportplatz: 0.01, hotel: 0.07, imkerei: 0.01, zoo: 0.05, dynamo: 0.05, kaeserei: 0.01, spielzeug: 0.01, fernsprechamt: 0.04, kino: 0.04, remise: 0.06, kleingarten: 0.005, barbierstube: 0.01, sendehaus: 0.05, garage: 0.05, tischlerei: 0.01, badestelle: 0.01, eiskeller: 0.02, zahnstube: 0.02, flugfeld: 0.06, // [Harbour] [Deep mine] [Lending] [Printing]
+    brunnen: 0.03, kornspeicher: 0.03, bruecke: 0.04, palisade: 0.06, felder: 0.02,
   } as Record<string, number>,
   unterhaltStiftung: 0.015,
   unterhaltMult: 1,
@@ -39,8 +42,14 @@ export const GELD = {
   verfallMonat: 0.07, pflegeMonat: 0.01,
   /** damage: chance per work and month, per day during a storm */
   schadenMonat: 0.012, schadenSturm: 0.02,
-  /** repair: from this condition on, cost = build value × factor × (1 − condition); small repairs need no vote */
+  /** repairs: from this condition on, cost = build value × factor × (1 − condition); small repairs need no vote */
   repAb: 0.7, repFaktor: 0.4, repKlein: 60,
+  /** upgrades (Ausbaustufen) of structures: level 1..max; each level strengthens the effect by `ausbauBonus`
+   *  (project modifiers get a higher exponent, bridges & fields are scaled accordingly). The council votes to
+   *  extend a well-kept structure once it has stood for `ausbauAlter` days; cost = build value × factor × 1.25^lvl. */
+  ausbauMax: 3, ausbauBonus: 0.25, ausbauFaktor: 0.55, ausbauAlter: 180, ausbauAbstand: 45, ausbauCond: 0.6,
+  /** [Building time] an upgrade takes a day per so many coins of its cost, within these limits */
+  ausbauTaler: 14, ausbauTage: [8, 90] as [number, number],
   /** liege lord: rent = (base + head × inhabitants + treasury × share + wealth × share) × town × favour */
   zinsTag: 282, zinsFrist: 12, zinsGrund: 120, zinsKopf: 5, zinsKasse: 0.08, zinsVermoegen: 0.02, zinsStadt: 1.5, gunstErholung: 0.3,
   /** penalty rent after a refusal, interest on a delay, men-at-arms per 40 inhabitants */
@@ -118,7 +127,7 @@ const BAU_PRICE: Record<string, number> = { bretter: 1.3, stein: 1.2, naegel: 0.
 const DRAMA_BAU: Record<string, { name: string; cost: number }> = { brunnen: { name: T.dramaBau.brunnen!, cost: 250 }, kornspeicher: { name: T.dramaBau.kornspeicher!, cost: 400 }, bruecke: { name: T.dramaBau.bruecke!, cost: 300 }, palisade: { name: T.dramaBau.palisade!, cost: 300 } };
 const LOCAL_JOBS: Job[] = ["carpenter", "brickmaker", "limeburner", "woodcutter", "smith"];
 
-interface Anlage { cond: number; unpaid: number; since: number; asked?: number; rejected?: number; warned?: number }
+interface Anlage { cond: number; unpaid: number; since: number; asked?: number; rejected?: number; warned?: number; lvl?: number; uAsked?: number; uRejected?: number; /** [Building time] an upgrade in progress */ bau?: { from: number; days: number; cost: number } }
 interface Due { amount: number; base: number; deadline: number; stage: 0 | 1 | 2 | 3; reason: string; demanded: number; haggled?: boolean; refused?: boolean }
 interface Lord {
   name: string; title: string; seat: string; favour: number; streak: number; refusals: number; privileges: string[];
@@ -215,6 +224,22 @@ export class Geld {
     return a.cond >= 0.7 ? 1 : clamp((a.cond - 0.1) / 0.6, 0, 1);
   }
   cond(id: string): number { return this.anlagen[id]?.cond ?? 1; }
+  /** upgrade level (Stufe) of a structure: 1..ausbauMax; one per council vote, raised slowly over the years */
+  lvlOf(id: string): number { return Math.max(1, Math.min(GELD.ausbauMax, Math.round(this.anlagen[id]?.lvl ?? 1))); }
+  /** structure level factor for effects: 1 at level 1, +ausbauBonus per upgrade (a better built & kept structure serves better) */
+  lvlFactor(id: string): number { return this.enabled ? 1 + GELD.ausbauBonus * (this.lvlOf(id) - 1) : 1; }
+  /** a structure is restored by heaven's will (god event): condition back to 1; true if it exists */
+  restoreWork(id: string): boolean {
+    const an = this.anlagen[id]; if (!an) return false;
+    an.cond = 1; an.unpaid = 0; an.warned = 1; this.viewCache = undefined; return true;
+  }
+  /** nature hits an existing structure (flood, storm…): the condition drops by a random blow */
+  natureHit(id: string, why: string, lo = 0.2, hi = 0.45) {
+    if (!this.enabled) return;
+    const an = this.anlagen[id]; if (!an) return;
+    const w = this.works().find((x) => x.id === id);
+    this.damage(id, w?.name ?? id, why, this.r.range(lo, hi));
+  }
   /** extra levers from privileges and endowments (entw.recalc) */
   leverMods(): Partial<Record<Lever, number>>[] {
     if (!this.enabled) return [];
@@ -240,6 +265,7 @@ export class Geld {
     if (!this.lord.name) { const L = this.newLord(); this.lord.title = L.title; this.lord.seat = L.seat; this.lord.name = L.name; }
     if (this.lord.nextDemand < 0) this.lord.nextDemand = this.nextDemandDay(d);
     this.syncAnlagen();
+    this.tickBau(); // [Building time]
     this.dailyUnterhalt(d);
     this.dailyLord(d);
     this.dailyFeste(d);
@@ -281,6 +307,9 @@ export class Geld {
   private works(): { id: string; name: string; wert: number; rate: number }[] {
     const out: { id: string; name: string; wert: number; rate: number }[] = [];
     const e = this.entw();
+    // [Fields] the fields of the village are a structure too: kept up, worn by nature, upgradable
+    const fields = this.s.tiles?.fields.length ?? 0;
+    if (fields > 0) out.push({ id: "felder", name: T.fieldsWork, wert: this.fieldsWert(), rate: GELD.unterhalt.felder ?? 0.02 });
     for (const [id, n] of Object.entries(e?.built ?? {})) {
       if (!n || id === "felder") continue;
       const p = PROJECT.get(id); if (!p) continue;
@@ -291,7 +320,9 @@ export class Geld {
     for (const id of Object.keys(this.stiftungen)) { const st = STIFT.get(id); if (st && id !== "armenstiftung") out.push({ id, name: st.name, wert: st.cost, rate: GELD.unterhaltStiftung }); }
     return out;
   }
-  private syncAnlagen() { for (const w of this.works()) this.anlagen[w.id] ??= { cond: 1, unpaid: 0, since: this.day() }; }
+  private syncAnlagen() { for (const w of this.works()) { const a = (this.anlagen[w.id] ??= { cond: 1, unpaid: 0, since: this.day() }); a.lvl ??= 1; } }
+  /** worth of the fields as a structure (scales with the number of field tiles) */
+  private fieldsWert() { return 250 + 4 * Math.min(800, this.s.tiles?.fields.length ?? 0); }
   /** yearly upkeep of one work (grows a little with the town) */
   private upkeep(w: { wert: number; rate: number }) { return w.wert * w.rate * GELD.unterhaltMult * (0.7 + 0.3 * Math.min(2, this.pop() / 200)); }
   upkeepYear(): number { return this.works().reduce((n, w) => n + this.upkeep(w), 0); }
@@ -300,8 +331,9 @@ export class Geld {
     const storm = s.stormUntil > s.T;
     for (const w of works) {
       const an = this.anlagen[w.id]!;
-      // storms, frost, floods
-      if ((storm && r.chance(GELD.schadenSturm)) || (d % 30 === 20 && r.chance(GELD.schadenMonat))) this.damage(w.id, w.name, storm ? "sturm" : undefined);
+      // storms, frost, floods — fields and bridges lie out in the open and suffer more from storms
+      const exposed = w.id === "felder" || w.id === "bruecke" || w.id === "steinbruecke";
+      if (s.reife.open("storm") && ((storm && r.chance(GELD.schadenSturm * (exposed ? 2.5 : 1))) || (d % 30 === 20 && r.chance(GELD.schadenMonat)))) this.damage(w.id, w.name, storm ? "sturm" : undefined);
       if (an.cond < 0.5 && (an.warned ?? 1) >= 0.5) { an.warned = an.cond; this.chron("misc", T.decaySigns(this.theName(w.id, w.name), this.decayText(w.id)), [], false); this.addLog("bauten", T.decayLog(w.name, Math.round(an.cond * 100)), "minus", 3); }
       else if (an.cond < 0.2 && (an.warned ?? 1) >= 0.2) { an.warned = an.cond; this.chron("event", T.decayed(this.theName(w.id, w.name), this.decayText(w.id)), [], true); this.addLog("bauten", T.decayedLog(w.name), "minus", 4); for (const a of r.shuffle(this.adults()).slice(0, 10)) s.setEmotion(a, "anger", 0.3); }
       if (an.cond >= 0.7) an.warned = 1;
@@ -333,24 +365,77 @@ export class Geld {
       dr.motion({ kind: "ext", ext: "geld_reparatur", arg: w.id, prio: an.cond < 0.35 ? 4 : 3 });
       break;
     }
+    // upgrades (Ausbaustufen): over time a well-kept structure is extended – the council votes on it
+    for (const w of works) {
+      const an = this.anlagen[w.id]!;
+      if (an.bau || this.lvlOf(w.id) >= GELD.ausbauMax || an.cond < GELD.ausbauCond || d - an.since < GELD.ausbauAlter) continue;
+      const cost = this.ausbauCost(w.id);
+      if (!dr?.motion || dr.hasMotion?.("geld_ausbau") || d - (an.uAsked ?? -999) < GELD.ausbauAbstand || d - (an.uRejected ?? -999) < 120) continue;
+      if (s.treasury < cost + this.ruecklage() * 0.4) continue;
+      an.uAsked = d;
+      dr.motion({ kind: "ext", ext: "geld_ausbau", arg: w.id, prio: 2 });
+      break;
+    }
   }
   private theName(id: string, name: string) {
+    if (id === "felder") return T.fieldsThe;
     const p = PROJECT.get(id); if (p) return p.the;
     const st = STIFT.get(id); if (st) return st.the;
     return T.theFallback[id] ?? name;
   }
   private decayText(id: string) { return T.decay[id] ?? T.decayDefault; }
-  private damage(id: string, name: string, why?: string) {
+  private damage(id: string, name: string, why?: string, hit = this.r.range(0.15, 0.35)) {
     const an = this.anlagen[id]; if (!an) return;
-    const hit = this.r.range(0.15, 0.35);
     an.cond = Math.max(0, an.cond - hit);
     this.ycnt("schaeden");
-    const what = why === "sturm" ? T.stormCause : this.r.pick(T.damageCauses);
+    const what = why === "sturm" ? T.stormCause : why === "flut" ? T.floodCause : this.r.pick(T.damageCauses);
     this.s.story(`schaden:${id}`, 20, "event", T.damage(what, this.theName(id, name), this.decayText(id)), [], 0);
     this.addLog("bauten", T.damageLog(name, Math.round(an.cond * 100)), "minus", 2);
   }
   private wert(id: string) { return this.works().find((w) => w.id === id)?.wert ?? 400; }
   repairCost(id: string) { const an = this.anlagen[id]; return Math.max(15, Math.round(this.wert(id) * GELD.repFaktor * (1 - (an?.cond ?? 1)))); }
+  /** cost to extend a structure one level (grows with the level already reached) */
+  ausbauCost(id: string) { return Math.max(80, Math.round(this.wert(id) * GELD.ausbauFaktor * Math.pow(1.25, this.lvlOf(id) - 1))); }
+  /** raise a structure one level: pays from the treasury (unless heaven does it), restores condition, logs & tells it */
+  private ausbau(id: string, free = false): string {
+    const s = this.s, an = this.anlagen[id]; if (!an) return "";
+    const lvl = this.lvlOf(id);
+    if (lvl >= GELD.ausbauMax) return T.ausbauMaxed;
+    const cost = free ? 0 : this.ausbauCost(id);
+    if (!free && s.treasury < cost) return T.ausbauNoMoney;
+    if (cost) { this.spend("ausbau", cost); this.localShare(cost * 0.35); }
+    const nl = lvl + 1, nm = this.works().find((w) => w.id === id)?.name ?? id;
+    if (!free) { // the craftsmen need time: the more is changed, the longer
+      if (an.bau) return "";
+      an.uAsked = this.day(); an.bau = { from: this.day(), days: this.ausbauDays(cost), cost }; this.showBau(id); this.viewCache = undefined;
+      return T.ausbauBegun(this.theName(id, nm), nl, cost, an.bau.days);
+    }
+    this.raise(id, 0); return T.ausbauDone(this.theName(id, nm), nl, cost);
+  }
+  ausbauDays(cost: number) { return Math.round(Math.max(GELD.ausbauTage[0], Math.min(GELD.ausbauTage[1], cost / GELD.ausbauTaler))); }
+  /** progress 0..1 of a running upgrade */
+  bauOf(id: string): number | undefined { const b = this.anlagen[id]?.bau; return b && Math.max(0, Math.min(0.99, (this.day() - b.from) / b.days)); }
+  private showBau(id: string) {
+    const p = PROJECT.get(id), b = p?.improves ? undefined : this.s.bById.get(`bEntw_${id}`); if (!b) return;
+    const v = this.bauOf(id); if (v === undefined) delete b.umbau; else b.umbau = r2(v);
+    this.s.outbox.push({ type: "building", building: b });
+  }
+  private tickBau() {
+    for (const [id, an] of Object.entries(this.anlagen)) {
+      if (!an.bau) continue; const done = this.day() - an.bau.from;
+      if (done < an.bau.days) { if (Math.floor(done / an.bau.days * 10) !== Math.floor((done - 1) / an.bau.days * 10)) this.showBau(id); this.viewCache = undefined; continue; }
+      const cost = an.bau.cost; delete an.bau; this.raise(id, cost); this.showBau(id);
+      this.s.story(`ausbau:${id}`, 25, "festival", T.ausbauStory(this.theName(id, this.works().find((w) => w.id === id)?.name ?? id), this.lvlOf(id)), [], 0);
+    }
+  }
+  private raise(id: string, cost: number) {
+    const an = this.anlagen[id]!, nl = this.lvlOf(id) + 1; delete an.bau;
+    an.lvl = nl; an.cond = 1; an.unpaid = 0; an.warned = 1; an.uAsked = this.day();
+    const name = this.works().find((w) => w.id === id)?.name ?? id;
+    this.ycnt("ausbauten");
+    this.addLog("bauten", T.ausbauLog(name, nl, cost), "plus", 3);
+    this.viewCache = undefined;
+  }
   private repair(id: string, voted: boolean): string {
     const s = this.s, an = this.anlagen[id]; if (!an) return "";
     const cost = this.repairCost(id);
@@ -510,6 +595,21 @@ export class Geld {
         return 0.3 + (b.Teilen ?? 0) * 0.2 + (T > c * 4 ? 0.3 : T < c * 1.5 ? -0.3 : 0) + (1 - this.cond(id)) * 0.4 - (a.coins > 300 ? 0.05 : 0) + (LOCAL_JOBS.includes(a.info.job) ? 0.2 : 0);
       },
       apply: (q, pass) => { const id = q.arg ?? ""; const an = this.anlagen[id]; if (!pass) { if (an) an.rejected = this.day(); this.addLog("rat", T.repairRejectedLog(id), "minus", 2); return ""; } return this.repair(id, true); },
+    };
+    dr.extMotions["geld_ausbau"] = {
+      text: (q) => {
+        const id = q.arg ?? "", w = this.works().find((x) => x.id === id), cost = this.ausbauCost(id), lvl = this.lvlOf(id);
+        return T.ausbauMotion(this.theName(id, w?.name ?? id), lvl, cost, Math.round(this.cond(id) * 100), Math.round(this.s.treasury));
+      },
+      lean: (a, q) => {
+        const id = q.arg ?? "", c = this.ausbauCost(id), T = this.s.treasury, b = a.beliefs;
+        return 0.25 + (b.Neues ?? 0) * 0.2 + (b.Teilen ?? 0) * 0.15 + (T > c * 4 ? 0.3 : T < c * 1.5 ? -0.35 : 0) + this.cond(id) * 0.25 + (LOCAL_JOBS.includes(a.info.job) ? 0.2 : 0) - (this.lvlOf(id) - 1) * 0.1;
+      },
+      apply: (q, pass) => {
+        const id = q.arg ?? "", an = this.anlagen[id]; if (!an) return "";
+        if (!pass) { an.uRejected = this.day(); this.addLog("rat", T.ausbauRejectedLog(this.works().find((x) => x.id === id)?.name ?? id), "minus", 1); return ""; }
+        return this.ausbau(id);
+      },
     };
     dr.extMotions["geld_fest"] = {
       text: (q) => {
@@ -1040,6 +1140,38 @@ export class Geld {
         return true;
       }
       case "geld_schaden": { const w = this.works(); if (!w.length) return true; this.syncAnlagen(); const x = this.r.pick(w); this.damage(x.id, x.name, "sturm"); this.damage(x.id, x.name, "sturm"); return true; }
+      case "geld_erlass": {
+        const L = this.lord;
+        if (L.due) {
+          const amt = L.due.amount;
+          L.due = undefined;
+          L.favour = clamp(L.favour + 0.2, -1, 1);
+          this.ycnt("zins_erlassen", amt);
+          this.chron("event", T.erlass(this.lordName(), amt), [], true);
+        } else {
+          L.favour = clamp(L.favour + 0.1, -1, 1);
+          this.chron("event", T.erlassQuiet(this.lordName()), [], true);
+        }
+        return true;
+      }
+      case "geld_reparatur": {
+        const w = this.works();
+        this.syncAnlagen();
+        let n = 0;
+        for (const x of w) { const an = this.anlagen[x.id]!; if (an.cond < 1) { an.cond = 1; an.unpaid = 0; an.warned = 1; n++; } }
+        if (n) this.ycnt("reparaturen", n);
+        this.chron("event", T.repariert(n), [], true);
+        return true;
+      }
+      case "geld_ausbau": {
+        this.syncAnlagen();
+        const cand = this.works().filter((x) => this.lvlOf(x.id) < GELD.ausbauMax).sort((a, b) => this.cond(b.id) - this.cond(a.id));
+        if (!cand.length) { this.chron("event", T.ausbauMaxed, [], true); return true; }
+        const x = cand[0]!, nm = x.name;
+        this.ausbau(x.id, true);
+        this.chron("event", T.ausbauChron(this.theName(x.id, nm), this.lvlOf(x.id)), [], true);
+        return true;
+      }
     }
     return false;
   }
@@ -1068,7 +1200,7 @@ export class Geld {
     this.viewCache = {
       kasse: Math.round(s.treasury), ruecklage: Math.round(this.ruecklage()), year: book(y), lastYear: book(py),
       unterhaltJahr: Math.round(this.upkeepYear()),
-      anlagen: works.map((w) => ({ id: w.id, name: w.name, cond: r2(this.cond(w.id)), jahr: Math.round(this.upkeep(w)), rep: this.cond(w.id) < 0.98 ? this.repairCost(w.id) : 0 })).sort((a, b) => a.cond - b.cond),
+      anlagen: works.map((w) => ({ id: w.id, name: w.name, cond: r2(this.cond(w.id)), lvl: this.lvlOf(w.id), bau: this.bauOf(w.id), jahr: Math.round(this.upkeep(w)), rep: this.cond(w.id) < 0.98 ? this.repairCost(w.id) : 0 })).sort((a, b) => a.cond - b.cond),
       lord: { name: this.lordName(), favour: r2(L.favour), streak: L.streak, refusals: L.refusals, privileges: L.privileges.map((id) => PRIVILEGIEN.find((p) => p.id === id)?.name ?? id),
         due: L.due ? { amount: L.due.amount, deadline: L.due.deadline, stage: L.due.stage, reason: L.due.reason } : undefined, nextDay: L.nextDemand, soldiers: L.soldiers?.n ?? 0,
         history: L.history.slice(-6).reverse().map((h) => ({ y: h.y, amount: Math.round(h.amount), paid: Math.round(h.paid), how: h.how })), envoy: this.ag(L.envoy?.id)?.info.id },
@@ -1163,6 +1295,7 @@ export class Geld {
       preis: d.preis ?? {}, years: d.years ?? {}, stats: d.stats ?? {}, log: d.log ?? [], snap: d.snap,
     });
     if (this.lord.envoy && !this.s.agents.get(this.lord.envoy.id)?.alive) this.lord.envoy = undefined;
+    for (const a of Object.values(this.anlagen)) a.lvl ??= 1;
     this.viewCache = undefined;
   }
 }

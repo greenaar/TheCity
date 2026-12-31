@@ -1,5 +1,7 @@
 # Monthly report (agent “Monthly report”)
 
+> The reports now come at the end of every season (90 days, ids `<year>-q1` … `-q4`, kind `quartal`). Older monthly and yearly files stay readable.
+
 One report per village month (30 days) that shows what is **new** in the village and strictly separates
 (a) real changes in the simulation from (b) things that exist **only in the gossip** (invented by Nemotron in the dialogues).
 

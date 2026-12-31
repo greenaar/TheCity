@@ -1,0 +1,19 @@
+// Checks winter life: snowmen, ice rink, sledges, winter market and race, thin ice behind its gate, stakes and the save (server/winter.ts).
+// Usage: bun run tools/winter-check.ts
+import "../server/config.ts";
+import { Sim } from "../server/sim.ts";
+const log = console.log; console.log = () => {};
+let fails = 0, c = Date.now(); const ok = (x: boolean, what: string) => { log(`  ${x ? "ok" : "FAIL"}: ${what}`); if (!x) fails++; };
+const run = (s: Sim, steps: number, each?: () => void) => { for (let i = 0; i < steps; i++) { s.advance(10, c += 1000); s.outbox.length = 0; each?.(); } };
+const gate = (s: Sim, g: string, v: () => number) => { const lv = s.reife.level.bind(s.reife); s.reife.level = (k) => (k === g ? v() : lv(k)); };
+const reload = (s: Sim) => { const z = new Sim(1); z.load(JSON.parse(JSON.stringify(s.save()))); return z; };
+const build = (s: Sim, id: string) => { const e = s.entw as any; s.treasury = Math.max(s.treasury, 9000); for (const g of ["bretter", "stein", "ziegel", "naegel", "eisen", "kalk", "glas", "werkzeug"]) s.economy.add(g, 900); e.projectVote(id, true); const p = e.projects.find((x: any) => x.id === id); if (p) { p.miss = {}; e.finishProject(p); } return p; };
+/** jump to a day of the year, at an hour, without living through the time between */
+const day = (s: Sim, doy: number, h = 0) => { const d = s.dayAbs(), y = Math.floor(d / 360) + (d % 360 >= doy ? 1 : 0); s.T = (y * 360 + doy) * 1440 + h * 60; (s as any).lastDay = s.dayAbs(); };
+const town = (s: Sim) => { s.nachbarn.towns.push({ id: "t1", name: "Testing", side: "east", days: 2, cheap: "korn", dear: "tuch", base: "korn", until: 1e9, stance: 0.2, since: 0, trades: 0, people: [], asked: {} } as any); };
+const told = (s: Sim, n: number) => s.chronicle.length > n;
+const s = new Sim(9); s.initFresh(); run(s, 60); const k = s.winter as any; let open = 0; gate(s, "ice", () => open); s.reife.people = () => 80; day(s, 100); k.daily(); ok(!k.view(), "nothing to see in summer"); day(s, 286, 6); k.daily(); ok(!!k.rink, "an ice rink on the meadow"); const o = k.rink; ok(s.freizeit.onPlay(o.x + 1, o.y + 1) && s.walkable(o.y * s.map.width + o.x), "nobody builds on it, everybody can walk on it");
+const seen = new Set<string>(); run(s, 144 * 14, () => { for (const a of s.living()) if (a.task && a.phase === "do") seen.add(a.task.kind); }); ok(seen.has("eislauf"), "people skate"); ok(k.men.length > 0 && k.men.length <= 5, `${k.men.length} snowmen`); ok(seen.has("rodeln") || !k.slope(s.entw.center()).length, "people sledge where there are hills"); ok(k.saved === 0, "nobody breaks in before the gate opens");
+day(s, 336); k.daily(); ok(k.view().market === 1 && s.festivalUntil > s.T, "winter market"); run(s, 144 * 3, () => { for (const a of s.living()) if (a.task) seen.add(a.task.kind); }); ok(seen.has("wintermarkt") && !!k.champion, `at the market; fastest on the ice: ${k.champion}`); day(s, 340); open = 1; for (let i = 0; i < 3000 && !k.saved; i++) { k.last = -999; k.daily(); } ok(k.saved === 1, "afterwards somebody breaks in and is pulled out");
+s.treasury = 200; s.drama.extMotions.eis_wache!.apply({} as any, true); ok(!!k.view().stakes && s.treasury === 170, "stakes on the ice"); const z = reload(s); ok(z.winter.men.length === k.men.length && z.winter.champion === k.champion && !!z.winter.rink, "saved and loaded"); day(s, 5); k.daily(); ok(!k.men.length && !k.rink && !k.view(), "in spring it all melts"); day(s, 120); s.god("first_snow"); ok(!!k.view()?.odd, "god mode: snow in summer"); let n = s.chronicle.length; s.god("thin_ice"); ok(told(s, n), "thin ice in summer is only a story"); day(s, 300); s.god("thin_ice"); ok(k.saved === 2, "in winter it is not"); const e = new Sim(3); e.initFresh(); e.god("thin_ice"); e.god("first_snow"); ok(true, "both events run in a new village");
+log(fails ? `${fails} FAILED` : "all ok"); process.exit(fails ? 1 : 0);

@@ -1,0 +1,62 @@
+// Texts of the elections (server/wahl.ts), per language.
+import { tx } from "../../shared/i18n.ts";
+import type { Camp, Promise_ } from "../wahl.ts";
+type C = { name: string; promise: string };
+const en = {
+  camp: { farmers: "the farmers", craft: "the crafts", church: "the church", learned: "the learned" } as Record<Camp, string>,
+  promise: { tax: "lower taxes", poor: "bread for the poor", build: "something new for everybody", stores: "full stores", feast: "a feast for the whole village", peace: "an end to the feuds" } as Record<Promise_, string>,
+  elder: (n: string): string => `When there is something to decide, people now look to ${n} first. Nobody has voted on it, it is simply so.`,
+  open: (c: C[], d: number): string => `The village is to have a head. In ${d} days everybody votes on the square. ${c.map((x) => `${x.name} promises ${x.promise}`).join("; ")}.`,
+  voteWalk: "goes to the square to vote", voteDo: "drops a pebble into one of the jars", speakWalk: "goes to the square to speak", speakDo: (p: string): string => `stands on a barrel and promises ${p}`, hearWalk: "wants to hear what the candidates say", hearDo: "listens to the speeches and has an opinion",
+  result: (n: string, again: boolean, t: string, p: string): string => `The pebbles are counted: ${n} ${again ? "stays head of the village" : "is the new head of the village"} (${t}). The promise: ${p}.`,
+  wonMem: "The village has chosen me.", lostMem: (n: string): string => `I lost the election to ${n}.`, dispute: "the election",
+  caught: (n: string): string => `Two people compare their purses at the inn and find the same new coins in them. ${n} has bought votes and is struck from the list.`,
+  scandal: (n: string): string => `It comes out: ${n} has filled more than one pocket in secret, among them their own. At the well there is talk of nothing else.`,
+  trusted: (n: string): string => `${n} sits up half the night with everybody who has a worry. The next morning the whole village speaks well of it.`,
+  gone: (n: string): string => `The village has lost its head: ${n} is no longer here. There will be an election.`, feast: (n: string): string => `${n} keeps a promise: tables on the square, music and roast for everybody.`,
+  peace: (n: string, a: string, b: string): string => `${n} fetches ${a} and ${b} to the same table and does not let them go before both have eaten.`,
+  kept: (n: string, p: string): string => `A year in office is over. ${n} had promised ${p}, and has kept the promise.`, broken: (n: string, p: string): string => `A year in office is over. ${n} had promised ${p}. People are still waiting for it.`,
+  recall: (n: string) => ({ title: `Remove ${n} from office?`, yes: "Take the office away", no: "Leave things as they are", lage: `Many are dissatisfied with ${n} as head of the village and demand a new election.` }),
+  recalled: (n: string): string => `${n} puts the key of the village chest on the table and leaves. There will be a new election.`, stays: (n: string): string => `${n} stays in office.`, recallMem: "They took the office away from me.",
+  noteHead: { elder: "People listen to this person first (village elder).", head: "Elected head of the village.", mayor: "Mayor of the town." }, notePromise: (p: string): string => `Has promised ${p}.`, noteCand: (p: string): string => `Stands for election and promises ${p}.`,
+  noteRecord: (k: number, b: number): string => `Promises in office: ${k} kept, ${b} broken.`,
+};
+const de: typeof en = {
+  camp: { farmers: "Landleute", craft: "Handwerk", church: "Kirche", learned: "Gelehrte" },
+  promise: { tax: "niedrigere Abgaben", poor: "Brot für die Armen", build: "etwas Neues für alle", stores: "volle Speicher", feast: "ein Fest für das ganze Dorf", peace: "ein Ende der Fehden" },
+  elder: (n) => `Wenn es etwas zu entscheiden gibt, schauen jetzt alle zuerst zu ${n}. Abgestimmt hat darüber niemand, es ist einfach so.`,
+  open: (c, d) => `Das Dorf soll ein Oberhaupt bekommen. In ${d} Tagen stimmen alle auf dem Platz ab. ${c.map((x) => `${x.name} verspricht ${x.promise}`).join("; ")}.`,
+  voteWalk: "geht zum Platz, um abzustimmen", voteDo: "wirft einen Kiesel in einen der Krüge", speakWalk: "geht zum Platz, um zu reden", speakDo: (p) => `steht auf einem Fass und verspricht ${p}`, hearWalk: "will hören, was da versprochen wird", hearDo: "hört den Reden zu und hat eine Meinung",
+  result: (n, again, t, p) => `Die Kiesel sind gezählt: ${again ? `${n} bleibt Oberhaupt des Dorfes` : `Das Dorf hat ein neues Oberhaupt, ${n}`} (${t}). Das Versprechen: ${p}.`,
+  wonMem: "Das Dorf hat mich gewählt.", lostMem: (n) => `Ich habe die Wahl gegen ${n} verloren.`, dispute: "die Wahl",
+  caught: (n) => `Im Wirtshaus vergleichen zwei ihre Beutel und finden darin die gleichen neuen Münzen. ${n} hat Stimmen gekauft und wird von der Liste gestrichen.`,
+  scandal: (n) => `Es kommt heraus: ${n} hat heimlich mehr als eine Tasche gefüllt, auch die eigene. Am Brunnen redet man von nichts anderem.`,
+  trusted: (n) => `${n} sitzt die halbe Nacht mit allen zusammen, die Sorgen haben. Am nächsten Morgen spricht das ganze Dorf gut davon.`,
+  gone: (n) => `Das Dorf hat sein Oberhaupt verloren: ${n} ist nicht mehr da. Es wird neu gewählt.`, feast: (n) => `${n} hält Wort: Tische auf dem Platz, Musik und Braten für alle.`,
+  peace: (n, a, b) => `${n} holt ${a} und ${b} an denselben Tisch und lässt niemanden gehen, bevor beide gegessen haben.`,
+  kept: (n, p) => `Ein Jahr im Amt ist um. Versprochen hatte ${n}: ${p}. Das Versprechen ist gehalten.`, broken: (n, p) => `Ein Jahr im Amt ist um. Versprochen hatte ${n}: ${p}. Darauf wartet man noch.`,
+  recall: (n) => ({ title: `${n} das Amt nehmen?`, yes: "Das Amt entziehen", no: "Alles lassen, wie es ist", lage: `Viele sind unzufrieden mit ${n} an der Spitze des Dorfes und verlangen eine neue Wahl.` }),
+  recalled: (n) => `${n} legt den Schlüssel der Dorftruhe auf den Tisch und geht. Es wird neu gewählt.`, stays: (n) => `${n} bleibt im Amt.`, recallMem: "Sie haben mir das Amt genommen.",
+  noteHead: { elder: "Auf diese Stimme hört das Dorf zuerst (Dorfälteste).", head: "Gewähltes Oberhaupt des Dorfes.", mayor: "Steht der Stadt vor." }, notePromise: (p) => `Versprochen: ${p}.`, noteCand: (p) => `Stellt sich zur Wahl und verspricht ${p}.`,
+  noteRecord: (k, b) => `Versprechen im Amt: ${k} gehalten, ${b} gebrochen.`,
+};
+const pl: typeof en = {
+  camp: { farmers: "rolnicy", craft: "rzemiosło", church: "kościół", learned: "uczeni" },
+  promise: { tax: "niższe daniny", poor: "chleb dla ubogich", build: "coś nowego dla wszystkich", stores: "pełne spichlerze", feast: "ucztę dla całej wsi", peace: "koniec waśni" },
+  elder: (n) => `Gdy trzeba o czymś zdecydować, wszyscy patrzą teraz najpierw w jedną stronę: ${n}. Nikt nad tym nie głosował, po prostu tak jest.`,
+  open: (c, d) => `Wieś ma mieć swojego przywódcę. Dni do głosowania na placu: ${d}. Obietnice: ${c.map((x) => `${x.name} – ${x.promise}`).join("; ")}.`,
+  voteWalk: "idzie na plac głosować", voteDo: "wrzuca kamyk do jednego z dzbanów", speakWalk: "idzie na plac przemawiać", speakDo: (p) => `stoi na beczce i obiecuje: ${p}`, hearWalk: "chce posłuchać obietnic", hearDo: "słucha przemówień i ma swoje zdanie",
+  result: (n, again, t, p) => `Kamyki policzone: ${again ? `${n} dalej przewodzi wsi` : `wsi przewodzi teraz ${n}`} (${t}). Obietnica: ${p}.`,
+  wonMem: "Wieś wybrała mnie.", lostMem: (n) => `Przegrane wybory. Wygrywa ${n}.`, dispute: "wybory",
+  caught: (n) => `W karczmie dwie osoby porównują sakiewki i znajdują w nich takie same nowe monety. ${n} kupuje głosy i znika z listy.`,
+  scandal: (n) => `Wychodzi na jaw: ${n} potajemnie napełnia niejedną kieszeń, także własną. Przy studni nie mówi się o niczym innym.`,
+  trusted: (n) => `${n} przez pół nocy siedzi z każdym, kto ma zmartwienie. Rano cała wieś dobrze o tym mówi.`,
+  gone: (n) => `Wieś nie ma już przywódcy, odchodzi ${n}. Będą nowe wybory.`, feast: (n) => `${n} dotrzymuje słowa: stoły na placu, muzyka i pieczeń dla wszystkich.`,
+  peace: (n, a, b) => `${n} sadza przy jednym stole dwie osoby: ${a} i ${b}. Nikt nie wstaje, zanim oboje nie zjedzą.`,
+  kept: (n, p) => `Mija rok urzędowania. ${n} obiecuje i dotrzymuje: ${p}.`, broken: (n, p) => `Mija rok urzędowania. ${n} i obietnica: ${p}. Ludzie wciąż na to czekają.`,
+  recall: (n) => ({ title: `Odebrać urząd? (${n})`, yes: "Odebrać urząd", no: "Zostawić, jak jest", lage: `Wielu jest niezadowolonych z tego, jak ${n} przewodzi wsi, i żąda nowych wyborów.` }),
+  recalled: (n) => `${n} kładzie na stole klucz do wiejskiej skrzyni i wychodzi. Będą nowe wybory.`, stays: (n) => `${n} zachowuje urząd.`, recallMem: "Odebrano mi urząd.",
+  noteHead: { elder: "Wieś najpierw słucha tego głosu (starszyzna).", head: "Przewodzi wsi z wyboru.", mayor: "Stoi na czele miasta." }, notePromise: (p) => `Obietnica: ${p}.`, noteCand: (p) => `Staje do wyborów i obiecuje: ${p}.`,
+  noteRecord: (k, b) => `Obietnice na urzędzie: dotrzymane ${k}, złamane ${b}.`,
+};
+export const T = tx({ en, de, pl });

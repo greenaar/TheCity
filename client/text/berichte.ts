@@ -4,16 +4,16 @@ import type { Bericht } from "../../shared/protocol.ts";
 const plural = (n: number, one: string, few: string, many: string) => n === 1 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many;
 
 const en = {
-  btnTitle: "Annual reports: what is new in the village",
+  btnTitle: "Season reports: what is new in the village",
   btnLabel: "Reports",
-  barTitle: "Annual reports · What is new in the village",
+  barTitle: "Season reports · What is new in the village",
   mdTitle: "Open the report as Markdown (for Discord)", md: "Markdown",
   closeTitle: "Close (Esc)",
   retrospective: "Retrospective",
   stocktaking: " · Stocktaking",
   /** tag word shown on an item (wire values neu | weg | plus | minus) */
   tag: { neu: "new", weg: "gone", plus: "▲", minus: "▼" } as Record<string, string>,
-  empty: "There is no report yet. One appears at the end of every village year.",
+  empty: "There is no report yet. One appears at the end of every season.",
   gStatus: {
     ausstehend: "The conversations are still being evaluated …",
     aus: "Without AI there is no evaluation of the conversations – only the keyword count.",
@@ -30,15 +30,15 @@ const en = {
     `Generated from the simulation${introAi ? " · Introduction and evaluation of the talk with Nemotron" : kiTalk ? " · Evaluation of the talk with Nemotron" : ""} · File: data/reports/${id}.md`,
 };
 const de: typeof en = {
-  btnTitle: "Jahresberichte: was es im Dorf Neues gibt",
+  btnTitle: "Berichte jeder Jahreszeit: was es im Dorf Neues gibt",
   btnLabel: "Berichte",
-  barTitle: "Jahresberichte · Neuerungen im Dorf",
+  barTitle: "Berichte jeder Jahreszeit · Neuerungen im Dorf",
   mdTitle: "Bericht als Markdown öffnen (für Discord)", md: "Markdown",
   closeTitle: "Schließen (Esc)",
   retrospective: "Rückblick",
   stocktaking: " · Bestandsaufnahme",
   tag: { neu: "neu", weg: "weg", plus: "▲", minus: "▼" },
-  empty: "Noch gibt es keinen Bericht. Am Ende jedes Dorfjahres erscheint einer.",
+  empty: "Noch gibt es keinen Bericht. Am Ende jeder Jahreszeit erscheint einer.",
   gStatus: {
     ausstehend: "Die Auswertung der Gespräche läuft noch …",
     aus: "Ohne KI keine Auswertung der Gespräche – nur die Stichwortzählung.",
@@ -55,15 +55,15 @@ const de: typeof en = {
     `Aus der Simulation erstellt${introAi ? " · Einleitung und Gerede-Auswertung mit Nemotron" : kiTalk ? " · Gerede-Auswertung mit Nemotron" : ""} · Datei: data/reports/${id}.md`,
 };
 const pl: typeof en = {
-  btnTitle: "Roczne raporty: co nowego we wsi",
+  btnTitle: "Raporty kwartalne: co nowego we wsi",
   btnLabel: "Raporty",
-  barTitle: "Roczne raporty · Nowości we wsi",
+  barTitle: "Raporty kwartalne · Nowości we wsi",
   mdTitle: "Otwórz raport jako Markdown (dla Discorda)", md: "Markdown",
   closeTitle: "Zamknij (Esc)",
   retrospective: "Retrospekcja",
   stocktaking: " · Inwentaryzacja",
   tag: { neu: "nowe", weg: "zniknęło", plus: "▲", minus: "▼" },
-  empty: "Nie ma jeszcze raportu. Pojawia się on na końcu każdego roku wiejskiego.",
+  empty: "Nie ma jeszcze raportu. Pojawia się on na końcu każdej pory roku.",
   gStatus: {
     ausstehend: "Rozmowy są wciąż oceniane …",
     aus: "Bez AI nie ma oceny rozmów – jest tylko zliczanie słów kluczowych.",

@@ -8,15 +8,17 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { ConvexGeometry } from "three/examples/jsm/geometries/ConvexGeometry.js";
 import type { ModelCtx } from "../api.ts";
 import { LAYER_INDEX, glassMaterial, setGlassNight, surfaceMaterial, type Layer } from "./surface.ts";
-import { quality } from "../quality.ts";
+import { shadows as shadowMode, quality } from "../quality.ts";
 
 export type MatKey =
   | "plaster" | "timber" | "wood" | "roof" | "slate" | "thatch" | "stone" | "brick"
   | "paint" | "cloth" | "glassLit" | "glassDark" | "snow" | "metal" | "glow" | "water" | "foliage"
   // [Building] new surfaces
-  | "loam" | "ashlar" | "shingle" | "planks" | "gold";
+  | "loam" | "ashlar" | "shingle" | "planks" | "gold"
+  // [Gardens] see-through panes of the glasshouse
+  | "pane";
 
-type Group = "surface" | "glass" | "glow" | "cloth" | "water";
+type Group = "surface" | "glass" | "glow" | "cloth" | "water" | "pane";
 interface MatDef {
   layer: Layer;
   uv: number;            // texture repeats per world unit
@@ -50,6 +52,7 @@ const DEFS: Record<MatKey, MatDef> = {
   glassDark: { layer: "flat", uv: 1, tintTex: 1, rough: 0.3, group: "glass" },
   glow: { layer: "flat", uv: 1, tintTex: 1, rough: 1, group: "glow" },
   water: { layer: "flat", uv: 1, tintTex: 1, rough: 0.15, group: "water" },
+  pane: { layer: "flat", uv: 1, tintTex: 1, rough: 0.1, group: "pane" },
 };
 
 /** texture repeats per world unit of a material key (for geometry that brings its own UVs) */
@@ -79,6 +82,8 @@ export function material(key: MatKey, _ctx?: ModelCtx): THREE.Material {
     m = s;
   } else if (g === "water") {
     m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.15, transparent: true, opacity: 0.85 });
+  } else if (g === "pane") {
+    m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide });
   } else {
     m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.95, side: THREE.DoubleSide });
   }
@@ -249,7 +254,7 @@ export class Kit {
         const mesh = new THREE.Mesh(geo, material(keyOf(gname)));
         mesh.name = name + "-" + gname;
         // small parts stay out of the shadow pass (except mid parts on "hoch")
-        mesh.castShadow = shadows && name === "mid" && quality === "hoch" && gname === "surface";
+        mesh.castShadow = false; mesh.userData.fineShadow = shadows && shadowMode === "full" && name === "mid" && quality === "hoch" && gname === "surface"; // [Performance] scene.ts switches it on close up
         mesh.receiveShadow = true;
         near.add(mesh);
       }

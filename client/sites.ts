@@ -42,8 +42,17 @@ function workers(jobs: string[], near?: Building, rad = 8) {
   return out;
 }
 
+/** [Farms] animals and fields of a farm; a field belongs to the nearest farm */
+function farmHtml(b: Building): string {
+  const F = S.buildings.filter((x) => x.kind === "farm"), code = S.stats?.economy?.fields ?? "", M = S.map, cnt = new Map<string, number>(); let n = 0;
+  if (M) { let i = 0; const d = (q: Building, x: number, y: number) => Math.hypot(q.x + q.w / 2 - x, q.y + q.h / 2 - y); for (let k = 0; k < M.terrain.length; k++) if (M.terrain[k] === "field") { const c = code[i++], x = k % M.width + 0.5, y = Math.floor(k / M.width) + 0.5, me = d(b, x, y); if (F.some((q) => q !== b && d(q, x, y) < me)) continue; n++; if (c) cnt.set(c, (cnt.get(c) ?? 0) + 1); } }
+  const h = b.herd, rows: [string, string][] = [...(h ? [[T.farm.cows, String(h.cows)], [T.farm.sheep, String(h.sheep)], ...(h.horses ? [[T.farm.horses, String(h.horses)]] : [])] as [string, string][] : []), [T.farm.land, T.farm.landLine(n)], ...(cnt.size ? [[T.farm.crop, [...cnt].sort((p, q) => q[1] - p[1]).slice(0, 4).map(([c, k]) => `${k}× ${T.farm.state[c] ?? c}`).join(" · ")]] as [string, string][] : [])];
+  return `<div class="trsite"><div class="trgrid">${rows.map(([k, x]) => `<span class="k">${k}</span><span>${esc(x)}</span>`).join("")}</div></div>`;
+}
+
 /** panel section for a site building ("" for every other building) */
 export function siteHtml(b: Building): string {
+  if (b.kind === "farm") return farmHtml(b);
   if (!SITE.has(b.kind)) return "";
   const v: SmithyView | undefined = S.stats?.smithy;
   const g = v?.goods;

@@ -16,7 +16,7 @@ import type { AgentInfo, AgentState, Building, Prop, Season } from "../../shared
 /** Elevation 0..1 from the protocol is multiplied by this (world units). */
 export const HEIGHT_SCALE = 2.2;
 
-/** Texture names produced by the texture pipeline in client/assets/tex/<name>.jpg (seamless, sRGB). */
+/** Texture names produced by the texture pipeline in client/assets/tex/<name>.webp (seamless, sRGB). */
 export type TexName =
   | "grass" | "meadow" | "forest_floor" | "dirt_road" | "cobble" | "field_soil" | "field_wheat"
   | "sand" | "rock" | "snow" | "riverbed"

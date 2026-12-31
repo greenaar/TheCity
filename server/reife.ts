@@ -1,0 +1,245 @@
+// [Maturity] How much a village can bear (server/reife.ts, class Reife, sim.reife). Every hardship asks here before it strikes.
+//  • Four things count: the age of the village, the number of people, how densely the settled land is lived on and what they have
+//    learned (true discoveries). People get time to grow and learn before nature turns against them.
+//  • `level(gate)` is 0 (spared) to 1 (full force). The weakest of the four decides, so a big town that is young, an old one
+//    that is small, a large one that is spread out thinly and one that knows nothing yet are all spared.
+//  • This holds for what happens by itself. God mode (the buttons) is exempt: whoever presses gets the event at any time.
+//  • Measured density (people per 100 settled tiles): new village 3.2–3.4, 63 people on day 62: 3.75, 114 people on day 134: 4.5.
+import type { Sim } from "./sim.ts";
+import type { GateName, MaturityView } from "../shared/protocol.ts";
+import { clamp } from "./rng.ts";
+
+type Range = readonly [from: number, full: number];
+interface GateDef { day: Range; people: Range; density: Range; learned: Range }
+export const GATES = {
+  /** storms, and the damage they do to works */
+  storm: { day: [90, 360], people: [55, 110], density: [3.4, 4.8], learned: [5, 10] },
+  /** wolves, a lost child, murrain in the barns */
+  wild: { day: [120, 420], people: [60, 120], density: [3.5, 4.8], learned: [6, 12] },
+  /** a house burns down */
+  fire: { day: [150, 540], people: [65, 130], density: [3.7, 5], learned: [6, 12] },
+  /** floods and failed harvests */
+  disaster: { day: [240, 720], people: [75, 150], density: [3.8, 5.2], learned: [8, 14] },
+  /** fever and pestilence; krankheit.ts adds its own limits (SERIOUS) */
+  illness: { day: [120, 600], people: [80, 180], density: [3.8, 5.5], learned: [7, 14] },
+  /** hard frosts; the first winter (days 270–359) is always mild */
+  frost: { day: [360, 1080], people: [60, 160], density: [3.6, 5.5], learned: [8, 14] },
+  /** dry summers; the first summer is always a normal one */
+  drought: { day: [360, 1080], people: [75, 180], density: [3.8, 5.5], learned: [8, 14] },
+  /** poachers and smugglers: a nuisance, not a danger */
+  poaching: { day: [150, 540], people: [70, 160], density: [3.8, 5.5], learned: [6, 12] },
+  /** a robber band on the trade roads */
+  robbers: { day: [300, 1080], people: [90, 200], density: [4, 6], learned: [8, 14] },
+  /** the council may banish those who offend again and again: a small village needs everybody */
+  banish: { day: [120, 540], people: [60, 140], density: [3.5, 5], learned: [5, 10] },
+  /** quarrels over an inheritance that end in court */
+  estates: { day: [120, 540], people: [60, 140], density: [3.5, 5], learned: [5, 10] },
+  /** boats overturn */
+  water: { day: [150, 540], people: [65, 140], density: [3.6, 5], learned: [7, 13] },
+  /** the very old need somebody to look after them; before that they simply manage */
+  care: { day: [180, 720], people: [60, 140], density: [3.5, 5], learned: [6, 11] },
+  /** fruit blight in the orchard */
+  blight: { day: [360, 1080], people: [70, 160], density: [3.8, 5.2], learned: [8, 14] },
+  /** bought votes, and a head of the village who is voted out */
+  intrigue: { day: [240, 900], people: [90, 180], density: [4, 5.5], learned: [8, 14] },
+  /** the ditches fill up and the water goes foul */
+  foul: { day: [240, 900], people: [70, 160], density: [3.8, 5.4], learned: [6, 12] },
+  /** beer goes sour, brawls at the inn */
+  brew: { day: [240, 900], people: [75, 170], density: [3.8, 5.4], learned: [7, 13] },
+  /** boar in the fields, foxes in the henhouse */
+  vermin: { day: [180, 720], people: [60, 150], density: [3.6, 5.2], learned: [6, 12] },
+  /** dares that end badly, children who run away, wanderers who never come back */
+  youth: { day: [180, 720], people: [65, 140], density: [3.6, 5], learned: [6, 12] },
+  /** grave petitions: mercy, sickness, hunger, leaving for good (only while petitions are switched on) */
+  gravity: { day: [180, 720], people: [70, 150], density: [3.6, 5], learned: [7, 12] },
+  /** families who fled from somewhere else ask for a roof */
+  refuge: { day: [360, 1080], people: [90, 180], density: [4, 5.5], learned: [9, 15] },
+  /** rising rents and unrest in a town */
+  unrest: { day: [540, 1440], people: [140, 240], density: [4.4, 6], learned: [12, 18] },
+  /** a war between others passes through: the last gate of all */
+  war: { day: [1080, 2160], people: [150, 260], density: [4.6, 6.2], learned: [14, 20] },
+  /** ships are wrecked, storm surges in the harbour */
+  sea: { day: [420, 1200], people: [80, 170], density: [3.8, 5.2], learned: [9, 15] },
+  /** cave-ins and flooding in the deep mine */
+  shaft: { day: [300, 960], people: [75, 160], density: [3.8, 5.2], learned: [8, 14] },
+  /** bankruptcies and a run on the bank */
+  ruin: { day: [720, 1620], people: [150, 250], density: [4.4, 6], learned: [13, 19] },
+  /** rumours in print, forbidden pamphlets */
+  print: { day: [600, 1500], people: [110, 220], density: [4.2, 5.8], learned: [15, 21] },
+  /** the first winter of the daughter village is a hungry one */
+  daughter: { day: [900, 1980], people: [140, 250], density: [4.4, 6], learned: [12, 18] },
+  /** suspicion and spite towards newcomers */
+  friction: { day: [300, 960], people: [80, 170], density: [3.8, 5.2], learned: [8, 14] },
+  /** sabotage, tolls and people who leave for the rival town */
+  rivalry: { day: [480, 1320], people: [95, 200], density: [4, 5.6], learned: [10, 16] },
+  /** scaffolds fall, building costs more than was said */
+  scaffold: { day: [420, 1260], people: [90, 190], density: [4, 5.6], learned: [11, 17] },
+  /** trials for heresy */
+  heresy: { day: [540, 1440], people: [110, 210], density: [4.2, 5.8], learned: [12, 18] },
+  /** broken bones, wounds that turn bad, failed cures, quacks */
+  quacks: { day: [300, 1080], people: [80, 180], density: [3.8, 5.4], learned: [8, 14] },
+  /** smugglers and burglars at night */
+  smuggling: { day: [360, 1200], people: [100, 200], density: [4, 5.8], learned: [9, 15] },
+  /** dogs that bite and dogs that kill sheep */
+  rabid: { day: [240, 840], people: [60, 150], density: [3.5, 5], learned: [6, 11] },
+  /** grave robbers, and a curse that people believe in */
+  curse: { day: [300, 960], people: [65, 160], density: [3.6, 5.2], learned: [7, 13] },
+  /** pickpockets, false coins and brawls at the fair */
+  fair: { day: [360, 1080], people: [85, 180], density: [3.8, 5.4], learned: [8, 14] },
+  /** explosions, ruined inventors and fear of machines */
+  invent: { day: [480, 1320], people: [95, 200], density: [4, 5.6], learned: [11, 17] },
+  /** false relics and a split in the church */
+  schism: { day: [540, 1440], people: [110, 215], density: [4.2, 5.8], learned: [12, 18] },
+  /** broken banks, floods and quarrels over water */
+  dam: { day: [480, 1380], people: [110, 210], density: [4, 5.6], learned: [11, 17] },
+  /** vinegar, burst barrels, too much from the barrel */
+  cellar: { day: [360, 1080], people: [80, 170], density: [3.8, 5.2], learned: [8, 14] },
+  /** lost mailbags and letters that others have read */
+  mail: { day: [360, 1140], people: [85, 180], density: [3.8, 5.4], learned: [9, 15] },
+  /** thin ice on the river */
+  ice: { day: [300, 900], people: [60, 150], density: [3.5, 5], learned: [6, 12] },
+  /** panic under a dark sun, false prophets */
+  omens: { day: [420, 1260], people: [85, 180], density: [3.8, 5.4], learned: [8, 14] },
+  /** thefts and forgeries in the museum */
+  museum: { day: [600, 1500], people: [110, 210], density: [4.2, 5.6], learned: [12, 18] },
+  /** the hot spring dries up */
+  spring: { day: [480, 1380], people: [100, 200], density: [4, 5.6], learned: [10, 16] },
+  /** stolen instruments and a band that falls out */
+  music: { day: [240, 900], people: [60, 150], density: [3.5, 5], learned: [5, 11] },
+  /** moths, and quarrels about decent clothes */
+  fashion: { day: [360, 1080], people: [80, 170], density: [3.8, 5.2], learned: [8, 14] },
+  /** slugs and sabotage before the flower show */
+  garden: { day: [300, 960], people: [70, 160], density: [3.6, 5], learned: [6, 12] },
+  /** lost in the fog, avalanches */
+  mountain: { day: [360, 1140], people: [70, 165], density: [3.6, 5.2], learned: [7, 13] },
+  /** the wrong person under suspicion */
+  riddle: { day: [420, 1200], people: [90, 185], density: [3.8, 5.4], learned: [8, 14] },
+  /** gambling debts, a ban on coffee */
+  coffee: { day: [540, 1440], people: [110, 210], density: [4.2, 5.6], learned: [12, 18] },
+  /** scholars who fall out, made-up results */
+  academy: { day: [540, 1500], people: [95, 200], density: [4, 5.6], learned: [12, 18] },
+  /** a wrong forecast in the harvest */
+  weather: { day: [300, 1020], people: [70, 160], density: [3.6, 5], learned: [6, 12] },
+  /** highwaymen, broken axles */
+  coach: { day: [480, 1320], people: [90, 185], density: [3.9, 5.4], learned: [10, 16] },
+  /** an explosion, gold makers */
+  alchemy: { day: [480, 1380], people: [85, 180], density: [3.9, 5.4], learned: [10, 16] },
+  /** forgeries, portraits that are too honest */
+  studio: { day: [420, 1200], people: [80, 175], density: [3.8, 5.3], learned: [9, 15] },
+  /** smoke, a burst boiler, strikes */
+  steam: { day: [840, 1800], people: [125, 230], density: [4.4, 5.8], learned: [18, 26] },
+  /** a frame that collapses */
+  raising: { day: [120, 540], people: [45, 120], density: [2.6, 4.2], learned: [2, 7] },
+  /** the fire crew asleep, the well empty */
+  crew: { day: [180, 720], people: [60, 145], density: [3.2, 4.8], learned: [4, 10] },
+  /** a lost falcon, sick pigeons */
+  birds: { day: [240, 840], people: [65, 150], density: [3.3, 4.8], learned: [5, 11] },
+  /** cows on the line, a derailment */
+  rail: { day: [960, 1980], people: [150, 260], density: [4.6, 6], learned: [20, 28] },
+  /** a gas leak, a balloon gone with the wind */
+  gas: { day: [900, 1920], people: [140, 250], density: [4.5, 5.9], learned: [19, 27] },
+  /** a flop, a forbidden play */
+  theatre: { day: [600, 1560], people: [120, 220], density: [4.3, 5.7], learned: [14, 20] },
+  /** a run on the mutual fund, a cash box that does not add up */
+  fund: { day: [1080, 1980], people: [80, 180], density: [3.8, 5.3], learned: [10, 16] },
+  /** garbled telegrams, a broken wire */
+  wire: { day: [960, 1980], people: [150, 260], density: [4.6, 6], learned: [20, 28] },
+  /** a ghost on the plate, a picture that shows too much */
+  photo: { day: [600, 1500], people: [90, 185], density: [3.9, 5.4], learned: [11, 17] },
+  /** a brawl at the match, a broken leg */
+  ball: { day: [420, 1260], people: [65, 155], density: [3.5, 5], learned: [6, 12] },
+  /** bed bugs, quarrels with day trippers */
+  hotel: { day: [1020, 2040], people: [155, 265], density: [4.6, 6], learned: [20, 28] },
+  /** the lion gets out, the tent falls, somebody runs away with the circus */
+  circus: { day: [720, 1560], people: [70, 165], density: [3.6, 5.1], learned: [7, 13] },
+  /** a child is lost on a school trip */
+  trip: { day: [150, 900], people: [42, 135], density: [3, 4.8], learned: [3, 11] },
+  /** an angry swarm on the square */
+  bees: { day: [180, 960], people: [45, 140], density: [3.1, 4.9], learned: [3, 11] },
+  /** a paper lantern sets fire to a stall */
+  lantern: { day: [240, 1020], people: [50, 145], density: [3.2, 4.9], learned: [4, 12] },
+  /** somebody rides into the market stalls */
+  bike: { day: [600, 1440], people: [75, 175], density: [3.7, 5.2], learned: [9, 16] },
+  /** an animal gets out of the zoo */
+  zoo: { day: [780, 1620], people: [90, 185], density: [3.9, 5.3], learned: [9, 16] },
+  /** no electric light for days */
+  power: { day: [1140, 2160], people: [165, 275], density: [4.8, 6.2], learned: [21, 29] },
+  /** somebody picks the wrong mushroom */
+  mushroom: { day: [180, 960], people: [45, 140], density: [3.1, 4.9], learned: [3, 11] },
+  /** cheese spoils or is stolen */
+  dairy: { day: [300, 1080], people: [55, 150], density: [3.3, 5], learned: [5, 13] },
+  /** the puppets offend somebody */
+  toys: { day: [360, 1140], people: [62, 155], density: [3.4, 5], learned: [6, 13] },
+  /** the operator listens in, a storm silences the lines */
+  phone: { day: [1080, 2100], people: [155, 265], density: [4.7, 6.1], learned: [20, 28] },
+  /** a film catches fire */
+  film: { day: [1200, 2220], people: [172, 282], density: [4.9, 6.3], learned: [22, 30] },
+  /** the tram hits a cart */
+  tram: { day: [1320, 2400], people: [200, 310], density: [5.2, 6.6], learned: [24, 32] },
+  /** a roof leaks after a repair, a stranger disappears with the deposit */
+  repair: { day: [150, 720], people: [45, 135], density: [3, 4.7], learned: [2, 10] },
+  /** somebody helps themselves in the allotments */
+  plot: { day: [240, 960], people: [45, 140], density: [3.1, 4.9], learned: [4, 12] },
+  /** an heirloom is sold by mistake */
+  flea: { day: [300, 1080], people: [52, 148], density: [3.2, 5], learned: [5, 13] },
+  /** a haircut goes wrong */
+  barber: { day: [330, 1110], people: [58, 152], density: [3.3, 5], learned: [6, 13] },
+  /** a false report on the radio */
+  radio: { day: [1260, 2280], people: [182, 292], density: [5, 6.4], learned: [23, 31] },
+  /** the motor car ends up in the pond */
+  car: { day: [1380, 2460], people: [212, 322], density: [5.3, 6.7], learned: [25, 33] },
+  /** a chair gives way under a guest */
+  chair: { day: [180, 780], people: [42, 138], density: [3.05, 4.8], learned: [3, 11] },
+  /** a cramp in the middle of the river */
+  swim: { day: [210, 840], people: [48, 142], density: [3.1, 4.9], learned: [4, 12] },
+  /** the ice house thaws */
+  icehouse: { day: [400, 1140], people: [58, 150], density: [3.2, 5], learned: [5, 13] },
+  /** a storm takes the tents of the camp */
+  camp: { day: [420, 1200], people: [64, 156], density: [3.3, 5], learned: [6, 14] },
+  /** the wrong tooth is pulled */
+  tooth: { day: [540, 1380], people: [94, 190], density: [3.9, 5.4], learned: [9, 18] },
+  /** the flying machine comes down on a roof */
+  plane: { day: [1500, 2640], people: [232, 342], density: [5.5, 6.9], learned: [26, 34] },
+} as const satisfies Record<GateName, GateDef>;
+export type Gate = keyof typeof GATES;
+/** tiles around a building that count as settled */
+const NEAR = 5;
+
+export class Reife {
+  private cache?: { day: number; n: number; tiles: number };
+  constructor(private s: Sim) {}
+  people() { return this.s.living().filter((a) => !this.s.entw?.isVisitor(a)).length; }
+  /** land people live on: no water or rock, at most NEAR tiles from a building */
+  settled(): number {
+    const s = this.s, day = s.dayAbs(), n = s.buildings.length;
+    if (this.cache?.day === day && this.cache.n === n) return this.cache.tiles;
+    const W = s.map.width, H = s.map.height, seen = new Set<number>();
+    for (const b of s.buildings) {
+      if (b.kind === "graveyard") continue;
+      for (let y = Math.max(0, b.y - NEAR); y < Math.min(H, b.y + b.h + NEAR); y++) for (let x = Math.max(0, b.x - NEAR); x < Math.min(W, b.x + b.w + NEAR); x++) {
+        const t = s.map.terrain[y * W + x]; if (t !== "water" && t !== "rock") seen.add(y * W + x);
+      }
+    }
+    this.cache = { day, n, tiles: seen.size }; return seen.size;
+  }
+  /** true discoveries of the village */
+  /** the laws of server/gesetze.ts do not count: more knowledge must not bring trouble earlier */
+  learned(): number { return this.s.entw.baseLaws(); }
+  /** people per 100 settled tiles */
+  density(): number { return this.people() / Math.max(1, this.settled()) * 100; }
+  /** 0 = spared, 1 = full force; above the lower limits it starts at 0.1 so that passing them is felt */
+  level(g: Gate): number {
+    const G: GateDef = GATES[g], ramp = (v: number, [a, b]: Range) => v < a ? 0 : 0.1 + 0.9 * clamp((v - a) / (b - a));
+    return Math.min(ramp(this.s.dayAbs(), G.day), ramp(this.people(), G.people), ramp(this.density(), G.density), ramp(this.learned(), G.learned)) * this.s.entw.soften(g); // [Knowledge] some laws make it rarer
+  }
+  open(g: Gate): boolean { return this.level(g) > 0; }
+  view(): MaturityView {
+    const K = Object.keys(GATES) as Gate[], shut = K.filter((g) => !this.open(g) && (g !== "gravity" || this.s.bitten.on)).map((gate) => ({ gate, ...this.missing(gate) })).sort((a, b) => Object.keys(a).length - Object.keys(b).length || GATES[a.gate].people[0] - GATES[b.gate].people[0])[0];
+    return { day: this.s.dayAbs(), people: this.people(), density: Math.round(this.density() * 10) / 10, learned: this.learned(), gates: Object.fromEntries(K.map((g) => [g, Math.round(this.level(g) * 100) / 100])) as Record<Gate, number>, ...(shut ? { next: shut } : {}) };
+  }
+  /** what still protects the village from this hardship */
+  missing(g: Gate): { day?: number; people?: number; density?: number; learned?: number } {
+    const G: GateDef = GATES[g];
+    return { ...(this.s.dayAbs() < G.day[0] ? { day: G.day[0] } : {}), ...(this.people() < G.people[0] ? { people: G.people[0] } : {}), ...(this.density() < G.density[0] ? { density: G.density[0] } : {}), ...(this.learned() < G.learned[0] ? { learned: G.learned[0] } : {}) };
+  }
+}

@@ -896,7 +896,7 @@ export class Wesen {
     switch (e.kind) {
       case "regen":
         if (!great) { plotsMul(1.08 + 0.05 * strength); text = T.rainSmall(alt); }
-        else if (r.chance(0.4)) {
+        else if (s.reife.open("disaster") && r.chance(0.4)) { // [Maturity]
           plotsMul(1.1);
           text = T.rainFlood;
           good = false;
@@ -914,7 +914,7 @@ export class Wesen {
       case "heilung": case "gesund": {
         const x = target ?? wisher;
         if (!x) return false;
-        delete s.drama.injured[x.info.id];
+        delete s.drama.injured[x.info.id]; s.krank.recover(x, true);
         this.bless[x.info.id] = s.T + (great ? 90 : 30) * DAY;
         x.mood = Math.min(1, x.mood + 0.3); s.setEmotion(x, "joy", 0.8);
         ids.push(x.info.id);
@@ -929,7 +929,7 @@ export class Wesen {
         break;
       }
       case "seuche":
-        if (s.plagueUntil > s.T) { s.plagueUntil = great ? s.T : s.T + (s.plagueUntil - s.T) / 2; text = great ? T.plagueGreat(alt) : T.plagueSmall(alt); }
+        if (s.plagueUntil > s.T) { if (great) s.krank.healAll(); else s.krank.ease(); text = great ? T.plagueGreat(alt) : T.plagueSmall(alt); }
         else return false;
         break;
       case "kind": {
@@ -960,7 +960,7 @@ export class Wesen {
       case "liebe": {
         const a = target ?? wisher;
         if (!a) return false;
-        const cands = s.living().filter((y) => y !== a && y.info.sex !== a.info.sex && !this.ag(y.spouse) && s.age(y) >= 17 && Math.abs(s.age(y) - s.age(a)) < 12 && !s.related(a, y) && !this.isFig(y) && y.info.job !== "priest");
+        const cands = s.living().filter((y) => y !== a && y.info.sex !== a.info.sex && !this.ag(y.spouse) && s.age(y) >= 17 && Math.abs(s.age(y) - s.age(a)) < 12 && !s.related(a, y) && !this.isFig(y) && y.info.job !== "priest" && y.info.job !== "monk");
         const y = cands.sort((p, q) => (a.rel[q.info.id] ?? 0) - (a.rel[p.info.id] ?? 0))[0];
         if (!y) return false;
         s.setRel(a, y, (a.rel[y.info.id] ?? 0) + 0.3); s.setRel(y, a, (y.rel[a.info.id] ?? 0) + 0.3);
@@ -1010,7 +1010,7 @@ export class Wesen {
         this.c(backfire ? "fluch_zurueck" : "fluch");
         const casters = wishers.filter((x) => x !== v).map((x) => this.name(x));
         if (great) {
-          const deadly = this.deadlyOk() && r.chance(0.4);
+          const deadly = s.reife.open("fire") /* [Maturity] */ && this.deadlyOk() && r.chance(0.4);
           const home = s.bById.get(v.info.homeId);
           if (deadly) {
             text = backfire ? T.curseBackDeath(this.name(v), alt, this.name(target), v.info.sex)
@@ -1020,7 +1020,7 @@ export class Wesen {
             deaths++;
             this.c("tote");
             text = "";
-          } else if (home && home.kind === "house" && !s.drama.burned[home.id]) {
+          } else if (s.reife.open("fire") && home && home.kind === "house" && !s.drama.burned[home.id]) {
             const at = (s.dayAbs() + (s.hour() >= 20 ? 1 : 0)) * DAY + 21 * 60;
             this.timers.push({ at, kind: "fire", s: home.id });
             text = backfire ? T.curseBackFire(this.name(v), alt, this.name(target), v.info.sex)

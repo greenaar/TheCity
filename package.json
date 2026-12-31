@@ -2,10 +2,13 @@
   "name": "thecity",
   "private": true,
   "type": "module",
+  "packageManager": "bun@1.4.5",
   "scripts": {
     "start": "bun run server/main.ts",
     "dev": "bun --watch run server/main.ts",
-    "check": "tsc --noEmit -p ."
+    "check": "tsc --noEmit -p .",
+    "bundle": "bun build client/main3d.ts client/main.ts --target browser --minify --outdir node_modules/.cache/bundle",
+    "test": "bun run tools/test.ts"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",

@@ -1,0 +1,88 @@
+// Texts of the neighbour towns (server/nachbarn.ts), per language.
+import { tx } from "../../shared/i18n.ts";
+type M = { title: string; yes: string; no: string; lage: string };
+type K = "fair" | "fire" | "blight" | "fever" | "wedding" | "boom";
+type N = (t: string) => string;
+
+const en = {
+  names: ["Aldermere", "Kingsford", "Saltbridge", "Windham", "Greyharbour", "Marlow Cross", "Eastgate", "Holmstead"],
+  goods: { korn: "grain", tuch: "cloth", werkzeug: "tools", kaese: "cheese", holz: "timber", ziegel: "bricks", wolle: "wool", fleisch: "smoked meat", bretter: "boards" } as Record<string, string>,
+  found: (who: string, t: string, days: number, cheap: string, dear: string, first: boolean): string => `${first ? "We are not alone! " : ""}${who} has found the road to ${t}, ${days} day${days === 1 ? "" : "s"} away. They have plenty of ${cheap} there and pay well for ${dear}.`,
+  foundMem: ((t) => `I found the road to ${t}.`) as N,
+  help: (t: string, n: number): string => `${t} has heard of our hunger and sends ${n} sacks of grain. That will not be forgotten.`,
+  cartHelp: ((t) => `Grain from ${t}`) as N, cartOut: ((t) => `Cart to ${t}`) as N, cartBack: ((t) => `Cart from ${t}`) as N,
+  toll: ((t) => `The merchants from ${t} leave in anger: too many tricks at the market.`) as N,
+  robbed: ((t) => `The cart to ${t} was robbed on the way. The driver got home on foot.`) as N,
+  out: (who: string, t: string, n: number, g: string): string => `${who} sends a cart to ${t}: ${n} × ${g}.`,
+  back: (t: string, coins: number, n: number, g: string): string => `The cart is back from ${t} with ${coins} coins and ${n} × ${g}.`,
+  newsShort: { fair: "holding a big fair", fire: "rebuilding after a fire", blight: "short of grain", fever: "down with fever", wedding: "celebrating a wedding", boom: "building everywhere" } as Record<K, string>,
+  news: {
+    fair: (t) => `Travellers report: ${t} is holding a big fair, and good cloth fetches any price.`, fire: (t) => `News from ${t}: a whole row of houses has burned down. They are looking for boards everywhere.`,
+    blight: (t) => `The grain has rotted in the fields around ${t}. Whoever has bread to sell is welcome there.`, fever: (t) => `In ${t} a fever is going round, they say. People here look at strangers more closely.`,
+    wedding: (t) => `The mayor's daughter in ${t} has married. They danced for three days.`, boom: (t) => `${t} is building as if there were no tomorrow, and bricks are running short.`,
+  } as Record<K, N>,
+  letterMem: (who: string, t: string): string => `A letter from ${who} came from ${t}.`,
+  letterText: ["The bread here is worse than at home.", "I have found work and a dry room.", "The streets are so full that one gets lost.", "At night I often think of the well on the plaza.", "Come and visit when the roads are dry."],
+  letter: (who: string, t: string, to: string, text: string, gift: number): string => `A letter from ${t}: ${who} writes to ${to}. “${text}”${gift ? ` ${gift} coins were enclosed.` : ""}`,
+  marriesAway: (who: string, t: string): string => `${who} has found love in ${t} and moves there. Half the village waves goodbye.`,
+  marriesHere: (a: string, b: string, t: string): string => `${a} marries ${b} from ${t}. The newcomer brings a chest full of linen and strange customs.`,
+  pactMotion: (t: string, c: number): M => ({ title: `Shall we make a trade agreement with ${t}?`, yes: "sign the agreement", no: "stay without obligations", lage: `Trade with ${t} is going well. An agreement costs ${c} coins for gifts and seals; in return caravans come more often and pay better.` }),
+  pactYes: ((t) => `The seal is set: ${t} and the village trade as partners.`) as N, pactNo: ((t) => `The envoys return to ${t} without a signature.`) as N,
+  amendsMotion: (t: string, c: number): M => ({ title: `Shall we make amends to ${t}?`, yes: "send an envoy with compensation", no: "owe them nothing", lage: `${t} bears a grudge against us and sends no more caravans. ${c} coins and an honest word would settle the matter.` }),
+  amendsYes: ((t) => `An envoy travels to ${t} with coins and an apology. The gates there are open again.`) as N, amendsNo: ((t) => `${t} waits in vain for an apology.`) as N,
+};
+const de: typeof en = {
+  names: ["Altenmoor", "Königsfurt", "Salzbrück", "Windheim", "Grauhafen", "Markkreuz", "Osterburg", "Holmstadt"],
+  goods: { korn: "Korn", tuch: "Tuch", werkzeug: "Werkzeug", kaese: "Käse", holz: "Holz", ziegel: "Ziegel", wolle: "Wolle", fleisch: "Rauchfleisch", bretter: "Bretter" },
+  found: (who, t, days, cheap, dear, first) => `${first ? "Wir sind nicht allein! " : ""}${who} hat den Weg nach ${t} gefunden, ${days === 1 ? "einen Tag" : `${days} Tage`} entfernt. Dort gibt es reichlich ${cheap}, und für ${dear} wird gut gezahlt.`,
+  foundMem: (t) => `Ich habe den Weg nach ${t} gefunden.`,
+  help: (t, n) => `${t} hat von unserem Hunger gehört und schickt ${n} Sack Korn. Das wird man nicht vergessen.`,
+  cartHelp: (t) => `Korn aus ${t}`, cartOut: (t) => `Karren nach ${t}`, cartBack: (t) => `Karren aus ${t}`,
+  toll: (t) => `Die Händler aus ${t} ziehen im Zorn ab: Auf dem Markt wurde zu viel getrickst.`,
+  robbed: (t) => `Der Karren nach ${t} wurde unterwegs ausgeraubt. Der Fuhrmann kam zu Fuß nach Hause.`,
+  out: (who, t, n, g) => `${who} schickt einen Karren nach ${t}: ${n} × ${g}.`,
+  back: (t, coins, n, g) => `Der Karren ist aus ${t} zurück, mit ${coins} Talern und ${n} × ${g}.`,
+  newsShort: { fair: "hält einen großen Jahrmarkt", fire: "baut nach einem Brand wieder auf", blight: "hat zu wenig Korn", fever: "liegt im Fieber", wedding: "feiert Hochzeit", boom: "baut an allen Ecken" },
+  news: {
+    fair: (t) => `Reisende berichten: ${t} hält einen großen Jahrmarkt, und gutes Tuch erzielt jeden Preis.`, fire: (t) => `Nachricht aus ${t}: Eine ganze Häuserzeile ist abgebrannt. Überall werden Bretter gesucht.`,
+    blight: (t) => `Rund um ${t} ist das Korn auf dem Halm verfault. Wer Brot zu verkaufen hat, ist dort willkommen.`, fever: (t) => `In ${t} soll ein Fieber umgehen. Fremde werden hier nun genauer angesehen.`,
+    wedding: (t) => `Die Tochter des Bürgermeisters von ${t} hat geheiratet. Drei Tage wurde getanzt.`, boom: (t) => `${t} baut, als gäbe es kein Morgen, und die Ziegel werden knapp.`,
+  },
+  letterMem: (who, t) => `Aus ${t} kam ein Brief von ${who}.`,
+  letterText: ["Das Brot ist hier schlechter als daheim.", "Ich habe Arbeit gefunden und eine trockene Kammer.", "Die Gassen sind so voll, dass man sich verläuft.", "Nachts denke ich oft an den Brunnen am Platz.", "Kommt mich besuchen, wenn die Wege trocken sind."],
+  letter: (who, t, to, text, gift) => `Ein Brief aus ${t}: ${who} schreibt an ${to}. „${text}“${gift ? ` ${gift} Taler lagen bei.` : ""}`,
+  marriesAway: (who, t) => `${who} hat in ${t} die Liebe gefunden und zieht dorthin. Das halbe Dorf winkt zum Abschied.`,
+  marriesHere: (a, b, t) => `Hochzeit: ${a} und ${b} aus ${t}. Mit ins Haus kommen eine Truhe voll Leinen und fremde Bräuche.`,
+  pactMotion: (t, c) => ({ title: `Sollen wir mit ${t} einen Handelsvertrag schließen?`, yes: "den Vertrag unterzeichnen", no: "ohne Verpflichtung bleiben", lage: `Der Handel mit ${t} läuft gut. Ein Vertrag kostet ${c} Taler für Geschenke und Siegel; dafür kommen Karawanen öfter und zahlen besser.` }),
+  pactYes: (t) => `Das Siegel ist gesetzt: ${t} und das Dorf handeln als Partner.`, pactNo: (t) => `Die Gesandten kehren ohne Unterschrift nach ${t} zurück.`,
+  amendsMotion: (t, c) => ({ title: `Sollen wir uns mit ${t} versöhnen?`, yes: "einen Boten mit einer Entschädigung schicken", no: "nichts schuldig sein", lage: `${t} grollt uns und schickt keine Karawanen mehr. ${c} Taler und ein ehrliches Wort würden die Sache bereinigen.` }),
+  amendsYes: (t) => `Ein Bote reist mit Talern und einer Entschuldigung nach ${t}. Die Tore dort stehen wieder offen.`, amendsNo: (t) => `${t} wartet vergeblich auf eine Entschuldigung.`,
+};
+const pl: typeof en = {
+  names: ["Starogród", "Królewiec Leśny", "Solny Most", "Wietrzno", "Szary Port", "Krzyżowa", "Wschodnia Brama", "Ostrowiec"],
+  goods: { korn: "zboże", tuch: "sukno", werkzeug: "narzędzia", kaese: "ser", holz: "drewno", ziegel: "cegły", wolle: "wełna", fleisch: "wędzone mięso", bretter: "deski" },
+  found: (who, t, days, cheap, dear, first) => `${first ? "Nie jesteśmy sami! " : ""}${who} odkrywa drogę do miasta ${t} (${days} ${days === 1 ? "dzień" : "dni"} drogi). Mają tam pod dostatkiem: ${cheap}. Dobrze płacą za: ${dear}.`,
+  foundMem: (t) => `Znam teraz drogę do miasta ${t}.`,
+  help: (t, n) => `Miasto ${t} usłyszało o naszym głodzie i przysyła zboże (worki: ${n}). Tego się nie zapomina.`,
+  cartHelp: (t) => `Zboże z miasta ${t}`, cartOut: (t) => `Wóz do miasta ${t}`, cartBack: (t) => `Wóz z miasta ${t}`,
+  toll: (t) => `Kupcy z miasta ${t} odjeżdżają w gniewie: za dużo sztuczek na targu.`,
+  robbed: (t) => `Wóz do miasta ${t} został po drodze obrabowany. Woźnica wrócił do domu pieszo.`,
+  out: (who, t, n, g) => `${who} wysyła wóz do miasta ${t}: ${n} × ${g}.`,
+  back: (t, coins, n, g) => `Wóz wrócił z miasta ${t}. Przywiózł monety: ${coins} oraz ${n} × ${g}.`,
+  newsShort: { fair: "wielki jarmark", fire: "odbudowa po pożarze", blight: "brakuje zboża", fever: "panuje gorączka", wedding: "trwa wesele", boom: "budują na potęgę" },
+  news: {
+    fair: (t) => `Podróżni mówią: ${t} urządza wielki jarmark, a dobre sukno osiąga każdą cenę.`, fire: (t) => `Wieści z miasta ${t}: spłonął cały rząd domów. Wszędzie szukają desek.`,
+    blight: (t) => `Wokół miasta ${t} zboże zgniło na polach. Kto ma chleb na sprzedaż, jest tam mile widziany.`, fever: (t) => `W mieście ${t} podobno krąży gorączka. Obcym przygląda się tu teraz uważniej.`,
+    wedding: (t) => `Córka burmistrza miasta ${t} wyszła za mąż. Tańczono trzy dni.`, boom: (t) => `${t} buduje, jakby jutra miało nie być, i brakuje cegieł.`,
+  },
+  letterMem: (who, t) => `Z miasta ${t} przyszedł list, pisze ${who}.`,
+  letterText: ["Chleb jest tu gorszy niż w domu.", "Mam już pracę i suchą izbę.", "Ulice są tak pełne, że można się zgubić.", "Nocą często myślę o studni na placu.", "Odwiedźcie mnie, gdy drogi będą suche."],
+  letter: (who, t, to, text, gift) => `List z miasta ${t}. Pisze ${who}, adresat: ${to}. „${text}”${gift ? ` W liście były monety: ${gift}.` : ""}`,
+  marriesAway: (who, t) => `${who} znajduje miłość w mieście ${t} i przenosi się tam. Pół wsi macha na pożegnanie.`,
+  marriesHere: (a, b, t) => `Ślub: ${a} i ${b} z miasta ${t}. Do domu trafia skrzynia pełna płótna i obce zwyczaje.`,
+  pactMotion: (t, c) => ({ title: `Czy zawrzeć umowę handlową z miastem ${t}?`, yes: "podpisać umowę", no: "pozostać bez zobowiązań", lage: `Handel z miastem ${t} idzie dobrze. Umowa kosztuje ${c} monet na podarki i pieczęcie; w zamian karawany przyjeżdżają częściej i lepiej płacą.` }),
+  pactYes: (t) => `Pieczęć przybita: ${t} i wieś handlują jako partnerzy.`, pactNo: (t) => `Posłowie wracają do miasta ${t} bez podpisu.`,
+  amendsMotion: (t, c) => ({ title: `Czy pogodzić się z miastem ${t}?`, yes: "wysłać posłańca z odszkodowaniem", no: "nic nie jesteśmy winni", lage: `Miasto ${t} żywi do nas urazę i nie przysyła już karawan. ${c} monet i uczciwe słowo załatwiłyby sprawę.` }),
+  amendsYes: (t) => `Posłaniec jedzie z monetami i przeprosinami do miasta ${t}. Bramy są tam znów otwarte.`, amendsNo: (t) => `${t} na próżno czeka na przeprosiny.`,
+};
+export const T = tx({ en, de, pl });

@@ -116,7 +116,13 @@ export class Llm {
         const res = await fetch(`${this.o.url}/chat/completions`, {
           method: "POST",
           headers: { "content-type": "application/json", ...(this.o.apiKey ? { authorization: `Bearer ${this.o.apiKey}` } : {}) },
-          body: JSON.stringify({ model: this.o.model, ...(isLocal ? { chat_template_kwargs: { enable_thinking: false } } : {}), ...body }),
+          body: JSON.stringify({
+            model: this.o.model,
+            ...(isLocal ? { chat_template_kwargs: { enable_thinking: false } } : {}),
+            // Ollama ignores chat_template_kwargs; LLM_REASONING_EFFORT=none turns reasoning off there
+            ...(process.env.LLM_REASONING_EFFORT ? { reasoning_effort: process.env.LLM_REASONING_EFFORT } : {}),
+            ...body,
+          }),
           signal: AbortSignal.timeout(timeoutMs),
         });
         if (!res.ok) throw new Error(`llm HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);

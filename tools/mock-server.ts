@@ -68,7 +68,7 @@ const de: typeof en = {
   },
   deathCause: "Alter",
 };
-const M = tx({ en, de });
+const M = tx({ en, de, pl: en });
 
 const PORT = Number(process.env.MOCK_PORT ?? 8421);
 const ROOT = join(import.meta.dir, "..");

@@ -1,4 +1,5 @@
 // Texts of the HUD (client/ui3d.ts for the 3D client, client/ui.ts for the legacy 2D client).
+import type { Landscape, StartGoal, Story } from "../../shared/landscape.ts"; // [Beginnings]
 import { tx } from "../../shared/i18n.ts";
 import type { BuildingKind } from "../../shared/protocol.ts";
 
@@ -10,7 +11,7 @@ const en = {
   godInvalid: "God mode: password invalid, please enter it again.",
   godPrompt: "God mode: password",
   // ---- speed buttons
-  pauseTitle: "Pause (Space)",
+  pauseTitle: "Pause (Space)", paused: "Paused",
   speedTitle: (label: string, space: boolean) => `Speed ${label}${space ? " (Space)" : ""}`,
   // ---- god mode groups
   godGroups: {
@@ -19,7 +20,8 @@ const en = {
   },
   // ---- game menu (save / load / new village)
   game: {
-    title: "Game", saveH: "Save", saveName: "Name of the save", saveBtn: "Save", saveDefault: (year: number, day: number) => `Year ${year} day ${day}`,
+    setH: "Options", petitions: "Petitions: villagers ask you for advice", petitionsHint: "Off by default. Whoever waits for an answer and gets none will remember it. While they are on, you can also click animals and do something good for them.", shadows: "Shadows", shadowOpts: { full: "Full", limited: "Limited", off: "Off" }, shadowsHint: "Limited draws coarser shadows close to the camera and leaves out small things; Off saves the most. The page reloads. Only for this browser.", weather: "Weather: rain, snow, hail and strong wind", weatherHint: "Off by default because it costs computing power. Applies to this browser only and changes nothing in the village.", landH: "Landscape", lands: { valley: "River valley", coast: "Coast", hills: "Hills", forest: "Deep forest" } as Record<Landscape, string>, storyH: "Founders", stories: { settlers: "Settlers", traders: "Merchants (coins, little flour)", pilgrims: "Pilgrims (devout, modest)", refugees: "Refugees (harsh start)" } as Record<Story, string>, goalsH: "Goals (optional)", goals: { town: "Become a town", crowd: "150 people", wise: "25 discoveries", green: "Keep the forest", friends: "Two friendly towns" } as Record<StartGoal, string>,
+    title: "Settings", saveH: "Save", saveName: "Name of the save", saveBtn: "Save", saveDefault: (year: number, day: number) => `Year ${year} day ${day}`,
     loadH: "Saved games", empty: "No saves yet.", load: "Load", del: "Delete",
     meta: (when: string, date: string, lang: string, pop: number) => `Saved ${when} · ${date} · ${lang} · ${pop} inhabitants`,
     debugH: "LLM debug log", debugOff: "Off", debugReq: "Requests", debugDeep: "Requests + text",
@@ -101,7 +103,7 @@ const en = {
     altar: "Altar of the Being", // [Being]
     kollegium: "Tower of the Collegium", // [Guilds]
     schulhaus: "New Schoolhouse", kornhaus: "Great Granary", gerberei: "Tannery", wassermuehle: "Watermill", badehaus: "Bathhouse",
-    steinbruecke: "Stone Bridge", buecherei: "Library", spital: "Infirmary", rathaus: "Town Hall", // [Development]
+    steinbruecke: "Stone Bridge", buecherei: "Library", spital: "Infirmary", kapelle: "Chapel", anleger: "Landing stage", obstgarten: "Orchard", toepferei: "Pottery", kloster: "Monastery", waschhaus: "Washhouse", hafen: "Harbour", leuchtturm: "Lighthouse", bankhaus: "Guild Bank", druckerei: "Printing House", dom: "Cathedral", hochschule: "University", kraeutergarten: "Herb Garden", erfinderhaus: "Inventors' Workshop", wachstube: "Watch Room", fischteich: "Fish Pond", kelterei: "Press House", weinberg: "Vineyard", posthaus: "Post House", museum: "Museum", musikpavillon: "Bandstand", faerberei: "Dye House", glashaus: "Glasshouse", klause: "Hermitage", berghuette: "Mountain Hut", kaffeehaus: "Coffee House", akademie: "Academy", wetterwarte: "Weather House", kutschstation: "Coach Station", alchemie: "Alchemist's Kitchen", malstube: "Painter's Studio", maschinenhaus: "Engine House", spritzenhaus: "Fire Station", taubenhaus: "Pigeon Loft", bahnhof: "Railway Station", gaswerk: "Gas Works", theater: "Theatre", kassenhaus: "Fund Office", telegrafenamt: "Telegraph Office", fotoatelier: "Photographer's Studio", kleingarten: "Allotments", barbierstube: "Barber's Shop", sendehaus: "Radio Station", garage: "Garage", tischlerei: "Joiner's Workshop", badestelle: "Swimming Hole", eiskeller: "Ice House", zahnstube: "Dentist's Practice", flugfeld: "Airfield", kaeserei: "Dairy", spielzeug: "Toy Workshop", fernsprechamt: "Telephone Exchange", kino: "Picture House", remise: "Tram Depot", imkerei: "Apiary", zoo: "Little Zoo", sportplatz: "Ball Ground", hotel: "Grand Hotel", therme: "Bath House", muehlteich: "Mill Pond", brauhaus: "Brewery", rathaus: "Town Hall", saegewerk: "Sawmill", forsthaus: "Forester's Lodge", // [Development]
   } as Record<BuildingKind, string>,
   back: (name: string) => `← back: ${name}`,
   mn: { hunger: "Hunger", tired: "Tiredness", loneliness: "Loneliness", boredom: "Boredom", conscience: "Troubled conscience" },
@@ -134,7 +136,7 @@ const de: typeof en = {
   godWrong: "Falsches Passwort – der Gott-Modus bleibt verschlossen.",
   godInvalid: "Gott-Modus: Passwort ungültig, bitte neu eingeben.",
   godPrompt: "Gott-Modus: Passwort",
-  pauseTitle: "Pause (Leertaste)",
+  pauseTitle: "Pause (Leertaste)", paused: "Pause",
   speedTitle: (label, space) => `Geschwindigkeit ${label}${space ? " (Leertaste)" : ""}`,
   godGroups: {
     nature: "Natur & Dorf", fate: "Schicksal", figures: "Besondere Figuren", angelDemon: "Engel & Dämon",
@@ -142,7 +144,8 @@ const de: typeof en = {
   },
   // ---- game menu (save / load / new village)
   game: {
-    title: "Spiel", saveH: "Speichern", saveName: "Name des Spielstands", saveBtn: "Speichern", saveDefault: (year: number, day: number) => `Jahr ${year} Tag ${day}`,
+    setH: "Optionen", petitions: "Bitten: Leute aus dem Dorf fragen dich um Rat", petitionsHint: "Von Haus aus aus. Wer auf Antwort wartet und keine bekommt, merkt sich das. Solange sie an sind, kannst du auch Tiere anklicken und ihnen etwas Gutes tun.", shadows: "Schatten", shadowOpts: { full: "Voll", limited: "Begrenzt", off: "Aus" }, shadowsHint: "Begrenzt zeichnet gröbere Schatten nahe der Kamera und lässt kleine Dinge weg; Aus spart am meisten. Die Seite lädt neu. Nur für diesen Browser.", weather: "Wetter: Regen, Schnee, Hagel und starker Wind", weatherHint: "Von Haus aus aus, weil es Rechenleistung kostet. Gilt nur für diesen Browser und ändert im Dorf nichts.", landH: "Landschaft", lands: { valley: "Flusstal", coast: "Küste", hills: "Hügelland", forest: "Tiefer Wald" } as Record<Landscape, string>, storyH: "Gegründet von", stories: { settlers: "Siedlern", traders: "Handelsleuten (Taler, wenig Mehl)", pilgrims: "Pilgern (fromm, bescheiden)", refugees: "Geflüchteten (harter Anfang)" } as Record<Story, string>, goalsH: "Ziele (freiwillig)", goals: { town: "Stadt werden", crowd: "150 Menschen", wise: "25 Entdeckungen", green: "Den Wald erhalten", friends: "Zwei befreundete Städte" } as Record<StartGoal, string>,
+    title: "Einstellungen", saveH: "Speichern", saveName: "Name des Spielstands", saveBtn: "Speichern", saveDefault: (year: number, day: number) => `Jahr ${year} Tag ${day}`,
     loadH: "Spielstände", empty: "Noch keine Spielstände.", load: "Laden", del: "Löschen",
     meta: (when: string, date: string, lang: string, pop: number) => `Gespeichert ${when} · ${date} · ${lang} · ${pop} Einwohner`,
     debugH: "LLM-Debug-Log", debugOff: "Aus", debugReq: "Anfragen", debugDeep: "Anfragen + Text",
@@ -218,7 +221,7 @@ const de: typeof en = {
     altar: "Altar des Wesens",
     kollegium: "Turm des Kollegiums",
     schulhaus: "Neues Schulhaus", kornhaus: "Großer Kornspeicher", gerberei: "Gerberei", wassermuehle: "Wassermühle", badehaus: "Badehaus",
-    steinbruecke: "Steinbrücke", buecherei: "Bücherei", spital: "Spital", rathaus: "Rathaus",
+    steinbruecke: "Steinbrücke", buecherei: "Bücherei", spital: "Spital", kapelle: "Kapelle", anleger: "Anleger", obstgarten: "Obstgarten", toepferei: "Töpferei", kloster: "Kloster", waschhaus: "Waschhaus", hafen: "Hafen", leuchtturm: "Leuchtturm", bankhaus: "Gildenbank", druckerei: "Druckerei", dom: "Dom", hochschule: "Hochschule", kraeutergarten: "Kräutergarten", erfinderhaus: "Erfinderwerkstatt", wachstube: "Wachstube", fischteich: "Fischteich", kelterei: "Kelterei", weinberg: "Weinberg", posthaus: "Posthaus", museum: "Museum", musikpavillon: "Musikpavillon", faerberei: "Färberei", glashaus: "Glashaus", klause: "Einsiedelei", berghuette: "Berghütte", kaffeehaus: "Kaffeehaus", akademie: "Akademie", wetterwarte: "Wetterwarte", kutschstation: "Kutschstation", alchemie: "Alchemistenküche", malstube: "Malstube", maschinenhaus: "Maschinenhaus", spritzenhaus: "Spritzenhaus", taubenhaus: "Taubenschlag", bahnhof: "Bahnhof", gaswerk: "Gaswerk", theater: "Theater", kassenhaus: "Kassenhaus", telegrafenamt: "Telegrafenamt", fotoatelier: "Fotoatelier", kleingarten: "Kleingärten", barbierstube: "Barbierstube", sendehaus: "Funkhaus", garage: "Garage", tischlerei: "Tischlerei", badestelle: "Badestelle", eiskeller: "Eiskeller", zahnstube: "Zahnstube", flugfeld: "Flugfeld", kaeserei: "Käserei", spielzeug: "Spielzeugwerkstatt", fernsprechamt: "Fernsprechamt", kino: "Lichtspielhaus", remise: "Straßenbahndepot", imkerei: "Imkerei", zoo: "Kleiner Zoo", sportplatz: "Sportplatz", hotel: "Grandhotel", therme: "Therme", muehlteich: "Mühlteich", brauhaus: "Brauhaus", rathaus: "Rathaus", saegewerk: "Sägewerk", forsthaus: "Forsthaus",
   },
   back: (name) => `← zurück: ${name}`,
   mn: { hunger: "Hunger", tired: "Müdigkeit", loneliness: "Einsamkeit", boredom: "Langeweile", conscience: "Gewissensunruhe" },
@@ -250,7 +253,7 @@ const pl: typeof en = {
   godWrong: "Błędne hasło – tryb Boga pozostaje zamknięty.",
   godInvalid: "Tryb Boga: hasło nieprawidłowe, wpisz je ponownie.",
   godPrompt: "Tryb Boga: hasło",
-  pauseTitle: "Pauza (spacja)",
+  pauseTitle: "Pauza (spacja)", paused: "Pauza",
   speedTitle: (label, space) => `Tempo ${label}${space ? " (spacja)" : ""}`,
   godGroups: {
     nature: "Natura & wioska", fate: "Los", figures: "Szczególne postacie", angelDemon: "Anioł & demon",
@@ -258,7 +261,8 @@ const pl: typeof en = {
   },
   // ---- game menu (save / load / new village)
   game: {
-    title: "Gra", saveH: "Zapisz", saveName: "Nazwa zapisu", saveBtn: "Zapisz", saveDefault: (year: number, day: number) => `Rok ${year} dzień ${day}`,
+    setH: "Opcje", petitions: "Prośby: mieszkańcy pytają cię o radę", petitionsHint: "Domyślnie wyłączone. Kto czeka na odpowiedź i jej nie dostanie, zapamięta to. Dopóki są włączone, możesz też kliknąć zwierzę i zrobić dla niego coś dobrego.", shadows: "Cienie", shadowOpts: { full: "Pełne", limited: "Ograniczone", off: "Wyłączone" }, shadowsHint: "Ograniczone to prostsze cienie blisko kamery, bez drobnych rzeczy; Wyłączone oszczędza najwięcej. Strona wczyta się ponownie. Tylko w tej przeglądarce.", weather: "Pogoda: deszcz, śnieg, grad i silny wiatr", weatherHint: "Domyślnie wyłączona, bo obciąża komputer. Dotyczy tylko tej przeglądarki i niczego we wsi nie zmienia.", landH: "Krajobraz", lands: { valley: "Dolina rzeki", coast: "Wybrzeże", hills: "Wzgórza", forest: "Głęboki las" } as Record<Landscape, string>, storyH: "Założyciele", stories: { settlers: "Osadnicy", traders: "Kupcy (talary, mało mąki)", pilgrims: "Pielgrzymi (pobożni, skromni)", refugees: "Uchodźcy (trudny początek)" } as Record<Story, string>, goalsH: "Cele (nieobowiązkowe)", goals: { town: "Zostać miastem", crowd: "150 osób", wise: "25 odkryć", green: "Zachować las", friends: "Dwa zaprzyjaźnione miasta" } as Record<StartGoal, string>,
+    title: "Ustawienia", saveH: "Zapisz", saveName: "Nazwa zapisu", saveBtn: "Zapisz", saveDefault: (year: number, day: number) => `Rok ${year} dzień ${day}`,
     loadH: "Zapisane gry", empty: "Brak zapisów.", load: "Wczytaj", del: "Usuń",
     meta: (when: string, date: string, lang: string, pop: number) => `Zapisano ${when} · ${date} · ${lang} · mieszkańców: ${pop}`,
     debugH: "Log wywołań LLM", debugOff: "Wył.", debugReq: "Wywołania", debugDeep: "Wywołania + tekst",
@@ -334,7 +338,7 @@ const pl: typeof en = {
     altar: "Ołtarz Istoty",
     kollegium: "Wieża Kollegium",
     schulhaus: "Nowa szkoła", kornhaus: "Wielki spichlerz", gerberei: "Garbarnia", wassermuehle: "Młyn wodny", badehaus: "Łaźnia",
-    steinbruecke: "Kamienny most", buecherei: "Biblioteka", spital: "Szpital", rathaus: "Ratusz",
+    steinbruecke: "Kamienny most", buecherei: "Biblioteka", spital: "Szpital", kapelle: "Kaplica", anleger: "Przystań", obstgarten: "Sad", toepferei: "Garncarnia", kloster: "Klasztor", waschhaus: "Pralnia", hafen: "Port", leuchtturm: "Latarnia morska", bankhaus: "Bank cechowy", druckerei: "Drukarnia", dom: "Katedra", hochschule: "Uczelnia", kraeutergarten: "Ogród ziołowy", erfinderhaus: "Warsztat wynalazców", wachstube: "Izba straży", fischteich: "Staw rybny", kelterei: "Tłocznia", weinberg: "Winnica", posthaus: "Dom pocztowy", museum: "Muzeum", musikpavillon: "Altana muzyczna", faerberei: "Farbiarnia", glashaus: "Szklarnia", klause: "Pustelnia", berghuette: "Górska chata", kaffeehaus: "Kawiarnia", akademie: "Akademia", wetterwarte: "Stacja pogodowa", kutschstation: "Stacja dyliżansów", alchemie: "Kuchnia alchemiczna", malstube: "Pracownia malarska", maschinenhaus: "Maszynownia", spritzenhaus: "Remiza", taubenhaus: "Gołębnik", bahnhof: "Dworzec", gaswerk: "Gazownia", theater: "Teatr", kassenhaus: "Kasa Pomocy", telegrafenamt: "Urząd Telegraficzny", fotoatelier: "Zakład Fotograficzny", kleingarten: "Działki", barbierstube: "Zakład fryzjerski", sendehaus: "Radiostacja", garage: "Garaż", tischlerei: "Stolarnia", badestelle: "Kąpielisko", eiskeller: "Lodownia", zahnstube: "Gabinet dentystyczny", flugfeld: "Lotnisko", kaeserei: "Serowarnia", spielzeug: "Warsztat z zabawkami", fernsprechamt: "Centrala telefoniczna", kino: "Kino", remise: "Zajezdnia tramwajowa", imkerei: "Pasieka", zoo: "Małe Zoo", sportplatz: "Boisko", hotel: "Grand Hotel", therme: "Łaźnia u źródła", muehlteich: "Staw młyński", brauhaus: "Browar", rathaus: "Ratusz", saegewerk: "Tartak", forsthaus: "Leśniczówka",
   },
   back: (name) => `← wstecz: ${name}`,
   mn: { hunger: "Głód", tired: "Zmęczenie", loneliness: "Samotność", boredom: "Nuda", conscience: "Niespokojne sumienie" },

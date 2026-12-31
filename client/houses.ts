@@ -18,6 +18,8 @@ export function houseHtml(b: Building): string {
   if (L.sign) facts.push(`<span class="k">${T.sign_}</span><span>${esc(T.sign[L.sign] ?? L.sign)}</span>`);
   const deco = (L.deco ?? []).map((d) => T.deco[d.kind] ?? d.kind);
   if (deco.length) facts.push(`<span class="k">${T.decoLabel}</span><span>${esc(deco.join(", "))}</span>`);
+  if (L.extras?.length) facts.push(`<span class="k">${T.extrasLabel}</span><span>${esc(L.extras.map((k) => T.extras[k]).join(", "))}</span>`); // [Homes]
+  if (L.leak) facts.push(`<span class="k">${T.roofLabel}</span><span>${esc(T.leak)}</span>`);
   if (L.work) facts.push(`<span class="k">${T.work}</span><span>${esc(L.work)}</span>`);
   const log = (L.log ?? []).slice(0, 5).map((e) => `<li><span class="dim">${T.stamp(e.y, e.d)}</span> ${esc(e.t)}</li>`).join("");
   return `<h4>${T.head}</h4>

@@ -1,0 +1,19 @@
+// Checks for the allotments: plots, pumpkins that grow with care, the day of the scales, raids behind their gate, and the save (server/lauben.ts).
+// Usage: bun run tools/allotment-check.ts
+import "../server/config.ts";
+import { Sim } from "../server/sim.ts";
+const log = console.log; console.log = () => {};
+let fails = 0, c = Date.now(); const ok = (x: boolean, what: string) => { log(`  ${x ? "ok" : "FAIL"}: ${what}`); if (!x) fails++; };
+const run = (s: Sim, steps: number, each?: () => void) => { for (let i = 0; i < steps; i++) { s.advance(10, c += 1000); s.outbox.length = 0; each?.(); } };
+const gate = (s: Sim, g: string, v: () => number) => { const lv = s.reife.level.bind(s.reife); s.reife.level = (k) => (k === g ? v() : lv(k)); };
+const reload = (s: Sim) => { const z = new Sim(1); z.load(JSON.parse(JSON.stringify(s.save()))); return z; };
+const build = (s: Sim, id: string) => { const e = s.entw as any; s.treasury = Math.max(s.treasury, 9000); for (const g of ["bretter", "stein", "ziegel", "naegel", "eisen", "kalk", "glas", "werkzeug"]) s.economy.add(g, 900); e.projectVote(id, true); const p = e.projects.find((x: any) => x.id === id); if (p) { p.miss = {}; e.finishProject(p); } return p; };
+/** jump to a day of the year, at an hour, without living through the time between */
+const day = (s: Sim, doy: number, h = 0) => { const d = s.dayAbs(), y = Math.floor(d / 360) + (d % 360 >= doy ? 1 : 0); s.T = (y * 360 + doy) * 1440 + h * 60; (s as any).lastDay = s.dayAbs(); };
+const kinds = (s: Sim, steps: number) => { const seen = new Set<string>(); run(s, steps, () => { for (const a of s.living()) if (a.task && a.phase === "do") seen.add(a.task.kind); }); return seen; };
+const fresh = (a: any, b: any) => { const e = new Sim(3); e.initFresh(); const n = e.chronicle.length; e.god(a); e.god(b); ok(e.chronicle.length >= n + 2, "both events run in a new village"); return e; };
+const s = new Sim(9); s.initFresh(); run(s, 60); let open = 0; gate(s, "plot", () => open); const k = s.lauben as any; day(s, 5); ok(!!build(s, "kleingarten") && !!k.house(), "allotments"); while (s.dayAbs() % 360 < 249) { s.T += 1440; for (const [i, p] of k.plots.entries()) p.care = i ? 0.3 : 1; k.daily(); } ok(k.plots.length >= 5 && k.plots.length <= 8, `${k.plots.length} plots`); ok(new Set(k.plots.map((p: any) => s.agents.get(p.id)!.info.homeId)).size === k.plots.length, "one for each home"); ok(k.plots[0].kg > k.plots[2].kg * 1.6, `care makes them big: ${Math.round(k.plots[0].kg)} and ${Math.round(k.plots[2].kg)} kg`); const v = k.view(); ok(v.size.length === k.plots.length && v.days === 1 && v.big > 10 && v.big < 160, `the panel: ${v.big} kg`); ok(!k.raids, "gate shut: nobody steals");
+s.T += 1440; k.daily(); ok(k.best && k.view().fair && k.plots.some((p: any) => p.wins === 1), `${k.best?.who} wins with ${k.best?.kg} kg`); s.T += 1440; k.daily(); ok(k.plots.reduce((n: number, p: any) => n + p.wins, 0) === 1, "only once a year");
+day(s, 150, 17.2); k.plots.forEach((p: any) => (p.kg = 20)); const seen = kinds(s, 10); ok(seen.has("laube"), "people garden after work"); open = 1; k.last = -999; for (let i = 0; i < 500 && !k.raids; i++) { s.T = (Math.floor(s.dayAbs() / 360) * 360 + 150) * 1440; k.daily(); } ok(k.raids === 1 && s.drama.hasMotion("garten_zaun"), "gate open: a raid, and the council talks about a fence"); s.treasury = 500; (s.drama as any).extMotions.garten_zaun.apply({}, true); ok(k.fence && s.treasury < 500, "a fence, paid by the village");
+const z = reload(s); ok(z.lauben.fence && z.lauben.plots.length === k.plots.length, "saved and loaded"); s.god("giant_pumpkin"); ok(Math.max(...k.plots.map((p: any) => p.kg)) > 40, "god mode: a giant"); const e = fresh("night_raid", "giant_pumpkin"); ok(!e.lauben.view(), "no line without allotments");
+log(fails ? `${fails} FAILED` : "all ok"); process.exit(fails ? 1 : 0);

@@ -27,6 +27,11 @@ The chronicle states the result, the vote ratio and the leaders of both camps. W
 
 **Chronicle.** Rare, important things go through `addChron`: start of an event, council decisions, court verdicts, new priest, inheritance dispute, hunt result. Everything that can repeat goes through `story()` with a stable category prefix and thus through the novelty filter: `fehde:`, `handgemenge:`, `versoehnung:`, `diebstahl:`, `gestaendnis:`, `aufnahme:`, `wiederaufbau:`, `wolfsangriff:`, `schafe`, `woelfe_weg`, `wolfsjagd`, `suchnacht:`, `kraenkung:`, `pranger:`, `murren:`, `prediger:`, `abgabe`, `armen`, `bau`, `neid:`, `erbe:`, `grenzstreit`.
 
+## Quarrels and repeat offenders (`server/recht.ts`, `sim.recht`)
+- Ill will fades after 12 days without contact and grows with constant contact. Relatives try to mediate every 12 days at most.
+- Sentences by number of offences: fine ×1, ×1.5, ×2.5, ×4; 0, 1, 2, 3 mornings in the pillory; from the 4th a council vote on banishment (gate `banish`). One offence is forgotten after 360 days.
+- `aftermath()`: a verdict settles the quarrel behind it or makes it worse. `feudVerdict()`: feuds before the court cost more each time; in the end both have to stay apart for 60 days.
+
 ## Connection to Life (`sim.life`)
 - `nightWatch()` (protection 0..0.7): The watch lowers the temptation to steal, makes discovery more likely (+0.5·w) and can put out a fire early at night (probability 0.5·w). Otherwise it reduces the damage. All calls are guarded in case the module is missing.
 - `hunters()`: Hunters are preferred for the wolf hunt and raise the probability of success (+0.1 per hunter).

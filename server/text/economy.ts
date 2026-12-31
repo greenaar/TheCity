@@ -9,7 +9,7 @@ const en = {
   goods: {
     korn: "Grain", mehl: "Flour", brot: "Bread", fleisch: "Meat", fisch: "Fish", gemuese: "Vegetables & berries", kaese: "Cheese",
     holz: "Wood", bretter: "Planks", stein: "Stone", lehm: "Clay", sand: "Sand", ziegel: "Brick", kalk: "Lime", glas: "Glass",
-    wolle: "Wool", flachs: "Flax", tuch: "Cloth", holzkohle: "Charcoal", erz: "Ore", eisen: "Iron", werkzeug: "Tools", naegel: "Nails", spiesse: "Spears", leder: "Leather",
+    wolle: "Wool", flachs: "Flax", tuch: "Cloth", holzkohle: "Charcoal", erz: "Ore", eisen: "Iron", werkzeug: "Tools", naegel: "Nails", spiesse: "Spears", leder: "Leather", obst: "Fruit", mus: "Preserves & cider", keramik: "Pottery", honig: "Honey", bier: "Beer",
   } as Record<string, string>,
   /** "30 planks, 20 stone" */
   items: (xs: { n: number; name: string }[]) => xs.map((x) => `${x.n} ${lc(x.name)}`).join(", "),
@@ -101,7 +101,7 @@ const de: typeof en = {
   goods: {
     korn: "Korn", mehl: "Mehl", brot: "Brot", fleisch: "Fleisch", fisch: "Fisch", gemuese: "Gemüse & Beeren", kaese: "Käse",
     holz: "Holz", bretter: "Bretter", stein: "Stein", lehm: "Lehm", sand: "Sand", ziegel: "Ziegel", kalk: "Kalk", glas: "Glas",
-    wolle: "Wolle", flachs: "Flachs", tuch: "Tuch", holzkohle: "Holzkohle", erz: "Erz", eisen: "Eisen", werkzeug: "Werkzeug", naegel: "Nägel", spiesse: "Spieße", leder: "Leder",
+    wolle: "Wolle", flachs: "Flachs", tuch: "Tuch", holzkohle: "Holzkohle", erz: "Erz", eisen: "Eisen", werkzeug: "Werkzeug", naegel: "Nägel", spiesse: "Spieße", leder: "Leder", obst: "Obst", mus: "Mus & Most", keramik: "Töpferwaren", honig: "Honig", bier: "Bier",
   },
   items: (xs) => xs.map((x) => `${x.n} ${x.name}`).join(", "),
 
@@ -190,7 +190,7 @@ const pl: typeof en = {
   goods: {
     korn: "Zboże", mehl: "Mąka", brot: "Chleb", fleisch: "Mięso", fisch: "Ryba", gemuese: "Warzywa i jagody", kaese: "Ser",
     holz: "Drewno", bretter: "Deski", stein: "Kamień", lehm: "Glina", sand: "Piasek", ziegel: "Cegła", kalk: "Wapno", glas: "Szkło",
-    wolle: "Wełna", flachs: "Len", tuch: "Sukno", holzkohle: "Węgiel drzewny", erz: "Ruda", eisen: "Żelazo", werkzeug: "Narzędzia", naegel: "Gwoździe", spiesse: "Włócznie", leder: "Skóra",
+    wolle: "Wełna", flachs: "Len", tuch: "Sukno", holzkohle: "Węgiel drzewny", erz: "Ruda", eisen: "Żelazo", werkzeug: "Narzędzia", naegel: "Gwoździe", spiesse: "Włócznie", leder: "Skóra", obst: "Owoce", mus: "Powidła i cydr", keramik: "Garncarstwo", honig: "Miód", bier: "Piwo",
   },
   items: (xs) => xs.map((x) => `${x.n} ${x.name}`).join(", "),
 

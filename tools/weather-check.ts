@@ -1,0 +1,13 @@
+// Checks the weather one can switch on (client/wetter.ts): off by default, kinds fit the season, calm days in between, storms, smooth changes.
+// Usage: bun run tools/weather-check.ts
+import { CALM, setWeather, spell, weatherAt, weatherOn } from "../client/wetter.ts";
+let fails = 0; const ok = (x: boolean, what: string) => { console.log(`  ${x ? "ok" : "FAIL"}: ${what}`); if (!x) fails++; };
+const store: Record<string, string> = {}; (globalThis as any).localStorage = { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v; } };
+ok(!weatherOn(), "off by default"); setWeather(true); ok(weatherOn() && Object.values(store).includes("1"), "switched on, the browser remembers it"); setWeather(false); ok(!weatherOn(), "and off again");
+const SE = ["spring", "summer", "autumn", "winter"] as const, count: Record<string, Record<string, number>> = {}; let jump = 0, range = true;
+for (const se of SE) { const n: Record<string, number> = { calm: 0, wet: 0 }; count[se] = n; for (let d = 0; d < 720; d++) { let any = false, last = weatherAt(d, 0, se); for (let m = 0; m < 1440; m += 1) { const w = weatherAt(d, m, se); if (m !== 720) for (const k of ["rain", "snow", "hail", "wind"] as const) { jump = Math.max(jump, Math.abs(w[k] - last[k])); if (!(w[k] >= 0 && w[k] <= 1)) range = false; } last = w; if (w.rain + w.snow + w.hail + w.wind > 0.1) any = true; } n[any ? "wet" : "calm"]!++; for (const h of [0, 1] as const) { const s = spell(d, h, se); if (s) n[s.kind] = (n[s.kind] ?? 0) + 1; } } }
+ok(range && jump < 0.45, `values stay between 0 and 1 and change gradually (largest step per minute ${jump.toFixed(2)})`);
+ok(SE.every((x) => count[x]!.calm! > 200 && count[x]!.wet! > 100), `calm and rough days in every season (${SE.map((x) => count[x]!.wet).join(", ")} of 720)`);
+ok(SE.slice(0, 3).every((x) => !count[x]!.snow && !count[x]!.blizzard && count[x]!.rain! > 0 && count[x]!.hail! > 0 && count[x]!.gale! > 0), "rain, hail and gales from spring to autumn, no snow"); ok(!count.winter!.rain && !count.winter!.hail && count.winter!.snow! > 50 && count.winter!.blizzard! > 0, "snow and snowstorms in winter"); ok(count.summer!.hail! / 720 > count.autumn!.hail! / 720, "hail mostly in summer");
+const st = weatherAt(3, 100, "spring", true), sw = weatherAt(3, 100, "winter", true); ok(st.rain === 1 && st.wind === 1 && sw.snow === 1 && sw.rain === 0, "a storm of the village shows as well"); ok(JSON.stringify(weatherAt(9, 500, "autumn")) === JSON.stringify(weatherAt(9, 500, "autumn")) && CALM.rain + CALM.wind === 0, "the same for everybody");
+console.log(fails ? `${fails} FAILED` : "all ok"); process.exit(fails ? 1 : 0);

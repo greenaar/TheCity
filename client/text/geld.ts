@@ -7,8 +7,11 @@ const plCoins = (n: string) => `${n} ${plural(parseInt(n, 10), "talar", "talary"
 const en = {
   god: {
     geld_zins: { label: "The Liege Lord's Bailiff", tip: "The bailiff demands the interest at once – or the next stage (billeting, distraint) sets in" },
+    geld_erlass: { label: "Debt remitted", tip: "The liege lord waives the demand and the interest – or grants the village his favour" },
     geld_fest: { label: "Festival from the Treasury", tip: "A festival of the season begins at once (paid from the treasury; if money is short, Heaven makes up the difference)" },
     geld_schaden: { label: "Storm Damage", tip: "A storm badly damages a building of the council" },
+    geld_reparatur: { label: "Repairs", tip: "All the council's works are put in order at once" },
+    geld_ausbau: { label: "Extend a Structure", tip: "A council structure (bridge, fields, building) is raised by one level – unless it is already fully extended" },
   },
   how: { puenktlich: "on time", aufschub: "after a deferral", strafe: "with penalty interest", nachlass: "with a remission", gefeilscht: "after haggling", pfaendung: "seized" } as Record<string, string>,
   sum: "Total",
@@ -52,13 +55,17 @@ const en = {
   owns: "Owns:",
   householdStores: "Household stores:",
   condition: "Condition:",
+  lvlTag: (n: number) => `level ${n}`,
   upkeepLine: (jahr: string, rep?: string) => `· upkeep ${coins(jahr)} a year${rep ? ` · repairs ${coins(rep)}` : ""}`,
 };
 const de: typeof en = {
   god: {
     geld_zins: { label: "Vogt des Lehnsherrn", tip: "Der Vogt fordert sofort den Zins – oder die nächste Stufe (Einquartierung, Pfändung) tritt ein" },
+    geld_erlass: { label: "Schuldenerlass", tip: "Der Lehnsherr erlässt die Forderung und den Zins – oder erweist dem Dorf seine Gunst" },
     geld_fest: { label: "Fest aus der Kasse", tip: "Ein Fest der Jahreszeit beginnt sofort (Kosten nach Kasse; fehlt Geld, legt der Himmel es dazu)" },
     geld_schaden: { label: "Sturmschaden", tip: "Ein Sturm beschädigt einen Bau des Rats schwer" },
+    geld_reparatur: { label: "Reparatur", tip: "Alle Anlagen des Rats werden sogleich instand gesetzt" },
+    geld_ausbau: { label: "Ausbau", tip: "Ein Bauwerk des Rats (Brücke, Felder, Haus) steigt eine Ausbaustufe – wenn es noch nicht voll ausgebaut ist" },
   },
   how: { puenktlich: "pünktlich", aufschub: "nach Aufschub", strafe: "Strafzins", nachlass: "mit Nachlass", gefeilscht: "nach Feilschen", pfaendung: "gepfändet" },
   sum: "Summe",
@@ -102,13 +109,17 @@ const de: typeof en = {
   owns: "Besitzt:",
   householdStores: "Vorräte im Haushalt:",
   condition: "Zustand:",
+  lvlTag: (n) => `Stufe ${n}`,
   upkeepLine: (jahr, rep) => `· Unterhalt ${jahr} Taler im Jahr${rep ? ` · Reparatur ${rep} Taler` : ""}`,
 };
 const pl: typeof en = {
   god: {
     geld_zins: { label: "Wójt pana", tip: "Wójt żąda czynszu od razu – albo zaczyna się kolejny etap (kwaterunek, zajęcie majątku)" },
+    geld_erlass: { label: "Umorzenie długu", tip: "Pan darowuje żądanie i odsetki – albo okazuje wsi swoją przychylność" },
     geld_fest: { label: "Uczta ze skarbca", tip: "Uczta sezonowa zaczyna się od razu (koszty ze skarbca; gdy zabraknie pieniędzy, dołoży niebo)" },
     geld_schaden: { label: "Szkoda po burzy", tip: "Burza poważnie uszkadza budynek rady" },
+    geld_reparatur: { label: "Naprawa", tip: "Wszystkie obiekty rady zostają od razu doprowadzone do porządku" },
+    geld_ausbau: { label: "Rozbudowa", tip: "Obiekt rady (most, pola, dom) wznosi się o jeden poziom – o ile nie jest już w pełni rozbudowany" },
   },
   how: { puenktlich: "punktualnie", aufschub: "po odroczeniu", strafe: "z odsetkami karnymi", nachlass: "z ulgą", gefeilscht: "po targowaniu", pfaendung: "zajęte" },
   sum: "Razem",
@@ -152,6 +163,7 @@ const pl: typeof en = {
   owns: "Posiada:",
   householdStores: "Zapasy w gospodarstwie:",
   condition: "Stan:",
+  lvlTag: (n) => `poziom ${n}`,
   upkeepLine: (jahr, rep) => `· utrzymanie ${plCoins(jahr)} rocznie${rep ? ` · naprawa ${plCoins(rep)}` : ""}`,
 };
 export const T = tx({ en, de, pl });

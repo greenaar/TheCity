@@ -7,7 +7,6 @@ data/
 .env.*
 !.env.example
 ai/
-tools/
 docs/
 Dockerfile
 docker-compose.yml
@@ -20,3 +19,4 @@ __pycache__/
 *.safetensors
 *.bin
 *.pt
+desktop/
