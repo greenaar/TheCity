@@ -8,6 +8,7 @@
 //    JEV ≤ 5 requests/s, dialogues ≤ 30/min. At high speeds (60×, 600×) far more decision
 //    points occur per real second than the budget allows, so most of them simply use the
 //    rules — the AI then only colours a sample of decisions. This is intended.
+import { planOutcome } from "../gespraech.ts";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { REAL_SECONDS_PER_VILLAGE_MINUTE } from "../../shared/protocol.ts";
@@ -33,6 +34,8 @@ export interface Script {
   outcome: "einigung" | "streit" | "trost" | "neutral";
   /** 0..1 how much the listener can be persuaded (JEV score), undefined = unknown */
   persuade?: number;
+  /** [Talk] village minutes per line, for conversations written by the rules */
+  pace?: number;
 }
 
 const clamp = (v: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
@@ -93,6 +96,9 @@ export class AIBrain {
     if (o.llmUrl) this.llm = new Llm({ name: "writing", url: o.llmUrl, model: o.llmModel, apiKey: o.llmApiKey, fallback: this.dlg });
     this.jev = new Jev(o.jevUrl, o.jevModel, this.llm, o.jevApiKey); // inert when neither URL is set
   }
+
+  /** is anybody there to ask? */
+  get thinks() { return this.jev.backend() !== "rules"; }
 
   status() {
     return { enabled: true, decisions: this.jev.status(), llm: this.llm ? { available: this.llm.available, ...this.llm.stats } : { available: false }, counters: this.stats };
@@ -270,16 +276,16 @@ export class AIBrain {
   }
 
   // ------------------------------------------------------------------ (d) + chat: dialogue for a conversation
-  dialogue(c: { id: number; a: string; b: string; script?: Script; aiPending?: boolean; startReal?: number }, topic: Topic, news?: { id: number; text: string }, third?: string, idea?: string) {
+  dialogue(c: { id: number; a: string; b: string; script?: Script; aiPending?: boolean; startReal?: number }, topic: Topic, news?: { id: number; text: string }, third?: string, idea?: string, /** [Talk] called when the model gave nothing */ instead?: () => void): boolean {
     const sim = this.sim;
     const A = sim.agents.get(c.a), B = sim.agents.get(c.b);
-    if (!A || !B) return;
+    if (!A || !B) return false;
     // above 20× a conversation is over in well under a second real time: templates only
     // no queueing behind newspaper/letters: if Nemotron is busy, this conversation uses templates
     const dlgOk = !!this.dlg && this.dlg.available && this.dlg.busy < 3; // [Village dialogue]
     // [Village dialogue] Gemma only when the village model is down (not merely busy): less GPU contention
     const gemOk = (!this.dlg || !this.dlg.available) && !!this.llm && this.llm.available && this.llm.busy < 3;
-    if (sim.speed > 25 || /* [Speed 25] was 20 */ (!dlgOk && !gemOk) || !this.dlgBudget.take()) { this.stats.dlgSkipped++; return; }
+    if (sim.speed > 25 || /* [Speed 25] was 20 */ (!dlgOk && !gemOk) || !this.dlgBudget.take()) { this.stats.dlgSkipped++; return false; }
     this.stats.dlgAsked++;
     c.aiPending = true; c.startReal = Date.now();
     sim.holdConv(c.id, DIALOGUE_WAIT_MS);
@@ -351,10 +357,11 @@ export class AIBrain {
       c.script = script;
       sim.extendConv(c.id, lines.length);
     }).catch((e) => {
-      c.aiPending = false; this.stats.dlgFail++;
+      c.aiPending = false; this.stats.dlgFail++; if (sim.convs.has(c.id)) instead?.();
       const now = Date.now();
       if (now - this.lastDlgErrLog > 600_000) { this.lastDlgErrLog = now; console.warn("[ai] dialogue failed (all LLMs tried, see lines above for which one):", String(e?.message ?? e).slice(0, 220)); }
     });
+    return true;
   }
 
   /** does `li` believe the idea `sp` tells? JEV noul → cb(p). returns false if not asked (budget / backend) */
@@ -374,20 +381,7 @@ export class AIBrain {
   }
 
   /** decide in code how a conversation ends: belief gap, affinity, temper, mood and grief */
-  planOutcome(A: Agent, B: Agent, bk: string | undefined, topic: Topic): Outcome {
-    const sim = this.sim, r = sim.rng;
-    if (topic === "grief" || A.mournUntil > sim.T || B.mournUntil > sim.T) return r.chance(0.8) ? "trost" : "neutral";
-    const aff = sim.mutual(A, B);
-    const gap = bk ? Math.abs((A.beliefs[bk] ?? 0) - (B.beliefs[bk] ?? 0)) : 0.3;   // 0..2
-    const stub = (A.info.temperament.stubbornness + B.info.temperament.stubbornness) / 2;
-    const angry = (A.emotion === "anger" ? 0.5 : 0) + (B.emotion === "anger" ? 0.5 : 0);
-    const sour = Math.max(0, -A.mood) + Math.max(0, -B.mood);
-    const heat = 1.4 * gap + 0.9 * stub + angry + 0.5 * sour - 1.2 * aff - 1.1;
-    const pStreit = 1 / (1 + Math.exp(-3 * heat));
-    const pEinig = (1 - pStreit) * (gap < 0.6 || aff > 0.3 ? 0.75 : 0.45);
-    const x = r.next();
-    return x < pStreit ? "streit" : x < pStreit + pEinig ? "einigung" : "neutral";
-  }
+  planOutcome(A: Agent, B: Agent, bk: string | undefined, topic: Topic): Outcome { return planOutcome(this.sim, this.sim.rng, A, B, bk, topic); }
 
   private logDialogue(A: Agent, B: Agent, topic: Topic, s: Script) {
     const file = this.o.dialogLog;

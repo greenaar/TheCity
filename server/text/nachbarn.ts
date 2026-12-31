@@ -6,7 +6,7 @@ type N = (t: string) => string;
 
 const en = {
   names: ["Aldermere", "Kingsford", "Saltbridge", "Windham", "Greyharbour", "Marlow Cross", "Eastgate", "Holmstead"],
-  goods: { korn: "grain", tuch: "cloth", werkzeug: "tools", kaese: "cheese", holz: "timber", ziegel: "bricks", wolle: "wool", fleisch: "smoked meat", bretter: "boards" } as Record<string, string>,
+  goods: { korn: "grain", tuch: "cloth", werkzeug: "tools", kaese: "cheese", holz: "timber", ziegel: "bricks", wolle: "wool", fleisch: "smoked meat", bretter: "boards", eisen: "iron" /* what towns at war want */ } as Record<string, string>,
   found: (who: string, t: string, days: number, cheap: string, dear: string, first: boolean): string => `${first ? "We are not alone! " : ""}${who} has found the road to ${t}, ${days} day${days === 1 ? "" : "s"} away. They have plenty of ${cheap} there and pay well for ${dear}.`,
   foundMem: ((t) => `I found the road to ${t}.`) as N,
   help: (t: string, n: number): string => `${t} has heard of our hunger and sends ${n} sacks of grain. That will not be forgotten.`,
@@ -33,7 +33,7 @@ const en = {
 };
 const de: typeof en = {
   names: ["Altenmoor", "Königsfurt", "Salzbrück", "Windheim", "Grauhafen", "Markkreuz", "Osterburg", "Holmstadt"],
-  goods: { korn: "Korn", tuch: "Tuch", werkzeug: "Werkzeug", kaese: "Käse", holz: "Holz", ziegel: "Ziegel", wolle: "Wolle", fleisch: "Rauchfleisch", bretter: "Bretter" },
+  goods: { korn: "Korn", tuch: "Tuch", werkzeug: "Werkzeug", kaese: "Käse", holz: "Holz", ziegel: "Ziegel", wolle: "Wolle", fleisch: "Rauchfleisch", bretter: "Bretter", eisen: "Eisen" },
   found: (who, t, days, cheap, dear, first) => `${first ? "Wir sind nicht allein! " : ""}${who} hat den Weg nach ${t} gefunden, ${days === 1 ? "einen Tag" : `${days} Tage`} entfernt. Dort gibt es reichlich ${cheap}, und für ${dear} wird gut gezahlt.`,
   foundMem: (t) => `Ich habe den Weg nach ${t} gefunden.`,
   help: (t, n) => `${t} hat von unserem Hunger gehört und schickt ${n} Sack Korn. Das wird man nicht vergessen.`,
@@ -60,7 +60,7 @@ const de: typeof en = {
 };
 const pl: typeof en = {
   names: ["Starogród", "Królewiec Leśny", "Solny Most", "Wietrzno", "Szary Port", "Krzyżowa", "Wschodnia Brama", "Ostrowiec"],
-  goods: { korn: "zboże", tuch: "sukno", werkzeug: "narzędzia", kaese: "ser", holz: "drewno", ziegel: "cegły", wolle: "wełna", fleisch: "wędzone mięso", bretter: "deski" },
+  goods: { korn: "zboże", tuch: "sukno", werkzeug: "narzędzia", kaese: "ser", holz: "drewno", ziegel: "cegły", wolle: "wełna", fleisch: "wędzone mięso", bretter: "deski", eisen: "żelazo" },
   found: (who, t, days, cheap, dear, first) => `${first ? "Nie jesteśmy sami! " : ""}${who} odkrywa drogę do miasta ${t} (${days} ${days === 1 ? "dzień" : "dni"} drogi). Mają tam pod dostatkiem: ${cheap}. Dobrze płacą za: ${dear}.`,
   foundMem: (t) => `Znam teraz drogę do miasta ${t}.`,
   help: (t, n) => `Miasto ${t} usłyszało o naszym głodzie i przysyła zboże (worki: ${n}). Tego się nie zapomina.`,

@@ -55,7 +55,7 @@ export function saegewerk(c: BCtx, W: number, D: number, stage: number) {
   boards(kit, 0.25, D / 2 - 0.4, 2 + stage * 2);
   if (stage >= 3) { shed(c, W / 2 - 0.34, D / 2 - 0.42, 0.5, 0.74, 0.5); boards(kit, W / 2 - 0.34, D / 2 - 0.42, 7); }
   if (stage < 2) return;
-  // water wheel on the +X side with shaft and flume
+  // water wheel on the +X side with its shaft; the water runs below (client/three/graben3d.ts)
   const R = 0.46, wx = cx + w / 2 + 0.22, wy = 0.36;
   const wheel = new Kit(c.ctx, 0);
   for (const s of [-1, 1]) wheel.add("wood", new THREE.TorusGeometry(R, 0.025, 6, 24), { pos: [s * 0.09, 0, 0], rot: [0, Math.PI / 2, 0], color: 0x6b4a2e });
@@ -68,9 +68,6 @@ export function saegewerk(c: BCtx, W: number, D: number, stage: number) {
   c.extra.push(pivot);
   c.anims.push((dt) => { wg.rotation.x -= dt * 0.8; });
   kit.add("wood", cyl(0.03, 0.03, 0.5, 8), { pos: [wx - 0.24, wy, cz], rot: [0, 0, Math.PI / 2], color: POST });
-  kit.add("wood", box(0.26, 0.05, 0.7), { pos: [wx, wy + R + 0.09, cz - 0.38], color: 0x7a5232 });
-  kit.add("water", box(0.19, 0.015, 0.69), { pos: [wx, wy + R + 0.12, cz - 0.38], color: 0x5f8fa8 });
-  for (const s of [-1, 1]) kit.add("wood", box(0.04, wy + R + 0.08, 0.04), { pos: [wx + s * 0.12, (wy + R + 0.08) / 2, cz - 0.68], color: POST });
 }
 
 export function forsthaus(c: BCtx, W: number, D: number, stage: number) {

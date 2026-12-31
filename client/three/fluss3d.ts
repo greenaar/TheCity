@@ -1,5 +1,5 @@
 // [River] The river comes alive (Stats.river from server/fluss.ts, WorldMap.ferry): the pier with its boats, fishing boats with two
-// people in them, rafts and the barge under way, and the rope ferry, which follows whoever crosses.
+// people in them, rafts and the barge under way, and the rope ferry with whoever crosses.
 // Boats run along the centre line of the river (shared/river.ts), the same line the server draws the river with. Near a bridge everybody
 // on board ducks and the sail comes down. One small group per boat, vertex-coloured (one draw call each).
 import * as THREE from "three";
@@ -44,7 +44,7 @@ export class FlussFx {
   };
 
   update(v: RiverView | undefined, map: WorldMap | undefined, T: number, clock: number, dt: number, agents: Map<string, AgentView>) {
-    this.landing(v, clock); this.trips(v, T, clock, dt); this.rope(map, clock, dt, agents);
+    this.landing(v, clock); this.trips(v, T, clock, dt); this.rope(map, clock, dt, agents, v?.raft);
   }
 
   // ------------------------------------------------------------ pier
@@ -97,7 +97,7 @@ export class FlussFx {
   }
 
   // ------------------------------------------------------------ rope ferry
-  private rope(map: WorldMap | undefined, clock: number, dt: number, agents: Map<string, AgentView>) {
+  private rope(map: WorldMap | undefined, clock: number, dt: number, agents: Map<string, AgentView>, at?: number) {
     const f = map?.ferry;
     if (this.ferry && (!f || f.y !== this.ferry.f.y || f.x0 !== this.ferry.f.x0)) { this.scene.remove(this.ferry.g); this.ferry = undefined; }
     if (!f) return;
@@ -109,9 +109,9 @@ export class FlussFx {
       const D: Part[] = []; for (let i = 0; i < 8; i++) D.push([box(0.135, 0.04, 0.95), i % 3 ? PLANK : 0x96704c, Mx((i - 3.5) * 0.14, 0.09, 0)]); for (const s of [-1, 1]) D.push([cyl(0.07, 0.07, 1.05, 8), WOOD, Mx(0, 0.03, s * 0.34, 0, 0, Math.PI / 2)], [box(1.05, 0.025, 0.025), DARK, Mx(0, 0.34, s * 0.45)]); for (const x of [-0.5, 0, 0.5]) for (const s of [-1, 1]) D.push([cyl(0.014, 0.014, 0.27, 6), DARK, Mx(x, 0.22, s * 0.45)]);
       const raft = new THREE.Mesh(merged(D), mat); raft.castShadow = raft.receiveShadow = true; g.add(raft); g.children[0]!.castShadow = true; this.scene.add(g); this.ferry = { g, raft, f, x: f.x0 + 0.5 };
     }
-    const F = this.ferry; let on = 0, sum = 0, wait: number | undefined;
-    for (const v of agents.values()) if (v.seen && !v.st?.inside && Math.abs(v.y - f.y - 0.5) < 0.9) { if (v.x >= f.x0 && v.x <= f.x1 + 1) { on++; sum += v.x; } else if (v.x > f.x0 - 2.5 && v.x < f.x1 + 3.5) wait = v.x < f.x0 ? f.x0 + 0.5 : f.x1 + 0.5; }
-    const to = Math.max(f.x0 + 0.5, Math.min(f.x1 + 0.5, on ? sum / on : wait ?? F.x)); F.x += (to - F.x) * (1 - Math.exp(-dt * (on ? 12 : 2.5)));
+    const F = this.ferry; let on = 0, sum = 0; // it lies under whoever stands on it, otherwise where the server has it
+    for (const v of agents.values()) if (v.seen && !v.st?.inside && Math.abs(v.y - f.y - 0.5) < 0.5 && v.x >= f.x0 + 0.1 && v.x <= f.x1 + 0.9 && (at === undefined || Math.abs(v.x - at) < 1.6)) { on++; sum += v.x; }
+    const to = Math.max(f.x0 + 0.5, Math.min(f.x1 + 0.5, on ? sum / on : at ?? F.x)); F.x += (to - F.x) * (1 - Math.exp(-dt * (on ? 12 : 2.5)));
     F.raft.position.set(F.x, this.water(F.x, f.y + 0.5) + Math.sin(clock * 1.2) * 0.006, f.y + 0.5); F.raft.rotation.z = Math.sin(clock * 1.1) * 0.012;
   }
 }

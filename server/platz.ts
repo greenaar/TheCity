@@ -8,8 +8,8 @@ export function freeSpot(s: Sim, w: number, h: number, c: Pt, min: number, max: 
   const ok = (x: number, y: number) => { const i = y * W + x; return x > 1 && y > 1 && x < W - 2 && y < H - 2 && (T[i] === "grass" || T[i] === "meadow") && !s.blocked[i] && !doors.has(i) && s.land.isKnown(i) && !s.freizeit.onPlay(x, y) && s.pfade.level(i) < 2; };
   let best: Pt | undefined, bv = Infinity;
   for (let y = Math.max(2, Math.floor(c.y - max)); y <= Math.min(H - h - 2, c.y + max); y++) for (let x = Math.max(2, Math.floor(c.x - max)); x <= Math.min(W - w - 2, c.x + max); x++) {
-    const d = Math.hypot(x + w / 2 - c.x, y + h / 2 - c.y); if (d < min || d > max) continue; const v = d * 0.3 + score(x, y); if (v >= bv) continue;
-    let all = true; for (let yy = y; yy < y + h && all; yy++) for (let xx = x; xx < x + w; xx++) if (!ok(xx, yy)) { all = false; break; } if (all) { best = { x, y }; bv = v; }
+    const d = Math.hypot(x + w / 2 - c.x, y + h / 2 - c.y); if (d < min || d > max) continue; let v = d * 0.3 + score(x, y); if (v >= bv) continue;
+    let all = true; for (let yy = y; yy < y + h && all; yy++) for (let xx = x; xx < x + w; xx++) if (!ok(xx, yy)) { all = false; break; } if (all) for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) if (s.zaun.yard(yy * W + xx)) v += 3; /* [Fences] rather not in a garden */ if (all && v < bv) { best = { x, y }; bv = v; }
   }
   return best;
 }

@@ -337,7 +337,7 @@ export class Figures {
     const where = empty ? T.arrive.empty(a.info.sex, empty.name) : host ? T.arrive.host(a.info.sex, host.name) : T.arrive.inn(a.info.sex);
     const pre = how === "rat" ? T.arrive.council : "";
     s.addChron("arrival", pre + def.arrival(a.info.name) + where, [a.info.id], 0);
-    s.ai?.stranger(a);
+    s.gespraech.stranger(a);
     if (s.drama.strangersAllowed()) s.drama.onArrival(a);
     this.cnt("arrivals"); this.fstat(k, "ankunft");
     this.note(k, `arrives (${how})`);
@@ -1171,7 +1171,7 @@ export class Figures {
     const sold: Agent[] = [];
     for (const x of near.slice(0, Math.ceil(3 * scale))) {
       if (!r.chance(0.5)) continue;
-      const price = r.int(2, 4);
+      const price = Math.min(Math.floor(x.coins), r.int(2, 4)); if (price < 1) continue;
       x.coins -= price; a.coins += price;
       this.amulet[x.info.id] = s.T + 30 * DAY;
       x.needs.faith = clamp(x.needs.faith - 0.15);
@@ -1262,7 +1262,7 @@ export class Figures {
         const sold: Agent[] = [];
         for (const x of this.pickN(b, r.int(2, 6))) {
           if (!r.chance(0.65)) continue;
-          const price = r.int(2, 5);
+          const price = Math.min(Math.floor(x.coins), r.int(2, 5)); if (price < 1) continue;
           x.coins -= price; a.coins += price;
           this.amulet[x.info.id] = s.T + 30 * DAY;
           x.needs.faith = clamp(x.needs.faith - 0.15); x.mood = Math.min(1, x.mood + 0.05);

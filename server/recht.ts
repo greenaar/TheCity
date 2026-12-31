@@ -137,7 +137,7 @@ export class Recht {
   mayBanish(a: Agent, n: number) { return n >= RECHT.banish && this.s.age(a) >= 16 && this.s.reife.open("banish"); }
   /** harder every time: fine, pillory, compensation for the victim. Returns the sentence as text. */
   sentence(a: Agent, base: number, n: number, victim?: Agent): string {
-    const s = this.s, fine = Math.round(base * this.factor(n)), paid = Math.round(Math.min(a.coins, fine)), days = RECHT.mornings[clamp(n, 1, RECHT.mornings.length) - 1]!;
+    const s = this.s, fine = Math.round(base * this.factor(n)), paid = Math.max(0, Math.floor(Math.min(a.coins, fine))), days = RECHT.mornings[clamp(n, 1, RECHT.mornings.length) - 1]!;
     a.coins -= paid; const back = victim ? Math.round(paid / 2) : 0; if (victim) victim.coins += back; s.treasury += paid - back;
     s.drama.addRep(a, -0.05 * n); if (days) s.drama.pillory(a, days);
     if (this.mayBanish(a, n)) s.drama.motion({ kind: "banish", subject: a.info.id, prio: 5 });

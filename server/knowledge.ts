@@ -107,7 +107,7 @@ const MAX_IDEAS = 10;
 export class Knowledge {
   /** convinced-count already announced per hypothesis (superstition / spread stories) */
   announced: Record<string, number> = {};
-  private cache?: { T: number; laws: Set<string> };
+  private cache?: { T: number; laws: Set<string>; /** laws per effect */ n: Partial<Record<Effect, number>> };
 
   /** running public experiment (before witnesses), at most one at a time (not persisted) */
   exp?: { id: string; org: string; spot: { x: number; y: number }; start: number; invited: string[] };
@@ -134,16 +134,16 @@ export class Knowledge {
   /** has the speaker real evidence (own successful tests or a witnessed experiment)? */
   private evidence(i: Idea) { return (i.seen ?? 0) > 0 || (i.tests > 0 && i.successes / i.tests >= 0.5); }
 
-  /** true laws some living villager is convinced of (looked up again every ten village minutes) */
+  /** true laws some living villager is convinced of (looked up again every half hour: in a large town this is a long list) */
   knownLaws(): Set<string> {
     const s = this.sim;
-    if (this.cache && s.T >= this.cache.T && s.T - this.cache.T < 10) return this.cache.laws;
+    if (this.cache && s.T >= this.cache.T && s.T - this.cache.T < 30) return this.cache.laws;
     const laws = new Set<string>();
     for (const a of s.living()) for (const id in a.ideas) if (!laws.has(id) && convinced(a.ideas[id]) && HYP.get(id)?.truth) laws.add(id);
-    this.cache = { T: s.T, laws };
+    this.cache = { T: s.T, laws, n: {} };
     return laws;
   }
-  countEffect(effect: Effect) { let n = 0; for (const id of this.knownLaws()) if (HYP.get(id)!.effect === effect) n++; return n; }
+  countEffect(effect: Effect) { const laws = this.knownLaws(), c = this.cache!.n; let n = c[effect]; if (n === undefined) { n = 0; for (const id of laws) if (HYP.get(id)!.effect === effect) n++; c[effect] = n; } return n; }
 
   convincedCount(id: string) { return this.sim.living().filter((a) => convinced(a.ideas[id])).length; }
 
@@ -220,17 +220,19 @@ export class Knowledge {
   /** the idea a speaker would bring up with this listener, if any */
   shareable(sp: Agent, li: Agent): string | undefined {
     let best: string | undefined, bc = 0.35;
-    for (const [id, i] of Object.entries(sp.ideas)) {
-      const l = li.ideas[id];
-      if (i.conf <= bc) continue;
+    const I = sp.ideas, O = li.ideas;
+    for (const id in I) {
+      const i = I[id]!; if (i.conf <= bc) continue;
+      const l = O[id];
       if (l && (convinced(l) || l.conf >= i.conf - 0.15)) continue;
       best = id; bc = i.conf;
     }
     // sceptics (and anyone who has seen an idea fail) argue against what the listener believes
     const sk = this.haltung(sp) === "skeptiker";
-    for (const [id, i] of Object.entries(sp.ideas)) {
-      const l = li.ideas[id];
-      if (i.conf > -0.25 || !l || l.conf < 0.3) continue;
+    for (const id in I) {
+      const i = I[id]!; if (i.conf > -0.25) continue;
+      const l = O[id];
+      if (!l || l.conf < 0.3) continue;
       const w = -i.conf + (sk ? 0.35 : 0) + ((i.seen ?? 0) > 0 ? 0.2 : 0);
       if (w > bc) { best = id; bc = w; }
     }

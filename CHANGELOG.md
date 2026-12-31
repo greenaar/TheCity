@@ -6,7 +6,162 @@ revision when it is deployed. Details of the mechanics are in [docs/](docs/).
 
 ## Unreleased
 
-Nothing yet.
+### Added
+- **Buildings can be moved.** Empty houses are taken apart and their boards used again. By vote of the council a building moves to a better place, a large one takes the place of small houses, or a street gets a new line. The new place is finished before the old one closes, nobody loses a home without a new one and some money, and those concerned vote accordingly. Graves, church and shrines stay.
+- **The land can be shaped.** People dig garden ponds, pile up mounds, level plots and weave banks themselves. By vote the village digs a pond, makes the river wider or narrower, and flattens or raises a hill, step by step, with a crew you can watch. Earth is counted: a hill needs what a pond has left over. A wider river floods less often.
+- **Ten new laws**, from "Spade and basket" (tier 2) to "Digging with steam" (tier 6): the smallest changes need tier 2, the more demanding ones tier 3 to 6. The tree now has 198 laws.
+- **Moving day.** From 45 inhabitants on, with "Rollers and levers": a whole house rolls through the village on logs, up to sixteen people at the ropes.
+- **Salvage yard.** From 65 inhabitants on: doors, windows and banisters from houses that were taken apart, each with its story.
+- **Duck race.** From 80 inhabitants on, once the village has dug a pond: numbered wooden ducks, bets and a winner every early summer.
+- **Surveyor.** From 105 inhabitants on: a tripod in the streets, boundary stones, and a map that makes rebuilding and digging 15 % cheaper.
+- **Hillside stage.** From 135 inhabitants on: plays and music every Saturday evening from spring to autumn, with the audience in the grass.
+- **Steam shovel.** From 175 inhabitants on, after the engine house: it has a name, a driver and always an audience.
+- Eight new gates (`wall`, `stuck`, `leak`, `frontdoor`, `ducks`, `boundary`, `echo`, `wrongdig`), votes of the council against the new hardships, and sixteen god-mode buttons in pairs.
+
+### Changed
+- **Changes to the map no longer interrupt the picture.** When something is built, moved or dug, open browsers get only the changed part (a few kilobytes instead of the whole village, 2.5 MB in a large town), and only that part is drawn again. People keep walking. The longest pause in a town of 200 fell from over two seconds to under half a second on a computer without a graphics card.
+- Questions about moving, replacing and digging have a turn of their own in the council, like new buildings, and do not use up the questions of the season.
+- **Drawing the ground again is about five times faster**, because the pictures of the ground, the gentle waves of the land and unchanged roads are kept.
+- **The README is short now.** It shows what the game is, a few pictures and how to start it. Everything else moved to pages of its own in `docs/`, in English and German (`docs/de/`): features by theme, screenshots, how it works, gates, god mode, watching and playing, desktop client, Docker, bare metal, AI models, configuration, worlds and saves, security, architecture, development.
+- The guides for Docker and bare metal are new: everyday commands, updating, moving a world, a systemd service, a reverse proxy, and what to do when something is wrong.
+- 21 new pictures: the square in every season, the night market, the railway, the monastery, the circus, and the panels.
+
+### Fixed
+- The documentation named an outdated number of natural laws (there are 188), and the wrong default dialogue model for Docker Compose.
+- One check failed on a busy build server because it read a save before it was written.
+
+## 2026-12-31 – scarecrow contest to tube mail, water for the mills
+
+### Added
+- **Scarecrow contest.** From 30 inhabitants on, once every spring: up to nine scarecrows on the fields, a prize for the prettiest, and fewer crows until autumn.
+- **Ice cream cart.** From 55 inhabitants on, with an ice house: a bell in the street, five stops a day, another flavour every week.
+- **Vet.** From 85 inhabitants on: dogs, cats, cows, a tortoise and their people in one waiting room; the herds stay healthier.
+- **Detective.** From 115 inhabitants on: small riddles, a trail of chalk marks through the streets, and now and then a secret admirer.
+- **Ski hill.** From 145 inhabitants on: a slope with a rope lift, a hut with soup and a jumping contest every winter.
+- **Tube mail.** From 185 inhabitants on, after the engine house: brass tubes over the roofs, one building after the other.
+- Six new gates (`lookalike`, `cartroll`, `mixup`, `wrongman`, `avalanche`, `tubejam`), six votes of the council against the new hardships, and twelve god-mode buttons in pairs.
+- **Water for the mill wheels.** A narrow ditch leads the river under the wheel of every mill and back again, with small bridges where people walk. Existing worlds get it at once.
+
+### Changed
+- **Rafts are left only at the bank.** Whoever wants to cross with the rope ferry waits until the raft has come, rides with up to three others and steps off on the other side, even with a new errand in midstream. The small raft on a rope also brings everybody back before they step off.
+- **Less to draw.** The small parts of worn houses, monuments, tents and the clock tower are drawn together.
+
+### Fixed
+- Two people crossing on the rope ferry in opposite directions walked on the water while the raft lay between them.
+- A treasurer with another job by day did not come round on pay day.
+- No vote on a statue took place when the best-loved person was also the oldest one.
+- Children could be chosen for posts such as the clockmaker's.
+- More than thirty checks no longer depend on how the dice fall.
+
+## 2026-12-31 – village oven to paddle steamer, smaller first download
+
+### Added
+- **Village oven.** From 30 inhabitants on: every four days each household brings its dough and fetches a warm loaf in the afternoon.
+- **Raft on a rope and fishing contest.** From 50 inhabitants on: a small raft that people pull across the river by hand, and once a year, late in summer, a contest for the biggest fish.
+- **Clock tower.** From 80 inhabitants on: a clockmaker, mended watches and small figures at noon. The hands show what the clock says, even when it is wrong.
+- **Palm house.** From 110 inhabitants on: plants from far away, warmth in winter and a flower that opens for one night.
+- **Newspaper office.** From 140 inhabitants on, after the printing house: a headline every day, taken from yesterday's chronicle and sold by two children on the square.
+- **Paddle steamer.** From 180 inhabitants on, after the steam engine: three trips a day on the river, with guests from outside. Under the bridges it folds its funnel.
+- Six new gates (`loaves`, `bought`, `wrongclock`, `vine`, `falsehood`, `aground`), six votes of the council against the new hardships, and twelve god-mode buttons in pairs.
+
+### Changed
+- **The page opens with a smaller download.** The scenes of the expansions and the Land tab are loaded after the first picture, so the browser fetches about 90 KB less (packed) before the village appears. A page that was open during a deploy reloads itself once if a part is missing.
+
+## 2026-12-31 – stork nest to cable car, conversations without AI
+
+### Added
+- **Real conversations without AI.** When no AI service is configured, or it is busy, too slow or down, people now talk in whole conversations of three to seven lines in which one line answers the other. There are 20 subjects, among them news, hunches, work, family, plans, the current motion of the council, building sites, the weather and five matters of opinion. Character and beliefs decide whether it ends in agreement, a quarrel or an open question. More than 430 lines per language; a line comes back only when the others are used up.
+- **People set out to see somebody for a reason**: to make peace, to look in on somebody lonely, to help, to learn a trick of the trade, to get to know a newcomer, or for the family. The other one may refuse. The reason stands in their plans and memories.
+- **The season report says what people talked about** in games without AI, with an example each, instead of only saying that there is no AI.
+- **Stork nest.** From 30 inhabitants on: a pair nests on a roof every spring, raises young and leaves in autumn. The village insists that they bring the babies.
+- **Soapbox race.** From 55 inhabitants on, once every spring: children build carts from crates and race down the steepest street.
+- **Lost property office.** From 70 inhabitants on: lost things find their owners, and once a year the rest is auctioned.
+- **Time capsule.** From 90 inhabitants on: a box with letters, a bet and two pages of the chronicle, opened five years later and read aloud.
+- **Chocolate factory.** From 130 inhabitants on: cocoa by train, ship or mule cart, a shop window, and boxes for a sweetheart.
+- **Cable car.** From 170 inhabitants on, after the steam engine: cabins on a rope up to a hill with an inn, a view and guests from outside.
+- Six new gates (`nest`, `brakes`, `umbrella`, `buried`, `vat`, `gondola`), six votes of the council against the new hardships, and twelve god-mode buttons in pairs.
+
+### Changed
+- Without AI, decisions depend on more: where somebody goes with a restless conscience, whether somebody shares when food is short, how a stranger is met, and how a free evening is spent all follow belief, character, mood, friends and season. Before, sharing in need and the reaction to strangers happened only with AI.
+- During a quarantine people spend free evenings at home or in their own garden instead of at the inn, on the square or visiting friends (in games without AI).
+
+### Fixed
+- Fines and amulets no longer cost people more than they have; purses could end up slightly below zero.
+- When two neighbour towns are at war, the chronicle and the Land tab call what they need by its name (iron) instead of "undefined".
+
+### Performance
+- A town of 280 people needs about a fifth less computing time per day, with exactly the same results.
+
+## 2026-12-30 – growth, message in a bottle to water tower
+
+### Added
+- **Message in a bottle.** From 35 inhabitants on: somebody finds a bottle on the bank and answers it. Sometimes the writer turns up and stays.
+- **Raft race.** From 50 inhabitants on, once every summer: three or four crews on barrels, doors and a wash tub.
+- **Day nursery.** From 75 inhabitants on: parents get more done, and the smallest walk through town in single file on one rope.
+- **Hedge maze.** From 110 inhabitants on: planted knee-high, full-grown after three years, with a bench in the middle.
+- **Sculptor and fountain.** From 120 inhabitants on: the town votes whose statue goes beside the square, and water plays around it.
+- **Water tower and taps.** From 150 inhabitants on, after the steam engine: pipes reach one house after the other, and nobody there carries water in the morning any more.
+- Six new gates (`letter`, `raftwreck`, `headcount`, `hedge`, `likeness`, `pipe`), six votes of the council against the new hardships, and twelve god-mode buttons in pairs.
+
+### Changed
+- Newcomers are sought up to 360 inhabitants (before: 300), so that the last gates can open fully.
+
+### Fixed
+- **Large towns grow again.** They stopped at about 235 inhabitants, because the vote on clearing new fields never made it onto the council's agenda. A test town of 200 reached 254 after 480 days, before it was 218. Young villages grow exactly as before.
+- Telegraph and telephone poles no longer stand in the river.
+
+## 2026-12-30 – footbridges to department store
+
+### Added
+- **Stepping stones and footbridges.** Whoever has to walk a long way round a stream remembers it. From 35 inhabitants on the village lays stepping stones there, from 60 on they become a footbridge.
+- **Steps and terraces.** From 45 inhabitants on: wooden steps on steep paths, low stone walls on steep fields.
+- **Tunnels.** From 90 inhabitants and "Timbered galleries" on, dug from both sides, for people and roads. The railway digs its own.
+- **Wash day.** From 45 inhabitants on: up to twelve people wash together, and sheets, shirts and socks hang on long lines. Sometimes there is a red sock.
+- **Kite day.** From 50 inhabitants on, one afternoon in autumn, with prizes for the highest flight and the finest crash.
+- **Chimney sweep.** From 60 inhabitants on: clean chimneys make house fires up to 45 % rarer.
+- **Signal tower.** From 100 inhabitants on, inland only: fire and flood are a third rarer while the lamp burns. By the sea the lighthouse does this work.
+- **Observatory.** From 130 inhabitants on, after the academy: looks at the moon, and new stars with the names of villagers.
+- **Department store.** From 180 inhabitants on, after electric light: three floors, shop windows, sales and the first lift.
+- Eight new gates (`ford`, `tunnel`, `sock`, `kite`, `soot`, `lamp`, `lens`, `lift`), six votes of the council against the new hardships, and fourteen god-mode buttons in pairs.
+
+### Changed
+- **Adults with a load keep to the road.** Whoever carries goods or materials crosses the grass only where no road goes. In three test worlds 83 to 92 % of these ways are on a road now, before it was 59 to 71 %. Carts avoid grass, fields and woods more strongly, too.
+- Railways go around rock where they can and through it where they must.
+
+### Performance
+- A simulated day takes about 7 to 12 % less computing time than in the last release, although the village does more: cheaper route finding, a cheaper list of the living, and the known laws are counted once instead of every minute for everybody.
+
+### For developers
+- Seven new checks: `tools/{crossing,washday,kite,sweep,observatory,store,signal}-check.ts`, each in all three languages.
+
+## 2026-12-30 – tree house to Ferris wheel, roads and fences
+
+### Added
+- **Wish list.** Villagers say what they miss, and the council builds the most wanted plan first. The **Land** tab shows the order.
+- **Tree house.** From 35 inhabitants and four children on: built board by board, with a rope ladder, a flag and a password the grown-ups know nothing about.
+- **Pumpkin night.** From 45 inhabitants and the allotments on: one autumn evening with carved lanterns, costumes, ghost stories and dares.
+- **Lending library.** From 65 inhabitants and a school on: a cart full of books, late returns, and new hobbies.
+- **Pastry shop.** From 85 inhabitants on: birthday cakes, wedding cakes with five storeys, and a yearly baking contest.
+- **Town park.** From 120 inhabitants on: a pavilion, flower beds, benches and a pond with rowing boats. The band plays there on Sundays.
+- **Ferris wheel.** From 240 inhabitants on, after electric light: it turns in the evening and on Sundays, with real villagers in the cabins.
+- **Working the ground.** Roads go around rock and big stones, or a crew breaks the rock up and evens out the cut. From 35 inhabitants on the village also clears rock beside houses, roads and fields, rolls big stones away and levels steep roads. The **Land** tab shows it under "Earthworks".
+- Six new gates (`branch`, `prank`, `book`, `cake`, `boat`, `wheel`), six votes of the council against the new hardships, and twelve god-mode buttons in pairs.
+
+### Changed
+- **The council builds sooner when it can.** With money in the chest and nothing under construction it votes after 8 days instead of waiting up to 24. In a long test game the backlog fell from 19 open plans to 5.
+- Rock stands out of the ground a little, and roads lie level across their width.
+- Gardens and pastures may stand somewhere else than before: the server now plans them, once.
+
+### Fixed
+- **Nobody walks through fences any more.** People and carts use the gates, and go around rock faces and big stones. On screen they also step aside for tree trunks and benches.
+- No vegetable beds and garden fences on bare rock.
+
+### Documentation
+- Nine more pictures, and sections 123 to 131 in docs/land.md.
+
+### Development
+- Nine new checks: `tools/{wish,treehouse,pumpkin,lending,pastry,park,wheel,ground,fence}-check.ts`, each in all three languages.
+- Ten older checks gave a random event only one evening to happen; now they wait for a few.
 
 ## 2026-12-30 – furniture to flight, loans that arrive
 

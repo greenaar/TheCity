@@ -15,6 +15,7 @@ const en = {
   tag: { neu: "new", weg: "gone", plus: "▲", minus: "▼" } as Record<string, string>,
   empty: "There is no report yet. One appears at the end of every season.",
   gStatus: {
+    regel: "What came up most in the conversations of this season.",
     ausstehend: "The conversations are still being evaluated …",
     aus: "Without AI there is no evaluation of the conversations – only the keyword count.",
     keine: "No or too few conversation logs from this period.",
@@ -40,6 +41,7 @@ const de: typeof en = {
   tag: { neu: "neu", weg: "weg", plus: "▲", minus: "▼" },
   empty: "Noch gibt es keinen Bericht. Am Ende jeder Jahreszeit erscheint einer.",
   gStatus: {
+    regel: "Was in den Gesprächen dieser Jahreszeit am häufigsten vorkam.",
     ausstehend: "Die Auswertung der Gespräche läuft noch …",
     aus: "Ohne KI keine Auswertung der Gespräche – nur die Stichwortzählung.",
     keine: "Keine oder zu wenige Gesprächsprotokolle aus diesem Zeitraum.",
@@ -65,6 +67,7 @@ const pl: typeof en = {
   tag: { neu: "nowe", weg: "zniknęło", plus: "▲", minus: "▼" },
   empty: "Nie ma jeszcze raportu. Pojawia się on na końcu każdej pory roku.",
   gStatus: {
+    regel: "Co najczęściej wracało w rozmowach tej pory roku.",
     ausstehend: "Rozmowy są wciąż oceniane …",
     aus: "Bez AI nie ma oceny rozmów – jest tylko zliczanie słów kluczowych.",
     keine: "Brak lub zbyt mało protokołów rozmów z tego okresu.",

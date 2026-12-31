@@ -83,7 +83,7 @@ export class Transport {
   }
   private reachable(from: Pt, to: Pt) {
     const W = this.s.map.width;
-    return !!astar(W, this.s.map.height, this.s.walkCost, from.y * W + from.x, to.y * W + to.x, 1);
+    return !!astar(W, this.s.map.height, this.s.walkCost, from.y * W + from.x, to.y * W + to.x, 1, this.s.zaun.wall);
   }
 
   /** create missing site buildings (ore mine open → pit house + smelting furnace; charcoal stack built → charcoal kiln) */
@@ -209,15 +209,11 @@ export class Transport {
     if (!road || Math.hypot(road.x - b.door.x, road.y - b.door.y) > MAX_TRACK) return;
     const cost = (i: number) => {
       if (s.blocked[i] || s.freizeit?.playTile(i)) return Infinity;
-      switch (T[i]) { case "water": return Infinity; case "road": case "plaza": return 1; case "field": return 9; case "rock": return 14; case "forest": return 3.2; default: return 2.2; }
+      switch (T[i]) { case "water": return Infinity; case "road": case "plaza": return 1; case "field": return 9; default: return s.gelaende.price(i); /* [Ground] */ }
     };
     const p = astar(W, s.map.height, cost, b.door.y * W + b.door.x, road.y * W + road.x, 1);
     if (!p || p.length > MAX_TRACK * 1.6) return;
-    let n = 0;
-    for (const i of p) if (T[i] === "grass" || T[i] === "meadow" || T[i] === "forest" || T[i] === "sand") { T[i] = "road"; n++; }
-    const onRoad = (px: number, py: number) => T[Math.floor(py) * W + Math.floor(px)] === "road";
-    s.map.props = s.map.props.filter((pr) => !onRoad(pr.x, pr.y));
-    this.cnt("trackTiles", n);
+    this.cnt("trackTiles", s.gelaende.lay(p)); // [Ground]
   }
   /** the sites must not lie under the fog of war */
   private revealSites(bs: Building[]) {
@@ -239,9 +235,9 @@ export class Transport {
     const cost = (i: number) => {
       if (i === a || i === b) return 1;
       if (s.blocked[i]) return Infinity;
-      switch (T[i]) { case "water": return Infinity; case "road": case "plaza": return 1; case "field": return 4; case "rock": return 9; case "forest": return 4.5; default: return 2.6; }
+      switch (T[i]) { case "water": return Infinity; case "road": case "plaza": return 1; case "field": return 9; case "rock": return 60; case "forest": return 9; default: return 5.4; /* carts keep to the road as well */ }
     };
-    const p = astar(W, s.map.height, cost, a, b, 1);
+    const p = astar(W, s.map.height, cost, a, b, 1, s.zaun.wall);
     if (!p || p.length < 3) return null;
     // keep only the corners
     const out: number[] = [];

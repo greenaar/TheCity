@@ -18,6 +18,7 @@ import { DAYS_PER_YEAR, MINUTES_PER_DAY, type LandView, type PlaceKind, type Pro
 import { Rng, clamp } from "./rng.ts";
 import { jobLabel } from "./speech.ts";
 import { astar } from "./astar.ts";
+import { bench } from "./gelaende.ts"; // [Ground]
 import { GROW, HAZARDS, growWorld, mendRoads, nextSize, rollFinds, type Hazard } from "./wachstum.ts";
 import { riverX } from "./world.ts";
 import type { Agent, Sim } from "./sim.ts";
@@ -220,7 +221,7 @@ export function extendWorld(map: WorldMap, seed: number): Place[] {
   const cost = (i: number) => {
     const x = i % W, y = (i / W) | 0;
     if (old(x, y)) return Infinity;
-    switch (terrain[i]) { case "road": return 1; case "water": return 30; case "rock": return 14; case "forest": return 6; case "field": return 7; default: return 4; }
+    switch (terrain[i]) { case "road": return 1; case "water": return 30; case "rock": return 24; case "forest": return 6; case "field": return 7; default: return 4; }
   };
   const carve = (sx: number, sy: number, gx: number, gy: number) => {
     if (terrain[idx(gx, gy)] === "water" || terrain[idx(gx, gy)] === "rock") terrain[idx(gx, gy)] = "grass";
@@ -270,6 +271,7 @@ export function extendWorld(map: WorldMap, seed: number): Place[] {
   map.terrain = terrain;
   map.elevation = elevation.map((e) => Math.round(e * 1000) / 1000);
   map.props = props;
+  bench(map, (i) => !isOld(i % W, (i / W) | 0) && !places.some((p) => (p.kind === "stone" || p.kind === "ore" || p.kind === "ruins") && Math.hypot(p.x - i % W, p.y - ((i / W) | 0)) < p.r + 2)); // [Ground]
   return places;
 }
 
@@ -400,7 +402,11 @@ export class Land {
   /** how many days the food in store lasts */
   storeDays(): number { return this.s.food / Math.max(1, this.s.living().length * 1.8); }
   /** [Growth] land and bread to spare: the town may grow past the size at which a village stops taking people in */
-  thrives(): boolean { const n = this.s.living().length; return n < GROW.people && this.reserve >= 25 && (this.s.tiles?.fields.length ?? 0) / Math.max(1, n) >= 3.2; }
+  thrives(): boolean { const n = this.s.living().length; return n < GROW.people && this.reserve >= 25 && this.feeds() / Math.max(1, n) >= GROW.fields; }
+  /** [Growth] a town whose fields only just feed it: clearing land comes before everything else */
+  private tight() { const n = this.s.living().length; return n >= GROW.town && this.feeds() / n < GROW.fields + 0.5; }
+  /** [Growth] the fields, counted by what they yield: ploughs, dung and terraces let the same land feed more people. The first tenth does not count, so young villages grow as before */
+  feeds(): number { return (this.s.tiles?.fields.length ?? 0) * Math.max(1, (this.s.entw?.mult("feld") ?? 1) * 0.9); }
   /** [Growth] share of the usable land (no water, no rock) that is built on, farmed, travelled or worked, 0..1 */
   inUse(): number {
     const d = this.day();
@@ -433,6 +439,10 @@ export class Land {
     this.newFields = this.newFields.map(move);
     s.dorf?.moveTiles(move); // [Village life]
     s.pfade?.moveTiles(move); // [Paths]
+    s.gelaende?.moveTiles(move); // [Ground]
+    s.stege?.moveTiles(move); // [Crossings]
+    s.muehlgraben?.moveTiles(move); // [Mill race]
+    s.umbau?.moveTiles(move); s.erdbau?.moveTiles(move); // [Rebuilding] [Earthworks]
     s.economy?.moveTiles(move);
     this.places.push(...fresh);
     this.grown++; this.grownAt = this.day();
@@ -678,7 +688,8 @@ export class Land {
   /** clean spring water keeps people healthier (factor on the risk of dying) */
   health() { return 0.985 ** Math.min(4, this.good("spring")); }
   /** pretty places nearby make life a little nicer */
-  beauty() { return Math.min(0.02, this.good("scenic") * 0.005); }
+  beauty() { if (this.nice?.T !== this.s.T) this.nice = { T: this.s.T, v: Math.min(0.02, this.good("scenic") * 0.005) }; return this.nice.v; } // asked for everybody at every step
+  private nice?: { T: number; v: number };
 
   // ------------------------------------------------------------ per step
   step() {
@@ -901,9 +912,9 @@ export class Land {
       }
       if (bestI >= 0) {
         let from = tiles[0] ?? p.y * W + p.x;
-        const path = astar(W, H, (i) => (s.blocked[i] || s.freizeit?.playTile(i) ? Infinity : TER[i] === "road" || TER[i] === "plaza" ? 1 : TER[i] === "water" ? 40 : TER[i] === "field" ? 2 : TER[i] === "forest" ? 6 : TER[i] === "rock" ? 14 : 3), from, bestI, 1);
-        for (const i of path ?? []) if (TER[i] !== "plaza" && TER[i] !== "field") TER[i] = "road";
-        s.map.props = s.map.props.filter((pr) => TER[Math.floor(pr.y) * W + Math.floor(pr.x)] !== "road");
+        const path = astar(W, H, (i) => (TER[i] === "field" && !s.blocked[i] ? 2 : TER[i] === "water" ? 40 : s.gelaende.price(i)), from, bestI, 1);
+        for (const i of path ?? []) if (TER[i] === "water") TER[i] = "road"; // a ford
+        s.gelaende.lay(path ?? []); // [Ground]
         void from;
       }
     }
@@ -1047,7 +1058,7 @@ export class Land {
     if (!this.clearing && d - (this.rejected["rodung"] ?? -999) >= 40 && d - (this.asked["land_rodung"] ?? -999) >= 12) {
       const p = this.places.filter((q) => q.kind === "fertile" && q.found !== undefined && !q.hazard && !q.cleared).sort((a, b) => Math.hypot(a.x - CX, a.y - CY) - Math.hypot(b.x - CX, b.y - CY))[0];
       if (p && d - p.found! >= 3) {
-        if (!this.motion("land_rodung", p.id, 2)) this.startClearing(p);
+        if (!this.motion("land_rodung", p.id, this.tight() ? 5 : 2)) this.startClearing(p); // [Growth] a full agenda used to push it out for years
       }
     }
     this.dailyParty(); // [Finds]

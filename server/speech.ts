@@ -29,14 +29,10 @@ export type HabitKey = "church" | "nochurch" | "inn" | "solitary" | "river" | "d
 /** the routine a villager is known for, if one stands out (small talk about neighbours) */
 export function habitOf(a: { beliefs: Record<string, number>; info: { job: string; temperament: { sociability: number; curiosity: number; anxiety: number } } }): HabitKey | undefined {
   const g = a.beliefs.Glaube ?? 0, t = a.info.temperament, job = a.info.job;
-  const cands: [HabitKey, number][] = [
-    ["church", g - 0.35], ["nochurch", -g - 0.35], ["inn", t.sociability - 0.65], ["solitary", 0.3 - t.sociability],
-    ["river", t.curiosity - 0.65], ["bolt", t.anxiety - 0.65],
-    ["dawn", ["farmer", "baker", "woodcutter", "miller"].includes(job) ? 0.2 : -1],
-    ["coins", job === "merchant" ? 0.2 : -1],
-  ];
-  const best = cands.reduce((x, y) => (y[1] > x[1] ? y : x));
-  return best[1] > 0 ? best[0] : undefined;
+  let best: HabitKey | undefined, v = 0; const c = (k: HabitKey, x: number) => { if (x > v) { v = x; best = k; } };
+  c("church", g - 0.35); c("nochurch", -g - 0.35); c("inn", t.sociability - 0.65); c("solitary", 0.3 - t.sociability); c("river", t.curiosity - 0.65); c("bolt", t.anxiety - 0.65);
+  if (job === "farmer" || job === "baker" || job === "woodcutter" || job === "miller") c("dawn", 0.2); else if (job === "merchant") c("coins", 0.2);
+  return best;
 }
 
 type Tone = "pos" | "neg" | "angry" | "afraid";

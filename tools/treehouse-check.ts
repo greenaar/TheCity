@@ -1,0 +1,17 @@
+// Checks for the tree house: children find a tree, build it board by board, the password, the broken branch behind its gate, the props, and the save (server/baumhaus.ts).
+// Usage: bun run tools/treehouse-check.ts
+import "../server/config.ts";
+import { Sim } from "../server/sim.ts";
+const log = console.log; console.log = () => {};
+let fails = 0, c = Date.now(); const ok = (x: boolean, what: string) => { log(`  ${x ? "ok" : "FAIL"}: ${what}`); if (!x) fails++; };
+const run = (s: Sim, steps: number, each?: () => void) => { for (let i = 0; i < steps; i++) { s.advance(10, c += 1000); s.outbox.length = 0; each?.(); } };
+const gate = (s: Sim, g: string, v: () => number) => { const lv = s.reife.level.bind(s.reife); s.reife.level = (k) => (k === g ? v() : lv(k)); };
+const reload = (s: Sim) => { const z = new Sim(1); z.load(JSON.parse(JSON.stringify(s.save()))); return z; };
+/** jump to a day of the year, at an hour, without living through the time between */
+const day = (s: Sim, doy: number, h = 0) => { const d = s.dayAbs(), y = Math.floor(d / 360) + (d % 360 >= doy ? 1 : 0); s.T = (y * 360 + doy) * 1440 + h * 60; (s as any).lastDay = s.dayAbs(); };
+const fresh = (a: any, b: any) => { const e = new Sim(3); e.initFresh(); const n = e.chronicle.length; e.god(a); e.god(b); ok(e.chronicle.length >= n + 2, "both events run in a new village"); return e; };
+const s = new Sim(9); s.initFresh(); run(s, 60); let open = 0; gate(s, "branch", () => open); const k = s.baumhaus as any; s.reife.people = () => 60; day(s, 120, 1); const kids = s.living().filter((a) => s.age(a) >= 6 && s.age(a) < 15); while (k.children() < 6) { const a = s.living().find((x) => s.age(x) >= 16 && s.age(x) < 60 && !kids.includes(x) && !(x as any).k)!; (a as any).k = 1; a.birthAbs = s.T - (8 + k.children()) * 360 * 1440; }
+for (let i = 0; i < 90 && !k.at; i++) { k.daily(); s.T += 1440; } ok(!!k.at, `a tree after some days, at ${k.at?.x},${k.at?.y}`); ok(!!(s as any).freizeit && k.on(k.at.x, k.at.y) && !k.on(k.at.x + 2, k.at.y), "nobody builds under it");
+const seen = new Set<string>(); let days = 0; while (k.done < 100 && days < 40) { day(s, 121 + days, 13); s.stormUntil = 0; run(s, 40, () => { for (const a of s.living()) if (a.task && a.phase === "do") seen.add(a.task.kind); }); days++; } ok(seen.has("baumhaus") && k.done > 0, `children build: ${Math.round(k.done)} % after ${days} afternoons, ${k.club.length} members`); while (k.done < 100) k.built(s.living().find((a) => k.fits(a))!); s.T += 1440 * 2; k.daily(); ok(!!k.view().word, `the password is "${k.view().word}"`); ok(!k.broke, "gate shut: no broken branch");
+open = 1; k.last = -999; const n = s.living().length; for (let i = 0; i < 900 && !k.broke; i++) { k.last = -999; k.daily(); s.T += 1440; } ok(k.broke === 1 && k.done === 55 && s.drama.hasMotion("baumhaus_stuetze"), "gate open: it comes down, and the council talks about props"); ok(s.living().length === n, "nobody is lost"); s.treasury = 100; (s.drama as any).extMotions.baumhaus_stuetze.apply({}, true); ok(k.props && s.treasury < 100, "props, paid by the village"); const z = reload(s); ok(z.baumhaus.props && z.baumhaus.at!.x === k.at.x && z.baumhaus.club.length === k.club.length, "saved and loaded"); s.god("secret_club"); ok(k.done === 100, "god mode: a finished tree house"); s.god("branch_breaks"); ok(k.broke === 2, "god mode: it breaks"); fresh("branch_breaks", "secret_club");
+log(fails ? `${fails} FAILED` : "all ok"); process.exit(fails ? 1 : 0);

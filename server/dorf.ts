@@ -134,13 +134,13 @@ export class Dorf {
   /** tiles from the village well to the plaza along the tracks (new ones where there is none) */
   private trace(h: Hamlet): number[] | undefined {
     const s = this.s, W = s.map.width, M = s.map.terrain, from = s.bById.get(h.well ?? "")?.door, to = s.tiles.plaza[0]; if (!from || !to) return undefined;
-    const p = astar(W, s.map.height, (i) => { if (s.blocked[i] || s.freizeit.playTile(i)) return Infinity; switch (M[i]) { case "road": case "plaza": return 1; case "water": case "field": return Infinity; case "rock": return 12; case "forest": return 4; default: return 2.5; } }, from.y * W + from.x, to.y * W + to.x, 1);
+    const p = astar(W, s.map.height, (i) => { if (s.blocked[i] || s.freizeit.playTile(i)) return Infinity; switch (M[i]) { case "road": case "plaza": return 1; case "water": case "field": return Infinity; default: return s.gelaende.price(i); /* [Ground] */ } }, from.y * W + from.x, to.y * W + to.x, 1);
     return p?.filter((i) => M[i] !== "plaza");
   }
   private roadworks(h: Hamlet) {
     const s = this.s, l = this.life(h), R = l.road; if (!R || s.isSunday()) return;
     const M = s.map, n = 3 + Math.floor(this.adults(h).length / 8), now = R.left.splice(0, n);
-    for (const i of now) if (!["water", "field", "plaza", "rock"].includes(M.terrain[i]!)) M.terrain[i] = "road";
+    s.gelaende.lay(now); // [Ground] rock is left to the crew
     M.gravel = [...new Set([...(M.gravel ?? []), ...now])];
     if (R.left.length) return;
     l.road = undefined; l.paved = true; this.feel(h, 0.3);

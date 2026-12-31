@@ -130,6 +130,55 @@ import { Eiskeller, type EisSave } from "./eiskeller.ts"; // [Ice house]
 import { Zeltlager, type LagerSave } from "./zeltlager.ts"; // [Children's camp]
 import { Zahn, type ZahnSave } from "./zahn.ts"; // [Dentist]
 import { Flieger, type FliegerSave } from "./flieger.ts"; // [Flying machine]
+import { Wunsch, type WunschSave } from "./wunsch.ts"; // [Wish list]
+import { Zaun } from "./zaun.ts"; // [Fences]
+import { BODEN, Gelaende, type GelaendeSave } from "./gelaende.ts"; // [Ground]
+import { Baumhaus, type BaumSave } from "./baumhaus.ts"; // [Tree house]
+import { Kuerbisnacht, type KuerbisSave } from "./kuerbisnacht.ts"; // [Pumpkin night]
+import { Leihbuch, type LeihSave } from "./leihbuch.ts"; // [Lending library]
+import { Konditorei, type TorteSave } from "./konditorei.ts"; // [Pastry shop]
+import { Stadtpark, type ParkSave } from "./stadtpark.ts"; // [Town park]
+import { Riesenrad, type RieseSave } from "./riesenrad.ts"; // [Ferris wheel]
+import { Seilbahn, type SeilSave } from "./seilbahn.ts"; // [Cable car]
+import { Backofen, type OfenSave } from "./backofen.ts"; // [Village oven]
+import { Angeln, ON_TUG, type AngelSave } from "./angeln.ts"; // [Tug ferry] [Fishing contest]
+import { Uhrmacher, type UhrSave } from "./uhrmacher.ts"; // [Clockmaker]
+import { Palmenhaus, type PalmeSave } from "./palmenhaus.ts"; // [Palm house]
+import { Redaktion, type PresseSave } from "./redaktion.ts"; // [Newspaper office]
+import { Raddampfer, type DampfSave } from "./raddampfer.ts"; // [Paddle steamer]
+import { Vogelscheuchen, type ScheucheSave } from "./vogelscheuche.ts"; // [Scarecrows]
+import { Eiswagen, type WagenSave } from "./eiswagen.ts"; // [Ice cream cart]
+import { Tierarzt, type VetSave } from "./tierarzt.ts"; // [Vet]
+import { Detektei, type DetektivSave } from "./detektei.ts"; // [Detective]
+import { Skihuette, type SkiSave } from "./skihuette.ts"; // [Ski hill]
+import { Umbau, type UmbauSave } from "./umbau.ts"; // [Rebuilding]
+import { Erdbau, type ErdbauSave } from "./erdbau.ts"; // [Earthworks]
+import { Altbauhof, type AltbauSave } from "./altbauhof.ts"; // [Salvage yard]
+import { Entenrennen, type EntenSave } from "./entenrennen.ts"; // [Duck race]
+import { Vermesser, type MessSave } from "./vermesser.ts"; // [Surveyor]
+import { Hangbuehne, type HangSave } from "./hangbuehne.ts"; // [Hillside stage]
+import { Bagger, type BaggerSave } from "./bagger.ts"; // [Steam shovel]
+import { Rohrpost, type RohrSave } from "./rohrpost.ts"; // [Tube mail]
+import { Schokofabrik, type SchokoSave } from "./schokofabrik.ts"; // [Chocolate factory]
+import { Zeitkapsel, type KapselSave } from "./zeitkapsel.ts"; // [Time capsule]
+import { Fundbuero, type FundSave } from "./fundbuero.ts"; // [Lost property]
+import { IN_CART, Seifenkiste, type KisteSave } from "./seifenkiste.ts"; // [Soapbox race]
+import { Storchennest, type StorchSave } from "./storchennest.ts"; // [Stork nest]
+import { Wasserturm, type TurmSave } from "./wasserturm.ts"; // [Water tower]
+import { Bildhauer, type BildSave } from "./bildhauer.ts"; // [Sculptor and fountain]
+import { Irrgarten, type IrrSave } from "./irrgarten.ts"; // [Hedge maze]
+import { Kinderstube, type StubenSave } from "./kinderstube.ts"; // [Day nursery]
+import { Flossrennen, ON_RAFT, type FlossSave } from "./flossrennen.ts"; // [Raft race]
+import { Flaschenpost, type FlaschenSave } from "./flaschenpost.ts"; // [Message in a bottle]
+import { Signalturm, type SignalSave } from "./signalturm.ts"; // [Signal tower]
+import { Kaufhaus, type KaufSave } from "./kaufhaus.ts"; // [Department store]
+import { Sternwarte, type SternSave } from "./sternwarte.ts"; // [Observatory]
+import { Feger, type FegerSave } from "./feger.ts"; // [Chimney sweep]
+import { Drachentag, type DrachenSave } from "./drachentag.ts"; // [Kite day]
+import { Waschtag, type WaschSave } from "./waschtag.ts"; // [Wash day]
+import { Gespraech, type Aim, type TalkSave } from "./gespraech.ts"; // [Talk]
+import { Stege, type StegeSave } from "./stege.ts"; // [Crossings]
+import { Muehlgraben } from "./muehlgraben.ts"; // [Mill race]
 import { Naechste } from "./naechste.ts"; // [What comes next]
 import { Anfang, type AnfangSave } from "./anfang.ts"; // [Beginnings]
 import { Stadtleben, type StadtlebenSave } from "./stadtleben.ts"; // [Town]
@@ -151,6 +200,8 @@ import { T, isDeparture } from "./text/sim.ts";
 type Carry = AgentState["carrying"];
 interface Pt { x: number; y: number }
 
+/** [Transport] off the road a load is this much more trouble; what fits into a pocket or a belt is no load */
+const HAUL = 4, LIGHT = new Set<Carry>(["coins", "tools"]);
 export interface Task {
   kind: string;
   activity: Activity;          // while doing
@@ -223,7 +274,7 @@ interface Conv {
   /** mutual affinity when the conversation started (for friendship / falling-out stories) */
   aff0?: number;
   /** LLM-written dialogue (if any) and its playback position */
-  script?: Script; idx?: number;
+  script?: Script; idx?: number; /** [Talk] one of them came for a reason */ aim?: Aim;
   aiPending?: boolean; startReal?: number;
   /** hypothesis A brings up (planned at start for LLM dialogues) */
   idea?: string;
@@ -288,7 +339,7 @@ export interface SaveState {
   fluss?: FlussSave; sorge?: SorgeSave; obst?: ObstSave; meister?: MeisterSave; buehne?: BuehneSave; kloster?: KlosterSave; raffer?: RafferSave; // [River] [Care] [Craft] [Stage] [Monastery] [Time-lapse]
   jugend?: JugendSave; bitten?: BittenSave; anfang?: AnfangSave; stadtleben?: StadtlebenSave; krieg?: KriegSave; tiere?: TiereSave; alltag?: AlltagSave; // [Youth] [Petitions] [Beginnings] [Town] [War]
   hafen?: HafenSave; schacht?: SchachtSave; kredit?: KreditSave; druck?: DruckSave; tochter?: TochterSave; // [Harbour] [Deep mine] [Lending] [Printing] [Daughter village]
-  chronist?: ReturnType<Chronist["save"]>; fremde?: FremdeSave; rivale?: RivaleSave; grosswerk?: GrosswerkSave; denker?: DenkerSave; heiler?: HeilerSave; nacht?: NachtSave; gefaehrten?: GefaehrtenSave; grabung?: GrabungSave; messe?: MesseSave; erfinder?: ErfinderSave; heilige?: HeiligeSave; wasserbau?: WasserbauSave; wache?: WacheSave; keller?: KellerSave; post?: PostSave; winter?: WinterSave; himmel?: HimmelSave; museum?: MuseumSave; therme?: ThermeSave; musik?: MusikSave; mode?: ModeSave; garten?: GartenSave; eremit?: EremitSave; raetsel?: RaetselSave; kaffee?: KaffeeSave; akademie?: AkademieSave; wetterwarte?: WetterSave; kutsche?: KutscheSave; alchemie?: AlchemieSave; maler?: MalerSave; maschine?: MaschineSave; richtfest?: RichtfestSave; feuerwehr?: FeuerwehrSave; falken?: FalkenSave; eisenbahn?: EisenbahnSave; gaslicht?: GaslichtSave; theater?: TheaterSave; kasse?: KasseSave; telegraf?: TelegrafSave; photo?: PhotoSave; ballspiel?: BallspielSave; hotel?: HotelSave; zirkus?: ZirkusSave; ausflug?: AusflugSave; imker?: ImkerSave; nachtmarkt?: NachtmarktSave; rad?: RadSave; zoo?: ZooSave; strom?: StromSave; pilze?: PilzeSave; kaeserei?: KaeseSave; spielzeug?: SpielzeugSave; telefon?: TelefonSave; kino?: KinoSave; tram?: TramSave; handwerk?: HandwerkSave; lauben?: LaubenSave; flohmarkt?: FlohSave; barbier?: BarbierSave; radio?: RadioSave; auto?: AutoSave; tischler?: TischlerSave; badestelle?: BadeSave; eiskeller?: EisSave; zeltlager?: LagerSave; zahn?: ZahnSave; flieger?: FliegerSave; // [Newcomers] [Rival town] [Great works] [School of thought] [Medicine] [After dark]
+  gespraech?: TalkSave; chronist?: ReturnType<Chronist["save"]>; fremde?: FremdeSave; rivale?: RivaleSave; grosswerk?: GrosswerkSave; denker?: DenkerSave; heiler?: HeilerSave; nacht?: NachtSave; gefaehrten?: GefaehrtenSave; grabung?: GrabungSave; messe?: MesseSave; erfinder?: ErfinderSave; heilige?: HeiligeSave; wasserbau?: WasserbauSave; wache?: WacheSave; keller?: KellerSave; post?: PostSave; winter?: WinterSave; himmel?: HimmelSave; museum?: MuseumSave; therme?: ThermeSave; musik?: MusikSave; mode?: ModeSave; garten?: GartenSave; eremit?: EremitSave; raetsel?: RaetselSave; kaffee?: KaffeeSave; akademie?: AkademieSave; wetterwarte?: WetterSave; kutsche?: KutscheSave; alchemie?: AlchemieSave; maler?: MalerSave; maschine?: MaschineSave; richtfest?: RichtfestSave; feuerwehr?: FeuerwehrSave; falken?: FalkenSave; eisenbahn?: EisenbahnSave; gaslicht?: GaslichtSave; theater?: TheaterSave; kasse?: KasseSave; telegraf?: TelegrafSave; photo?: PhotoSave; ballspiel?: BallspielSave; hotel?: HotelSave; zirkus?: ZirkusSave; ausflug?: AusflugSave; imker?: ImkerSave; nachtmarkt?: NachtmarktSave; rad?: RadSave; zoo?: ZooSave; strom?: StromSave; pilze?: PilzeSave; kaeserei?: KaeseSave; spielzeug?: SpielzeugSave; telefon?: TelefonSave; kino?: KinoSave; tram?: TramSave; handwerk?: HandwerkSave; lauben?: LaubenSave; flohmarkt?: FlohSave; barbier?: BarbierSave; radio?: RadioSave; auto?: AutoSave; tischler?: TischlerSave; badestelle?: BadeSave; eiskeller?: EisSave; zeltlager?: LagerSave; zahn?: ZahnSave; flieger?: FliegerSave; wunsch?: WunschSave; baumhaus?: BaumSave; kuerbisnacht?: KuerbisSave; leihbuch?: LeihSave; konditorei?: TorteSave; stadtpark?: ParkSave; riesenrad?: RieseSave; seilbahn?: SeilSave; backofen?: OfenSave; angeln?: AngelSave; uhrmacher?: UhrSave; palmenhaus?: PalmeSave; redaktion?: PresseSave; raddampfer?: DampfSave; scheuchen?: ScheucheSave; eiswagen?: WagenSave; tierarzt?: VetSave; detektei?: DetektivSave; skihuette?: SkiSave; umbau?: UmbauSave; erdbau?: ErdbauSave; altbauhof?: AltbauSave; entenrennen?: EntenSave; vermesser?: MessSave; hangbuehne?: HangSave; bagger?: BaggerSave; rohrpost?: RohrSave; schokofabrik?: SchokoSave; zeitkapsel?: KapselSave; fundbuero?: FundSave; seifenkiste?: KisteSave; storchennest?: StorchSave; wasserturm?: TurmSave; bildhauer?: BildSave; irrgarten?: IrrSave; kinderstube?: StubenSave; flossrennen?: FlossSave; flaschenpost?: FlaschenSave; signalturm?: SignalSave; kaufhaus?: KaufSave; sternwarte?: SternSave; feger?: FegerSave; drachentag?: DrachenSave; waschtag?: WaschSave; stege?: StegeSave; /** [Ground] */ gelaende?: GelaendeSave; // [Newcomers] [Rival town] [Great works] [School of thought] [Medicine] [After dark]
   wahl?: WahlSave; wasser?: WasserSave; kueche?: KuecheSave; wild?: WildSave; buch?: BuchSave; // [Election] [Water] [Table] [Wild] [Book]
   geld?: GeldSave; // [Money]
   naehe?: NaeheSave; // [Romance]
@@ -441,6 +492,55 @@ export class Sim {
   zeltlager = new Zeltlager(this); // [Children's camp] server/zeltlager.ts
   zahn = new Zahn(this); // [Dentist] server/zahn.ts
   flieger = new Flieger(this); // [Flying machine] server/flieger.ts
+  wunsch = new Wunsch(this); // [Wish list] server/wunsch.ts
+  zaun = new Zaun(this); // [Fences] server/zaun.ts: nobody walks through a fence
+  gelaende = new Gelaende(this); // [Ground] server/gelaende.ts: roads through rock, big stones, steep roads
+  baumhaus = new Baumhaus(this); // [Tree house] server/baumhaus.ts
+  kuerbisnacht = new Kuerbisnacht(this); // [Pumpkin night] server/kuerbisnacht.ts
+  leihbuch = new Leihbuch(this); // [Lending library] server/leihbuch.ts
+  konditorei = new Konditorei(this); // [Pastry shop] server/konditorei.ts
+  stadtpark = new Stadtpark(this); // [Town park] server/stadtpark.ts
+  riesenrad = new Riesenrad(this); // [Ferris wheel] server/riesenrad.ts
+  seilbahn = new Seilbahn(this); // [Cable car] server/seilbahn.ts
+  backofen = new Backofen(this); // [Village oven] server/backofen.ts
+  angeln = new Angeln(this); // [Tug ferry] [Fishing contest] server/angeln.ts
+  uhrmacher = new Uhrmacher(this); // [Clockmaker] server/uhrmacher.ts
+  palmenhaus = new Palmenhaus(this); // [Palm house] server/palmenhaus.ts
+  redaktion = new Redaktion(this); // [Newspaper office] server/redaktion.ts
+  raddampfer = new Raddampfer(this); // [Paddle steamer] server/raddampfer.ts
+  scheuchen = new Vogelscheuchen(this); // [Scarecrows] server/vogelscheuche.ts
+  eiswagen = new Eiswagen(this); // [Ice cream cart] server/eiswagen.ts
+  tierarzt = new Tierarzt(this); // [Vet] server/tierarzt.ts
+  detektei = new Detektei(this); // [Detective] server/detektei.ts
+  skihuette = new Skihuette(this); // [Ski hill] server/skihuette.ts
+  umbau = new Umbau(this); // [Rebuilding] server/umbau.ts
+  erdbau = new Erdbau(this); // [Earthworks] server/erdbau.ts
+  altbauhof = new Altbauhof(this); // [Salvage yard] server/altbauhof.ts
+  entenrennen = new Entenrennen(this); // [Duck race] server/entenrennen.ts
+  vermesser = new Vermesser(this); // [Surveyor] server/vermesser.ts
+  hangbuehne = new Hangbuehne(this); // [Hillside stage] server/hangbuehne.ts
+  bagger = new Bagger(this); // [Steam shovel] server/bagger.ts
+  rohrpost = new Rohrpost(this); // [Tube mail] server/rohrpost.ts
+  schokofabrik = new Schokofabrik(this); // [Chocolate factory] server/schokofabrik.ts
+  zeitkapsel = new Zeitkapsel(this); // [Time capsule] server/zeitkapsel.ts
+  fundbuero = new Fundbuero(this); // [Lost property] server/fundbuero.ts
+  seifenkiste = new Seifenkiste(this); // [Soapbox race] server/seifenkiste.ts
+  storchennest = new Storchennest(this); // [Stork nest] server/storchennest.ts
+  wasserturm = new Wasserturm(this); // [Water tower] server/wasserturm.ts
+  bildhauer = new Bildhauer(this); // [Sculptor and fountain] server/bildhauer.ts
+  irrgarten = new Irrgarten(this); // [Hedge maze] server/irrgarten.ts
+  kinderstube = new Kinderstube(this); // [Day nursery] server/kinderstube.ts
+  flossrennen = new Flossrennen(this); // [Raft race] server/flossrennen.ts
+  flaschenpost = new Flaschenpost(this); // [Message in a bottle] server/flaschenpost.ts
+  signalturm = new Signalturm(this); // [Signal tower] server/signalturm.ts
+  kaufhaus = new Kaufhaus(this); // [Department store] server/kaufhaus.ts
+  sternwarte = new Sternwarte(this); // [Observatory] server/sternwarte.ts
+  feger = new Feger(this); // [Chimney sweep] server/feger.ts
+  drachentag = new Drachentag(this); // [Kite day] server/drachentag.ts
+  waschtag = new Waschtag(this); // [Wash day] server/waschtag.ts
+  gespraech = new Gespraech(this); // [Talk] server/gespraech.ts
+  stege = new Stege(this); // [Crossings] server/stege.ts
+  muehlgraben = new Muehlgraben(this); // [Mill race] server/muehlgraben.ts
   naechste = new Naechste(this); // [What comes next] server/naechste.ts
   alltag = new Alltag(this); // [A day in a life] server/alltag.ts: day sheets and diaries
   stadtleben = new Stadtleben(this); // [Town] server/stadtleben.ts: quarters, shops, rooms, market day
@@ -468,7 +568,7 @@ export class Sim {
   // ------------------------------------------------------------ setup
   initFresh() {
     this.naehe.reseed(); this.transport.reseed(); this.forst.reseed(); this.weiler.reseed(); this.krank.reseed(); this.herde.reseed(); this.dorf.reseed(); this.nachbarn.reseed(); this.pferde.reseed(); this.erben.reseed(); this.jahr.reseed(); this.ordnung.reseed(); this.recht.reseed(); this.sagen.reseed(); for (const m of [this.fluss, this.fuersorge, this.obst, this.meister, this.buehne, this.kloster, this.wahl, this.wasser, this.kueche, this.wild]) m.reseed(); // their own dice follow the seed of this world
-    for (const m of [this.jugend, this.bitten, this.stadtleben, this.krieg, this.tiere, this.alltag, this.hafen, this.schacht, this.kredit, this.druck, this.tochter, this.fremde, this.rivale, this.grosswerk, this.denker, this.heiler, this.nacht, this.gefaehrten, this.grabung, this.messe, this.erfinder, this.heilige, this.wasserbau, this.wache, this.keller, this.post, this.winter, this.himmel, this.museum, this.therme, this.musik, this.mode, this.garten, this.eremit, this.raetsel, this.kaffee, this.akademie, this.wetterwarte, this.kutsche, this.alchemie, this.maler, this.maschine, this.richtfest, this.feuerwehr, this.falken, this.eisenbahn, this.gaslicht, this.theater, this.kasse, this.telegraf, this.photo, this.ballspiel, this.hotel, this.zirkus, this.ausflug, this.imker, this.nachtmarkt, this.rad, this.zoo, this.strom, this.pilze, this.kaeserei, this.spielzeug, this.telefon, this.kino, this.tram, this.handwerk, this.lauben, this.flohmarkt, this.barbier, this.radio, this.auto, this.tischler, this.badestelle, this.eiskeller, this.zeltlager, this.zahn, this.flieger]) m.reseed();
+    for (const m of [this.gespraech, this.jugend, this.bitten, this.stadtleben, this.krieg, this.tiere, this.alltag, this.hafen, this.schacht, this.kredit, this.druck, this.tochter, this.fremde, this.rivale, this.grosswerk, this.denker, this.heiler, this.nacht, this.gefaehrten, this.grabung, this.messe, this.erfinder, this.heilige, this.wasserbau, this.wache, this.keller, this.post, this.winter, this.himmel, this.museum, this.therme, this.musik, this.mode, this.garten, this.eremit, this.raetsel, this.kaffee, this.akademie, this.wetterwarte, this.kutsche, this.alchemie, this.maler, this.maschine, this.richtfest, this.feuerwehr, this.falken, this.eisenbahn, this.gaslicht, this.theater, this.kasse, this.telegraf, this.photo, this.ballspiel, this.hotel, this.zirkus, this.ausflug, this.imker, this.nachtmarkt, this.rad, this.zoo, this.strom, this.pilze, this.kaeserei, this.spielzeug, this.telefon, this.kino, this.tram, this.handwerk, this.lauben, this.flohmarkt, this.barbier, this.radio, this.auto, this.tischler, this.badestelle, this.eiskeller, this.zeltlager, this.zahn, this.flieger, this.wunsch, this.baumhaus, this.kuerbisnacht, this.leihbuch, this.konditorei, this.stadtpark, this.riesenrad, this.seilbahn, this.backofen, this.angeln, this.uhrmacher, this.palmenhaus, this.redaktion, this.raddampfer, this.scheuchen, this.eiswagen, this.tierarzt, this.detektei, this.skihuette, this.umbau, this.erdbau, this.altbauhof, this.entenrennen, this.vermesser, this.hangbuehne, this.bagger, this.rohrpost, this.schokofabrik, this.zeitkapsel, this.fundbuero, this.seifenkiste, this.storchennest, this.wasserturm, this.bildhauer, this.irrgarten, this.kinderstube, this.flossrennen, this.flaschenpost, this.signalturm, this.kaufhaus, this.sternwarte, this.feger, this.drachentag, this.waschtag, this.stege, this.gelaende]) m.reseed();
     const w = generateWorld(this.seed, this.anfang.start.land);
     this.map = w.map;
     this.buildings = w.buildings;
@@ -481,6 +581,7 @@ export class Sim {
     this.lastDay = Math.floor(this.T / MINUTES_PER_DAY);
     this.addChron("event", T.wakes(SEASON_LABEL.spring, this.living().length), []);
     this.anfang.found(); // [Beginnings]
+    this.muehlgraben.daily(true); // [Mill race]
   }
 
   indexWorld() {
@@ -503,7 +604,7 @@ export class Sim {
         const edge = ["grass", "meadow", "road", "field"].some((n) => [ter(x + 1, y), ter(x - 1, y), ter(x, y + 1), ter(x, y - 1)].includes(n as never));
         if (edge) t.forest.push({ x, y });
       }
-      if (tt !== "road" && [ter(x + 1, y), ter(x - 1, y), ter(x, y + 1), ter(x, y - 1)].includes("water")) t.river.push({ x, y });
+      if (tt !== "road" && [ter(x + 1, y), ter(x - 1, y), ter(x, y + 1), ter(x, y - 1)].includes("water") && !(this.erdbau && [i + 1, i - 1, i + W, i - W].some((j) => this.erdbau.little(j)))) t.river.push({ x, y }); // [Earthworks] nobody fishes in a garden pond
       if (elevation[i]! > 0.62) t.hills.push({ x, y });
       if (tt === "meadow") t.meadow.push({ x, y });
       if (tt === "field") t.fields.push({ x, y });
@@ -512,26 +613,38 @@ export class Sim {
     if (gy) for (let y = gy.y; y < gy.y + gy.h; y++) for (let x = gy.x; x < gy.x + gy.w; x++) t.graveyard.push({ x, y });
     for (let y = 0; y < H; y++) { if (terrain[y * W + W - 1] === "road") t.eastEdge = { x: W - 1, y }; if (terrain[y * W] === "road") t.westEdge = { x: 0, y }; }
     this.tiles = t;
+    this.zaun?.index(); // [Fences]
+    this.gelaende?.index(); // [Ground] where the big stones lie
+    this.stege?.index(); // [Crossings]
     this.economy?.onWorldChanged(); // [Economy] fields may have changed
   }
 
   walkable(i: number) { return !this.blocked[i] && this.map.terrain[i] !== "water"; }
+  /** [Crossings] planPath may also start in the middle of a footbridge */
+  private stands(i: number) { return this.walkable(i) || !this.blocked[i] && this.stege.over(i); }
   walkCost = (i: number) => {
     if (this.blocked[i]) return Infinity;
-    const wade = this.wasserbau?.wade(i) ?? 0; if (wade) return wade; // [Water works] through the canal
-    switch (this.map.terrain[i]) {
+    const wade = this.wasserbau?.wade(i) ?? 0; if (wade) return wade; const race = this.muehlgraben?.wade(i) ?? 0; if (race) return race; // [Water works] through the canal [Mill race]
+    const t = this.map.terrain[i]; if (t === "water" || t === "rock") { const over = this.stege.cost(i); if (over) return over; } // [Crossings] stones and footbridges lie on water, tunnels in rock
+    if (this.gelaende.big[i] && t !== "road" && t !== "rock") return BODEN.around; // [Ground] around a big stone, not over it
+    switch (t) {
       case "water": return this.fluss.onFerry(i) ? 2.5 : Infinity; // [River] the rope ferry
       case "road": case "plaza": return 1;
       case "field": return 1.6;
       case "forest": return 2.1 - this.pfade.level(i) * 0.25;
-      case "rock": return 2.6;
+      case "rock": return this.gelaende.site(i) ? 3 : BODEN.climb; // [Ground] a rock face is climbed only if there is no other way at all
       default: return 1.35 - this.pfade.level(i) * 0.1; // [Paths] people like to take a path
     }
   };
+  /** [Transport] whoever carries goods or materials keeps to the road; across the grass only where no road goes */
+  haulCost = (i: number) => { const c = this.walkCost(i), t = this.map.terrain[i]; return c < 12 && t !== "road" && t !== "plaza" && !this.stege.cost(i) ? c * HAUL : c; };
+  /** an adult on the way with a load */
+  hauls(a: Agent) { const c = a.task?.carryWalk; return c !== undefined && !LIGHT.has(c) && this.age(a) >= 16; }
   /** [Paths] */
   pathStory() { return T.paths; }
   speedAt(x: number, y: number) {
     const t = this.map.terrain[Math.floor(y) * this.map.width + Math.floor(x)];
+    const over = this.stege.speed(Math.floor(y) * this.map.width + Math.floor(x)); if (over) return over; // [Crossings]
     if (t === "water") return 0.45; // [River] on the ferry
     if (t === "plaza") return this.entw.mult("weg"); // always paved
     if (t === "road" && this.dorf.onGravel(Math.floor(y) * this.map.width + Math.floor(x))) return this.entw.mult("weg") * Math.max(0.95, this.entw.mudFactor(true)) * 1.06; // [Village life] gravel to a village
@@ -775,6 +888,7 @@ export class Sim {
     this.setRel(m, f, Math.max(m.rel[f.info.id] ?? 0, this.rng.range(0.45, 0.95)));
     this.setRel(f, m, Math.max(f.rel[m.info.id] ?? 0, this.rng.range(0.45, 0.95)));
     this.naehe.onMarry(m, f); // [Romance] courtships end, jilted sweethearts
+    this.konditorei?.wedding(m, f); // [Pastry shop]
     this.photo?.wedding(m, f); // [Photographer]
     if (announce) {
       this.addChron("festival", T.wedding(m.info.name, f.info.name), [m.info.id, f.info.id]);
@@ -822,7 +936,9 @@ export class Sim {
     this.nightCache = { at: this.T, v };
     return v;
   }
-  living() { return [...this.agents.values()].filter((a) => a.alive); }
+  living() { const L: Agent[] = []; for (const a of this.agents.values()) if (a.alive) L.push(a); return L; }
+  /** [Performance] living().length without the list */
+  heads() { let n = 0; for (const a of this.agents.values()) if (a.alive) n++; return n; }
   first(a: Agent) { return a.info.name.split(" ")[0]!; }
   firstById(id?: string) { const a = id ? this.agents.get(id) : undefined; return a ? this.first(a) : T.someone; }
 
@@ -1003,6 +1119,9 @@ export class Sim {
     if (this.recht.held(a, t)) return; // [Law] in the cells
     if (t.kind !== "verschuettet" && this.schacht.held(a.info.id)) return; // [Deep mine] cut off below
     if (a.inside === BOAT && a.task?.kind === "boot" && a.task.until !== undefined && this.T < a.task.until && a.alive) return; // [River] out on the water
+    if (a.inside === ON_RAFT && a.task?.kind === "floss" && a.task.until !== undefined && this.T < a.task.until && a.alive) return; // [Raft race] in midstream
+    if (a.inside === ON_TUG && a.task?.kind === "seilfaehre" && a.task.until !== undefined && this.T < a.task.until && a.alive) return; // [Tug ferry] on the raft
+    if (a.inside === IN_CART && a.task?.kind === "kiste" && a.task.until !== undefined && this.T < a.task.until && a.alive) return; // [Soapbox race] downhill
     a.task = t;
     a.path = []; a.pathIdx = 0;
     if (a.convId !== undefined && t.kind !== "talk") this.endConv(a.convId);
@@ -1019,11 +1138,14 @@ export class Sim {
   planPath(a: Agent, dest: Pt, offset: boolean) {
     const W = this.map.width;
     let sx = Math.floor(a.x), sy = Math.floor(a.y);
-    if (!this.walkable(sy * W + sx)) { const n = this.nearestWalkable(sx, sy); sx = n.x; sy = n.y; }
+    const bank = this.fluss.lands(a); if (bank) { sx = bank.x; sy = bank.y; } // [River] on the ferry
+    if (!this.stands(sy * W + sx)) { const n = this.nearestWalkable(sx, sy); sx = n.x; sy = n.y; }
     let gx = dest.x, gy = dest.y;
     if (!this.walkable(gy * W + gx)) { const n = this.nearestWalkable(gx, gy); gx = n.x; gy = n.y; }
-    const p = astar(W, this.map.height, this.walkCost, sy * W + sx, gy * W + gx, 1);
+    if (this.map.terrain[gy * W + gx] === "rock") { const n = this.gelaende.foot(gx, gy); gx = n.x; gy = n.y; } // [Ground]
+    const load = this.hauls(a), p = astar(W, this.map.height, load ? this.haulCost : this.walkCost, sy * W + sx, gy * W + gx, 1, this.zaun.wall);
     if (!p) return false;
+    if (!load) this.stege.walked(sy * W + sx, gy * W + gx, p); // [Crossings] a long way round is remembered
     a.path = p.slice(1).map((i) => ({ x: (i % W) + 0.5 + a.ox, y: Math.floor(i / W) + 0.5 + a.oy }));
     if (!offset && a.path.length) { const last = a.path[a.path.length - 1]!; last.x = gx + 0.5; last.y = gy + 0.5; }
     if (!a.path.length) a.path = [{ x: gx + 0.5 + (offset ? a.ox : 0), y: gy + 0.5 + (offset ? a.oy : 0) }];
@@ -1051,6 +1173,9 @@ export class Sim {
       const b = this.bById.get(t.enter);
       if (t.enter === AWAY) a.inside = AWAY; // [Horses]
       if (t.enter === BOAT) { a.inside = BOAT; this.fluss.board(a); } // [River]
+      if (t.enter === ON_RAFT) a.inside = ON_RAFT; // [Raft race]
+      if (t.enter === ON_TUG) this.angeln.board(a); // [Tug ferry]
+      if (t.enter === IN_CART) a.inside = IN_CART; // [Soapbox race]
       if (b) { a.inside = b.id; a.x = b.door.x + 0.5; a.y = b.door.y + 0.5; a.facing = "n"; }
     }
     if (t.wander) t.wander.next = this.T + (t.wander.ring === undefined ? this.rng.range(2, 10) : 0);
@@ -1061,6 +1186,7 @@ export class Sim {
   /** move along path; returns true when path finished */
   move(a: Agent, dt: number): boolean {
     if (this.tram.carry(a)) return false; // [Tram] waits at the stop or sits in the car
+    if (this.fluss.ferried(a)) { a.moving = false; return false; } // [River] waits for the raft or stands on it
     let dist = WALK_SPEED * dt * this.speedAt(a.x, a.y) * this.ageSpeed(a) * this.rad.speed(a);
     while (dist > 0 && a.pathIdx < a.path.length) {
       const p = a.path[a.pathIdx]!;
@@ -1102,6 +1228,7 @@ export class Sim {
     if (this.kutsche.preDecide(a)) return; // [Coach] on a journey
     if (this.gaslicht.preDecide(a)) return; // [Gas light] in the basket of the balloon
     if (this.schacht.preDecide(a)) return; // [Deep mine] trapped, or digging for them
+    if (this.stege.stuck && this.stege.holds(a)) return; // [Crossings] behind the fallen rock
     if (this.pferde.preDecide(a)) return; // [Horses] travellers
     // babies and toddlers stay home
     if (age < 3) {
@@ -1142,6 +1269,7 @@ export class Sim {
     // sleep
     const night = h >= sleepAt || h < wake;
     if (night && this.zeltlager.night(a, minutesUntil(wake))) return; // [Children's camp] in a tent
+    if (this.signalturm.freeTime(a) || a.info.id === this.sternwarte.who && this.sternwarte.freeTime(a)) return; // [Signal tower] [Observatory] awake while the others sleep
     if (night || n.energy < 0.12) {
       return this.assign(a, inside(home, "sleeping", night ? minutesUntil(wake) : 120, T.i.goSleep, T.i.sleep, { kind: "sleep", noTalk: true }));
     }
@@ -1175,9 +1303,7 @@ export class Sim {
     const church = byKind("church");
     if (church && n.faith > 0.65 && a.info.job !== "priest") {
       if (this.ai?.faith(a)) return;
-      const toTavern = a.beliefs.Glaube! < -0.3 && this.mayDrink(a) && byKind("tavern");
-      if (toTavern) return this.assign(a, inside(byKind("tavern")!, "drinking", r.range(40, 90), T.i.distractWalk, T.i.drownRule(a.info.sex === "f"), { kind: "drink", worry: true, onDone: (x) => { x.needs.faith = clamp(x.needs.faith - 0.25); this.pay(x, 1); } }));
-      return this.assign(a, inside(church, "praying", r.range(40, 80), T.i.counselWalk, T.i.prayDo, { kind: "pray" }));
+      return this.gespraech.faith(a); // [Talk] church, a friend, the inn or home, by belief and character
     }
     // Sunday service
     if (church && this.isSunday() && h >= 8.5 && h < 10.5 && r.chance(0.25 + 0.6 * (a.beliefs.Glaube! + 1) / 2)) {
@@ -1189,6 +1315,13 @@ export class Sim {
     if (this.fluss.preWork(a)) return; // [River] fishing from the boats
     if (this.ausflug.go(a)) return; // [School trips] the class is out
     if (this.pilze.go(a)) return; // [Mushrooms] into the woods with a basket
+    if (this.kasse.who === a.info.id && this.kasse.freeTime(a)) return; // [Mutual fund] on pay day the treasurer goes round before other work, the office shuts at six
+    if (this.entenrennen.watch(a) || this.hangbuehne.freeTime(a) || this.umbau.help(a) || this.bagger.duty(a) || this.vermesser.duty(a)) return; // [Duck race] [Hillside stage] [Moving day] [Steam shovel] [Surveyor]
+    if (this.scheuchen.freeTime(a) || this.eiswagen.freeTime(a) || this.tierarzt.freeTime(a) || this.detektei.freeTime(a) || this.skihuette.watch(a)) return; // [Scarecrows] [Ice cream cart] [Vet] [Detective] [Ski hill]
+    if (this.angeln.contest(a) || this.redaktion.morning(a) || this.backofen.freeTime(a) || this.uhrmacher.misled(a)) return; // [Fishing contest] [Newspaper office] [Village oven] [Clockmaker]
+    if (this.seifenkiste.freeTime(a) || this.zeitkapsel.freeTime(a) || this.fundbuero.bid(a) || this.storchennest.freeTime(a)) return; // [Soapbox race] [Time capsule] [Lost property] [Stork nest]
+    if (this.kinderstube.freeTime(a) || this.flossrennen.freeTime(a) || this.flaschenpost.freeTime(a) || this.wasserturm.freeTime(a)) return; // [Day nursery] [Raft race] [Message in a bottle] [Water tower]
+    if (this.waschtag.freeTime(a) || this.drachentag.freeTime(a) || this.feger.freeTime(a)) return; // [Wash day] [Kite day] [Chimney sweep]
     if (this.flohmarkt.free(a) && this.flohmarkt.freeTime(a)) return; // [Flea market] whoever has a stall takes the morning off
     if (this.entw.preWork(a)) return; // [Development] young apprentices at school in the morning, communal work, visiting scholars
     // work / school
@@ -1201,6 +1334,7 @@ export class Sim {
       if (school && workday && age >= 6 && h >= 7.8 && h < 13) {
         return this.assign(a, inside(school, "learning", Math.max(15, (13 - h) * 60), T.i.schoolWalk, T.i.schoolDo, { kind: "school" }));
       }
+      if (this.kuerbisnacht.freeTime(a) || this.baumhaus.freeTime(a) || this.riesenrad.freeTime(a) || this.schokofabrik.freeTime(a) || this.seilbahn.freeTime(a) || this.angeln.freeTime(a) || this.uhrmacher.freeTime(a) || this.palmenhaus.freeTime(a) || this.raddampfer.freeTime(a) || this.skihuette.freeTime(a) || this.rohrpost.freeTime(a) || this.fundbuero.freeTime(a) || this.irrgarten.freeTime(a) || this.bildhauer.freeTime(a) || this.drachentag.freeTime(a) || this.konditorei.freeTime(a) || this.stadtpark.freeTime(a) || this.leihbuch.freeTime(a)) return; // [Pumpkin night] [Tree house] [Ferris wheel] [Pastry shop] [Town park] [Lending library]
       if (this.eiskeller.freeTime(a) || this.flieger.freeTime(a) || this.badestelle.freeTime(a)) return; // [Ice house] [Flying machine] [Swimming hole]
       if (this.jugend.freeTime(a)) return; // [Youth] dares, chores
       if (this.freizeit.childPlay(a)) return; // [Leisure] tag, hide-and-seek, marbles
@@ -1259,6 +1393,22 @@ export class Sim {
     if (this.tram.freeTime(a)) return; // [Tram] in the depot, laying rails
     if (this.radio.freeTime(a)) return; // [Radio] at the microphone, at home for the serial, in the street
     if (this.auto.freeTime(a)) return; // [Motor car] under the car, at the pond
+    if (this.kuerbisnacht.freeTime(a)) return; // [Pumpkin night] costumes, lanterns, the one about the hand
+    if (this.riesenrad.freeTime(a)) return; // [Ferris wheel] a ride, or good advice from below
+    if (this.seilbahn.freeTime(a)) return; // [Cable car] up the hill, soup with a view
+    if (this.angeln.freeTime(a) || this.uhrmacher.freeTime(a) || this.palmenhaus.freeTime(a) || this.redaktion.freeTime(a) || this.raddampfer.freeTime(a)) return; // [Tug ferry] [Clockmaker] [Palm house] [Newspaper office] [Paddle steamer]
+    if (this.skihuette.freeTime(a) || this.rohrpost.freeTime(a)) return; // [Ski hill] [Tube mail]
+    if (this.altbauhof.freeTime(a)) return; // [Salvage yard]
+    if (this.schokofabrik.freeTime(a)) return; // [Chocolate factory] follows the smell
+    if (this.fundbuero.freeTime(a)) return; // [Lost property] something is missing, or going cheap
+    if (this.bildhauer.freeTime(a)) return; // [Sculptor and fountain] on the rim, a coin over the shoulder
+    if (this.irrgarten.freeTime(a)) return; // [Hedge maze] left, left, right, bench
+    if (this.kaufhaus.freeTime(a)) return; // [Department store] hats, second floor
+    if (this.sternwarte.freeTime(a)) return; // [Observatory] a look at the moon
+    if (this.konditorei.freeTime(a)) return; // [Pastry shop]
+    if (this.stadtpark.freeTime(a)) return; // [Town park] a bench, a boat, the band
+    if (this.leihbuch.freeTime(a)) return; // [Lending library] borrows and reads
+    if (this.baumhaus.freeTime(a)) return; // [Tree house] knows nothing about it
     if (this.flieger.freeTime(a)) return; // [Flying machine] builds, or looks up
     if (this.eiskeller.freeTime(a)) return; // [Ice house] saws ice, eats ice
     if (this.badestelle.freeTime(a)) return; // [Swimming hole]
@@ -1291,6 +1441,7 @@ export class Sim {
     if (this.land.freeTime(a)) return; // [Land] gathering / fishing trips
     if (this.freizeit.freeTime(a)) return; // [Leisure] varied leisure (skittles, dancing, storytelling evenings, …)
     if (this.ai?.leisure(a)) return;
+    if (this.gespraech.freeTime(a)) return; // [Talk] to see somebody for a reason, or whatever mood and season suggest
     return this.leisure(a);
   }
 
@@ -1466,11 +1617,11 @@ export class Sim {
   }
 
   /** an LLM dialogue arrived: give the conversation enough time for all lines */
-  extendConv(id: number, lines: number) {
+  extendConv(id: number, lines: number, pace = this.linePace()) {
     const c = this.convs.get(id);
     if (!c) return;
     c.idx = 0;
-    const until = this.T + lines * this.linePace() + 1;
+    const until = this.T + lines * pace + 1;
     for (const pid of [c.a, c.b]) {
       const p = this.agents.get(pid);
       if (p?.task?.kind === "talk" && p.convId === id) p.task.until = Math.max(p.task.until ?? 0, until);
@@ -1503,6 +1654,8 @@ export class Sim {
     const vt = this.weiler.workTask(a, dur); if (vt) return vt; // [Villages]
     const he = this.herde.workTask(a, dur); if (he) return he; // [Herds] shepherds
     const ec = this.economy.workTask(a, wp, workEnd); if (ec) return ec; // [Economy] field cycle, mill, bakery, timber, workshops
+    const gl = this.gelaende.workTask(a, dur); if (gl) return gl; // [Ground] rock, stones, slopes
+    const ub = this.umbau.workTask(a, dur) ?? this.erdbau.workTask(a, dur); if (ub) return ub; // [Rebuilding] [Earthworks]
     const ld = this.land.workTask(a, wp, workEnd); if (ld) return ld; // [Land] clearing, fishing, new fields, quarry
     const sm = this.smithy.workTask(a, wp, workEnd); if (sm) return sm; // [Smithy] charcoal burner, ore mine, forge, wood for the charcoal stack
     const hw = this.handwerk.workTask(a) ?? this.tischler.workTask(a); if (hw) return hw; // [Homes] roofers, masons and carpenters with a customer, [Furniture] the joiner
@@ -1661,7 +1814,8 @@ export class Sim {
       for (let j = i + 1; j < avail.length; j++) {
         const b = avail[j]!;
         if (b.convId !== undefined) continue;
-        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        const dx = a.x - b.x, dy = a.y - b.y; if (dx > 1.7 || dx < -1.7 || dy > 1.7 || dy < -1.7) continue; // nearly everybody is further away
+        const d = Math.hypot(dx, dy);
         if (d > 1.7) continue;
         const ta = a.info.temperament, tb = b.info.temperament;
         const aff = ((a.rel[b.info.id] ?? 0) + (b.rel[a.info.id] ?? 0)) / 2;
@@ -1676,7 +1830,7 @@ export class Sim {
     }
   }
 
-  startConv(a: Agent, b: Agent) {
+  startConv(a: Agent, b: Agent, aim?: Aim) {
     const id = this.nextConv++;
     const r = this.rng;
     const conv: Conv = { id, a: a.info.id, b: b.info.id, turn: 0, nextAt: this.T, nextReal: 0, lines: 0, topic: "greeting", aff0: this.mutual(a, b) };
@@ -1695,13 +1849,13 @@ export class Sim {
       const dx = y.x - x.x, dy = y.y - x.y;
       x.facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "e" : "w") : (dy > 0 ? "s" : "n");
     }
-    if (this.ai) {
-      // plan the topic up front (as for line 2) and let the LLM write the whole dialogue
-      const plan = this.pickTopic(a, b, { ...conv, lines: 1 });
-      const entry = plan.news !== undefined ? this.chronicle.find((e) => e.id === plan.news) : undefined;
-      if (plan.idea) conv.idea = plan.idea;
-      this.ai.dialogue(conv, plan.topic, entry ? { id: entry.id, text: entry.text } : undefined, plan.third, plan.idea ? this.know.describeForDialogue(a, plan.idea) : undefined);
-    }
+    // plan the topic up front (as for line 2) and let the language model write the whole conversation, or the rules
+    const plan = this.pickTopic(a, b, { ...conv, lines: 1 });
+    const entry = plan.news !== undefined ? this.entry(plan.news) : undefined;
+    if (!plan.idea && !aim && !this.ai && plan.topic !== "festival" && this.rng.chance(0.3 + 0.35 * a.info.temperament.curiosity)) { const i = this.know.shareable(a, b); if (i) { plan.idea = i; plan.news = undefined; } } // [Talk] one subject per conversation: hunches need their share
+    if (plan.idea) conv.idea = plan.idea;
+    const own = () => { const s = this.gespraech.script(a, b, plan, aim); if (s) { conv.script = s; conv.aim = aim; this.extendConv(id, s.lines.length, s.pace); } }; // [Talk]
+    if (aim || !this.ai?.dialogue(conv, plan.topic, entry ? { id: entry.id, text: entry.text } : undefined, plan.third, plan.idea ? this.know.describeForDialogue(a, plan.idea) : undefined, own)) own();
   }
 
   endConv(id: number) {
@@ -1726,6 +1880,9 @@ export class Sim {
     }
   }
 
+  /** the chronicle entry with this number: the numbers run on without gaps, so its place is known */
+  entry(id: number) { const C = this.chronicle, e = C.length ? C[id - C[0]!.id] : undefined; return e?.id === id ? e : C.find((x) => x.id === id); }
+
   pickTopic(sp: Agent, li: Agent, c: Conv): { topic: Topic; news?: number; third?: string; idea?: string; habit?: string; romance?: boolean } {
     const r = this.rng;
     if (c.lines === 0) return { topic: "greeting" };
@@ -1736,10 +1893,10 @@ export class Sim {
     const idea = planned ?? this.know.shareable(sp, li);
     if (idea && (planned || r.chance(0.1 + 0.2 * sp.info.temperament.curiosity))) return { topic: "discovery", idea };
     // gossip: something the listener does not know yet
-    const fresh = sp.knows.filter((n) => !li.knows.includes(n) && this.chronicle.some((e) => e.id === n) && this.naehe.mayTell(sp, li, n));
+    const fresh = sp.knows.filter((n) => !li.knows.includes(n) && this.entry(n) && this.naehe.mayTell(sp, li, n));
     if (fresh.length && r.chance(0.55 + sp.info.temperament.sociability * 0.3)) {
       const n = fresh[fresh.length - 1]!;
-      const e = this.chronicle.find((x) => x.id === n)!;
+      const e = this.entry(n)!;
       return { topic: e.kind === "discovery" ? "discovery" : "gossip", news: n };
     }
     if (sp.mournUntil > this.T && r.chance(0.6)) return { topic: "grief", third: this.firstById(sp.mournFor) };
@@ -1780,6 +1937,7 @@ export class Sim {
       if (c.script) {
         const line = c.script.lines[c.idx ?? 0];
         if (!line) { // dialogue finished → end the conversation
+          if (c.aim) { this.gespraech.settle(a, b, c.aim); c.aim = undefined; } // [Talk]
           for (const p of [a, b]) if (p.task?.kind === "talk") p.task.until = this.T;
           continue;
         }
@@ -1791,7 +1949,7 @@ export class Sim {
           c.nextReal = nowReal + 5200;
         }
         c.idx = (c.idx ?? 0) + 1; c.lines++;
-        c.nextAt = this.T + this.linePace();
+        c.nextAt = this.T + (c.script.pace ?? this.linePace());
         this.hear(li, sp, topic, entry);
         if (c.idea && sp === a && (c.idx ?? 0) >= 2) this.shareIdea(c, li, sp, c.idea, c.script.outcome);
         continue;
@@ -1950,6 +2108,7 @@ export class Sim {
     // [Economy] spoilage per good now in economy.step()
     // funerals
     for (const f of [...this.funerals]) if (this.T >= f.at) { this.funerals.splice(this.funerals.indexOf(f), 1); this.funeral(f.deadId); }
+    this.fluss.drift(dt); // [River] the raft of the rope ferry
     for (const a of this.agents.values()) {
       if (!a.alive) continue;
       if (!a.task) this.decide(a);
@@ -1986,6 +2145,21 @@ export class Sim {
     this.tram.tidy(); // [Tram]
     this.auto.tick(); // [Motor car] leaves and comes back
     this.flieger.tick(); // [Flying machine] starts and lands
+    this.riesenrad.tick(); // [Ferris wheel] stops, and turns again
+    this.seilbahn.tick(); // [Cable car]
+    this.backofen.tick(); this.angeln.tick(); this.raddampfer.tick(); // [Village oven] [Fishing contest] [Paddle steamer]
+    this.scheuchen.tick(); this.eiswagen.tick(); this.skihuette.tick(); this.umbau.tick(); this.entenrennen.tick(); this.hangbuehne.tick(); // [Scarecrows] [Ice cream cart] [Ski hill] [Moving day] [Duck race] [Hillside stage]
+    this.fundbuero.tick(); // [Lost property]
+    this.seifenkiste.tick(); // [Soapbox race]
+    this.irrgarten.tick(); // [Hedge maze]
+    this.kinderstube.tick(); // [Day nursery]
+    this.flossrennen.tick(); // [Raft race]
+    this.signalturm.tick(); // [Signal tower]
+    this.kaufhaus.tick(); // [Department store]
+    this.feger.tick(); // [Chimney sweep]
+    this.stege.tick(); // [Crossings]
+    this.gespraech.tick(); // [Talk] whoever set out to see somebody has arrived
+    this.kuerbisnacht.tick(); // [Pumpkin night] costumes on and off
     this.tryEncounters(dt);
     this.stepConvs(nowReal);
     this.expireSay(nowReal);
@@ -2017,10 +2191,10 @@ export class Sim {
     }
     // resilience: beliefs spring back towards the identity core (stubborn people faster);
     // the young core is soft and follows the current beliefs
-    const ageNow = this.age(a);
+    const ageNow = this.age(a), B = a.beliefs, K = a.core;
     for (const b of BELIEFS) {
-      a.beliefs[b] = clamp(a.beliefs[b]! + (a.core[b]! - a.beliefs[b]!) * dt * 0.0003 * (0.4 + t.stubbornness), -1, 1);
-      if (ageNow < 20) a.core[b] = a.core[b]! + (a.beliefs[b]! - a.core[b]!) * dt * 0.0002;
+      const v = B[b]!, k = K[b]!; if (v === k) continue; const w = B[b] = clamp(v + (k - v) * dt * 0.0003 * (0.4 + t.stubbornness), -1, 1);
+      if (ageNow < 20) K[b] = k + (w - k) * dt * 0.0002;
     }
     if (act === "drinking") a.beliefs.Obrigkeit = clamp(a.beliefs.Obrigkeit! - dt * 0.0005, -1, 1);
     // work produces food and money
@@ -2054,7 +2228,7 @@ export class Sim {
     this.know.daily();
     this.life.daily(); // [Life]
     this.chronik.daily(); // [Knowledge & Chronicle] weekly newspaper
-    this.ai?.daily();
+    this.ai?.daily(); this.gespraech.daily(); // [Talk]
     this.drama.daily(); // drama: fate, village council, feuds, levy, priest
     this.figures.daily(); // [Figures] arrivals, forecasts, camps, banishment vote
     this.land.daily(); // [Land] rations, grain purchase, clearing motions
@@ -2082,7 +2256,7 @@ export class Sim {
     this.fuersorge.daily(); // [Care] orphans, the old
     this.obst.daily(); this.meister.daily(); // [Craft] orchard, renown, commissions
     this.buehne.daily(); this.kloster.daily(); // [Stage] [Monastery]
-    this.jugend.daily(); this.bitten.daily(); this.anfang.daily(); this.stadtleben.daily(); this.krieg.daily(); this.kredit.daily(); this.hafen.daily(); this.schacht.daily(); this.druck.daily(); this.tochter.daily(); this.fremde.daily(); this.rivale.daily(); this.grosswerk.daily(); this.denker.daily(); this.heiler.daily(); this.nacht.daily(); this.gefaehrten.daily(); this.grabung.daily(); this.messe.daily(); this.erfinder.daily(); this.heilige.daily(); this.wasserbau.daily(); this.wache.daily(); this.keller.daily(); this.post.daily(); this.winter.daily(); this.himmel.daily(); this.museum.daily(); this.therme.daily(); this.musik.daily(); this.mode.daily(); this.garten.daily(); this.eremit.daily(); this.raetsel.daily(); this.kaffee.daily(); this.akademie.daily(); this.wetterwarte.daily(); this.kutsche.daily(); this.alchemie.daily(); this.maler.daily(); this.maschine.daily(); this.richtfest.daily(); this.feuerwehr.daily(); this.falken.daily(); this.eisenbahn.daily(); this.gaslicht.daily(); this.theater.daily(); this.kasse.daily(); this.telegraf.daily(); this.photo.daily(); this.ballspiel.daily(); this.hotel.daily(); this.zirkus.daily(); this.ausflug.daily(); this.imker.daily(); this.nachtmarkt.daily(); this.rad.daily(); this.zoo.daily(); this.strom.daily(); this.pilze.daily(); this.kaeserei.daily(); this.spielzeug.daily(); this.telefon.daily(); this.kino.daily(); this.tram.daily(); this.handwerk.daily(); this.lauben.daily(); this.flohmarkt.daily(); this.barbier.daily(); this.radio.daily(); this.auto.daily(); this.tischler.daily(); this.badestelle.daily(); this.eiskeller.daily(); this.zeltlager.daily(); this.zahn.daily(); this.flieger.daily(); this.alltag.daily(); // [Youth] [Petitions] [Beginnings] [Town] [War]
+    this.muehlgraben.daily(); this.jugend.daily(); this.bitten.daily(); this.anfang.daily(); this.stadtleben.daily(); this.krieg.daily(); this.kredit.daily(); this.hafen.daily(); this.schacht.daily(); this.druck.daily(); this.tochter.daily(); this.fremde.daily(); this.rivale.daily(); this.grosswerk.daily(); this.denker.daily(); this.heiler.daily(); this.nacht.daily(); this.gefaehrten.daily(); this.grabung.daily(); this.messe.daily(); this.erfinder.daily(); this.heilige.daily(); this.wasserbau.daily(); this.wache.daily(); this.keller.daily(); this.post.daily(); this.winter.daily(); this.himmel.daily(); this.museum.daily(); this.therme.daily(); this.musik.daily(); this.mode.daily(); this.garten.daily(); this.eremit.daily(); this.raetsel.daily(); this.kaffee.daily(); this.akademie.daily(); this.wetterwarte.daily(); this.kutsche.daily(); this.alchemie.daily(); this.maler.daily(); this.maschine.daily(); this.richtfest.daily(); this.feuerwehr.daily(); this.falken.daily(); this.eisenbahn.daily(); this.gaslicht.daily(); this.theater.daily(); this.kasse.daily(); this.telegraf.daily(); this.photo.daily(); this.ballspiel.daily(); this.hotel.daily(); this.zirkus.daily(); this.ausflug.daily(); this.imker.daily(); this.nachtmarkt.daily(); this.rad.daily(); this.zoo.daily(); this.strom.daily(); this.pilze.daily(); this.kaeserei.daily(); this.spielzeug.daily(); this.telefon.daily(); this.kino.daily(); this.tram.daily(); this.handwerk.daily(); this.lauben.daily(); this.flohmarkt.daily(); this.barbier.daily(); this.radio.daily(); this.auto.daily(); this.tischler.daily(); this.badestelle.daily(); this.eiskeller.daily(); this.zeltlager.daily(); this.zahn.daily(); this.flieger.daily(); this.wunsch.daily(); this.baumhaus.daily(); this.kuerbisnacht.daily(); this.leihbuch.daily(); this.konditorei.daily(); this.stadtpark.daily(); this.riesenrad.daily(); this.seilbahn.daily(); this.backofen.daily(); this.angeln.daily(); this.uhrmacher.daily(); this.palmenhaus.daily(); this.redaktion.daily(); this.raddampfer.daily(); this.scheuchen.daily(); this.eiswagen.daily(); this.tierarzt.daily(); this.detektei.daily(); this.skihuette.daily(); this.umbau.daily(); this.erdbau.daily(); this.altbauhof.daily(); this.entenrennen.daily(); this.vermesser.daily(); this.hangbuehne.daily(); this.bagger.daily(); this.rohrpost.daily(); this.schokofabrik.daily(); this.zeitkapsel.daily(); this.fundbuero.daily(); this.seifenkiste.daily(); this.storchennest.daily(); this.wasserturm.daily(); this.bildhauer.daily(); this.irrgarten.daily(); this.kinderstube.daily(); this.flossrennen.daily(); this.flaschenpost.daily(); this.signalturm.daily(); this.kaufhaus.daily(); this.sternwarte.daily(); this.feger.daily(); this.drachentag.daily(); this.waschtag.daily(); this.stege.daily(); this.gelaende.daily(); this.alltag.daily(); // [Youth] [Petitions] [Beginnings] [Town] [War]
     this.wahl.daily(); this.wasser.daily(); this.kueche.daily(); this.wild.daily(); this.buch.daily(); // [Election] [Water] [Table] [Wild] [Book]
     this.zeitraffer.daily(); // [Time-lapse]
     this.entw.daily(); // [Development] projects, caravans, town charter, apprentices
@@ -2322,7 +2496,7 @@ export class Sim {
         this.outbox.push({ type: "agentAdded", agent: s.info });
         this.assign(s, { kind: "arrive", activity: "drinking", duration: r.range(60, 120), intentWalk: T.i.strangerWalk, intentDo: T.i.strangerDo, dest: tavern.door, enter: tavern.id });
         this.addChron("arrival", T.strangerChron(s.info.name, JOB_LABEL[job]!), [s.info.id]);
-        this.ai?.stranger(s);
+        this.gespraech.stranger(s); // [Talk] the decision model, or the rules
         this.drama.onArrival(s); // drama: the village council may decide whether the stranger may stay
         for (const a of living) if (a.info.temperament.curiosity > 0.6) this.setEmotion(a, "curious", 0.5);
         break;
@@ -2437,7 +2611,7 @@ export class Sim {
       village: this.drama.view(), // drama
       land: this.land.view(), // [Land]
       ...(this.weiler.list.length ? { weiler: this.weiler.view() } : {}), // [Villages]
-      youth: this.jugend.view(), petitions: this.bitten.view(), start: this.anfang.view(), townLife: this.stadtleben.view(), war: this.krieg.view(), animals: this.tiere.view(), harbour: this.hafen.view(), deepMine: this.schacht.view(), lending: this.kredit.view(), print: this.druck.view(), daughter: this.tochter.view(), newcomers: this.fremde.view(), rival: this.rivale.view(), greatWork: this.grosswerk.view(), thought: this.denker.view(), medicine: this.heiler.view(), night: this.nacht.view(), companions: this.gefaehrten.view(), ruin: this.grabung.view(), fair: this.messe.view(), inventors: this.erfinder.view(), saints: this.heilige.view(), canal: this.wasserbau.view(), cellar: this.keller.view(), mail: this.post.view(), winterFun: this.winter.view(), sky: this.himmel.view(), museum: this.museum.view(), spring: this.therme.view(), band: this.musik.view(), fashion: this.mode.view(), gardens: this.garten.view(), hermit: this.eremit.view(), riddle: this.raetsel.view(), coffee: this.kaffee.view(), academy: this.akademie.view(), forecast: this.wetterwarte.view(), coach: this.kutsche.view(), alchemy: this.alchemie.view(), studio: this.maler.view(), steam: this.maschine.view(), raising: this.richtfest.view(), crew: this.feuerwehr.view(), falconry: this.falken.view(), rail: this.eisenbahn.view(), gas: this.gaslicht.view(), theatre: this.theater.view(), fund: this.kasse.view(), wire: this.telegraf.view(), photo: this.photo.view(), ball: this.ballspiel.view(), hotel: this.hotel.view(), circus: this.zirkus.view(), trips: this.ausflug.view(), bees: this.imker.view(), nightMarket: this.nachtmarkt.view(), bikes: this.rad.view(), zoo: this.zoo.view(), power: this.strom.view(), mushrooms: this.pilze.view(), dairy: this.kaeserei.view(), toys: this.spielzeug.view(), phone: this.telefon.view(), film: this.kino.view(), tram: this.tram.view(), repairs: this.handwerk.view(), plots: this.lauben.view(), flea: this.flohmarkt.view(), barber: this.barbier.view(), radio: this.radio.view(), car: this.auto.view(), furniture: this.tischler.view(), swim: this.badestelle.view(), ice: this.eiskeller.view(), camp: this.zeltlager.view(), dentist: this.zahn.view(), plane: this.flieger.view(), // [Youth] [Petitions] [Beginnings] [Town] [War]
+      youth: this.jugend.view(), petitions: this.bitten.view(), start: this.anfang.view(), townLife: this.stadtleben.view(), war: this.krieg.view(), animals: this.tiere.view(), harbour: this.hafen.view(), deepMine: this.schacht.view(), lending: this.kredit.view(), print: this.druck.view(), daughter: this.tochter.view(), newcomers: this.fremde.view(), rival: this.rivale.view(), greatWork: this.grosswerk.view(), thought: this.denker.view(), medicine: this.heiler.view(), night: this.nacht.view(), companions: this.gefaehrten.view(), ruin: this.grabung.view(), fair: this.messe.view(), inventors: this.erfinder.view(), saints: this.heilige.view(), canal: this.wasserbau.view(), cellar: this.keller.view(), mail: this.post.view(), winterFun: this.winter.view(), sky: this.himmel.view(), museum: this.museum.view(), spring: this.therme.view(), band: this.musik.view(), fashion: this.mode.view(), gardens: this.garten.view(), hermit: this.eremit.view(), riddle: this.raetsel.view(), coffee: this.kaffee.view(), academy: this.akademie.view(), forecast: this.wetterwarte.view(), coach: this.kutsche.view(), alchemy: this.alchemie.view(), studio: this.maler.view(), steam: this.maschine.view(), raising: this.richtfest.view(), crew: this.feuerwehr.view(), falconry: this.falken.view(), rail: this.eisenbahn.view(), gas: this.gaslicht.view(), theatre: this.theater.view(), fund: this.kasse.view(), wire: this.telegraf.view(), photo: this.photo.view(), ball: this.ballspiel.view(), hotel: this.hotel.view(), circus: this.zirkus.view(), trips: this.ausflug.view(), bees: this.imker.view(), nightMarket: this.nachtmarkt.view(), bikes: this.rad.view(), zoo: this.zoo.view(), power: this.strom.view(), mushrooms: this.pilze.view(), dairy: this.kaeserei.view(), toys: this.spielzeug.view(), phone: this.telefon.view(), film: this.kino.view(), tram: this.tram.view(), repairs: this.handwerk.view(), plots: this.lauben.view(), flea: this.flohmarkt.view(), barber: this.barbier.view(), radio: this.radio.view(), car: this.auto.view(), furniture: this.tischler.view(), swim: this.badestelle.view(), ice: this.eiskeller.view(), camp: this.zeltlager.view(), dentist: this.zahn.view(), plane: this.flieger.view(), wishes: this.wunsch.view(), treehouse: this.baumhaus.view(), pumpkins: this.kuerbisnacht.view(), books: this.leihbuch.view(), pastry: this.konditorei.view(), park: this.stadtpark.view(), wheel: this.riesenrad.view(), cable: this.seilbahn.view(), oven: this.backofen.view(), angling: this.angeln.view(), clocktower: this.uhrmacher.view(), palms: this.palmenhaus.view(), press: this.redaktion.view(), steamer: this.raddampfer.view(), scare: this.scheuchen.view(), icecart: this.eiswagen.view(), vet: this.tierarzt.view(), sleuth: this.detektei.view(), ski: this.skihuette.view(), rebuild: this.umbau.view(), earth: this.erdbau.view(), salvage: this.altbauhof.view(), ducks: this.entenrennen.view(), survey: this.vermesser.view(), openair: this.hangbuehne.view(), shovel: this.bagger.view(), tubes: this.rohrpost.view(), choc: this.schokofabrik.view(), capsule: this.zeitkapsel.view(), lost: this.fundbuero.view(), soapbox: this.seifenkiste.view(), storks: this.storchennest.view(), taps: this.wasserturm.view(), statue: this.bildhauer.view(), maze: this.irrgarten.view(), nursery: this.kinderstube.view(), raft: this.flossrennen.view(), bottle: this.flaschenpost.view(), tower: this.signalturm.view(), store: this.kaufhaus.view(), dome: this.sternwarte.view(), sweep: this.feger.view(), kite: this.drachentag.view(), wash: this.waschtag.view(), cross: this.stege.view(), ground: this.gelaende.view(), // [Youth] [Petitions] [Beginnings] [Town] [War]
       health: this.krank.view(), herds: this.herde.view(), horses: this.pferde.view(), seasons: this.jahr.view(), families: this.erben.view(), order: this.ordnung.view(), culture: this.sagen.view(), maturity: this.reife.view(), neighbours: this.nachbarn.view(), river: this.fluss.view(), care: this.fuersorge.view(), orchard: this.obst.view(), craft: this.meister.view(), stage: this.buehne.view(), monastery: this.kloster.view(), election: this.wahl.view(), water: this.wasser.view(), kitchen: this.kueche.view(), wild: this.wild.view(), // [Illness] [Herds] [Neighbours]
       smithy: this.smithy.view(), // [Smithy]
       economy: this.economy.view(), // [Economy]
@@ -2471,7 +2645,8 @@ export class Sim {
   }
 
   initMsg(): ServerMsg {
-    const g = this.grabung.keep(), keep = [...(g ? [g] : []), ...[this.winter.keep(), this.therme.keep(), ...this.garten.keep()].filter((q) => !!q), ...this.heilige.saints.map((o): [number, number, number, number] => [o.x, o.y, 1, 1]), ...this.wasserbau.route.map((p): [number, number, number, number] => [p.x, p.y, 1, 1])]; if (keep.length) this.map.keep = keep; else delete this.map.keep; // [Beneath] [Saints] [Water works] no trees and no decoration there
+    this.zaun.dirty = false; // [Fences]
+    const g = this.grabung.keep(), keep = [...(g ? [g] : []), ...[this.winter.keep(), this.therme.keep(), ...this.garten.keep()].filter((q) => !!q), ...this.heilige.saints.map((o): [number, number, number, number] => [o.x, o.y, 1, 1]), ...this.wasserbau.route.map((p): [number, number, number, number] => [p.x, p.y, 1, 1]), ...this.muehlgraben.keep()]; if (keep.length) this.map.keep = keep; else delete this.map.keep; // [Beneath] [Saints] [Water works] no trees and no decoration there
     return {
       type: "init", lang: LANG, map: this.map, buildings: this.buildings, agents: this.living().map((a) => a.info),
       time: this.time(), stats: this.stats(),
@@ -2533,7 +2708,7 @@ export class Sim {
       romance: this.naehe.romanceText(a), // [Romance]
       beliefs: BELIEFS.map((b) => ({ topic: b, value: r2(a.beliefs[b]!) })),
       ideas: this.know.detail(a),
-      ...(() => { const l = this.life.detail(a); return { goals: l.goals, lifeNotes: [...this.krank.notes(a), ...this.dorf.notes(a), ...this.pferde.notes(a), ...this.jahr.notes(a), ...this.recht.notes(a), ...this.fluss.notes(a), ...this.fuersorge.notes(a), ...this.meister.notes(a), ...this.wahl.notes(a), ...this.jugend.notes(a), ...this.bitten.notes(a), ...this.stadtleben.notes(a), ...this.krieg.notes(a), ...this.hafen.notes(a), ...this.schacht.notes(a), ...this.kredit.notes(a), ...this.druck.notes(a), ...this.tochter.notes(a), ...this.fremde.notes(a), ...this.rivale.notes(a), ...this.grosswerk.notes(a), ...this.denker.notes(a), ...this.heiler.notes(a), ...this.nacht.notes(a), ...this.gefaehrten.notes(a), ...this.grabung.notes(a), ...this.messe.notes(a), ...this.erfinder.notes(a), ...this.heilige.notes(a), ...this.wasserbau.notes(a), ...this.keller.notes(a), ...this.post.notes(a), ...this.winter.notes(a), ...this.himmel.notes(a), ...this.museum.notes(a), ...this.therme.notes(a), ...this.musik.notes(a), ...this.mode.notes(a), ...this.garten.notes(a), ...this.eremit.notes(a), ...this.raetsel.notes(a), ...this.kaffee.notes(a), ...this.akademie.notes(a), ...this.wetterwarte.notes(a), ...this.kutsche.notes(a), ...this.alchemie.notes(a), ...this.maler.notes(a), ...this.maschine.notes(a), ...this.richtfest.notes(a), ...this.feuerwehr.notes(a), ...this.falken.notes(a), ...this.eisenbahn.notes(a), ...this.gaslicht.notes(a), ...this.theater.notes(a), ...this.kasse.notes(a), ...this.telegraf.notes(a), ...this.photo.notes(a), ...this.ballspiel.notes(a), ...this.hotel.notes(a), ...this.zirkus.notes(a), ...this.ausflug.notes(a), ...this.imker.notes(a), ...this.rad.notes(a), ...this.zoo.notes(a), ...this.strom.notes(a), ...this.pilze.notes(a), ...this.kaeserei.notes(a), ...this.spielzeug.notes(a), ...this.telefon.notes(a), ...this.kino.notes(a), ...this.tram.notes(a), ...this.handwerk.notes(a), ...this.lauben.notes(a), ...this.flohmarkt.notes(a), ...this.barbier.notes(a), ...this.radio.notes(a), ...this.auto.notes(a), ...this.tischler.notes(a), ...this.badestelle.notes(a), ...this.zeltlager.notes(a), ...this.zahn.notes(a), ...this.flieger.notes(a), ...this.kueche.notes(a), ...l.notes] }; })(), // [Life]
+      ...(() => { const l = this.life.detail(a); return { goals: l.goals, lifeNotes: [...this.krank.notes(a), ...this.dorf.notes(a), ...this.pferde.notes(a), ...this.jahr.notes(a), ...this.recht.notes(a), ...this.fluss.notes(a), ...this.fuersorge.notes(a), ...this.meister.notes(a), ...this.wahl.notes(a), ...this.jugend.notes(a), ...this.bitten.notes(a), ...this.stadtleben.notes(a), ...this.krieg.notes(a), ...this.hafen.notes(a), ...this.schacht.notes(a), ...this.kredit.notes(a), ...this.druck.notes(a), ...this.tochter.notes(a), ...this.fremde.notes(a), ...this.rivale.notes(a), ...this.grosswerk.notes(a), ...this.denker.notes(a), ...this.heiler.notes(a), ...this.nacht.notes(a), ...this.gefaehrten.notes(a), ...this.grabung.notes(a), ...this.messe.notes(a), ...this.erfinder.notes(a), ...this.heilige.notes(a), ...this.wasserbau.notes(a), ...this.keller.notes(a), ...this.post.notes(a), ...this.winter.notes(a), ...this.himmel.notes(a), ...this.museum.notes(a), ...this.therme.notes(a), ...this.musik.notes(a), ...this.mode.notes(a), ...this.garten.notes(a), ...this.eremit.notes(a), ...this.raetsel.notes(a), ...this.kaffee.notes(a), ...this.akademie.notes(a), ...this.wetterwarte.notes(a), ...this.kutsche.notes(a), ...this.alchemie.notes(a), ...this.maler.notes(a), ...this.maschine.notes(a), ...this.richtfest.notes(a), ...this.feuerwehr.notes(a), ...this.falken.notes(a), ...this.eisenbahn.notes(a), ...this.gaslicht.notes(a), ...this.theater.notes(a), ...this.kasse.notes(a), ...this.telegraf.notes(a), ...this.photo.notes(a), ...this.ballspiel.notes(a), ...this.hotel.notes(a), ...this.zirkus.notes(a), ...this.ausflug.notes(a), ...this.imker.notes(a), ...this.rad.notes(a), ...this.zoo.notes(a), ...this.strom.notes(a), ...this.pilze.notes(a), ...this.kaeserei.notes(a), ...this.spielzeug.notes(a), ...this.telefon.notes(a), ...this.kino.notes(a), ...this.tram.notes(a), ...this.handwerk.notes(a), ...this.lauben.notes(a), ...this.flohmarkt.notes(a), ...this.barbier.notes(a), ...this.radio.notes(a), ...this.auto.notes(a), ...this.tischler.notes(a), ...this.badestelle.notes(a), ...this.zeltlager.notes(a), ...this.zahn.notes(a), ...this.flieger.notes(a), ...this.wunsch.notes(a), ...this.baumhaus.notes(a), ...this.leihbuch.notes(a), ...this.konditorei.notes(a), ...this.riesenrad.notes(a), ...this.feger.notes(a), ...this.sternwarte.notes(a), ...this.kaufhaus.notes(a), ...this.signalturm.notes(a), ...this.storchennest.notes(a), ...this.fundbuero.notes(a), ...this.schokofabrik.notes(a), ...this.seilbahn.notes(a), ...this.backofen.notes(a), ...this.uhrmacher.notes(a), ...this.palmenhaus.notes(a), ...this.redaktion.notes(a), ...this.raddampfer.notes(a), ...this.eiswagen.notes(a), ...this.tierarzt.notes(a), ...this.detektei.notes(a), ...this.skihuette.notes(a), ...this.umbau.notes(a), ...this.erdbau.notes(a), ...this.altbauhof.notes(a), ...this.entenrennen.notes(a), ...this.vermesser.notes(a), ...this.hangbuehne.notes(a), ...this.bagger.notes(a), ...this.rohrpost.notes(a), ...this.flaschenpost.notes(a), ...this.kinderstube.notes(a), ...this.irrgarten.notes(a), ...this.bildhauer.notes(a), ...this.wasserturm.notes(a), ...this.kueche.notes(a), ...l.notes] }; })(), // [Life]
       ...this.familie.detail(a), ...this.erben.detail(a), // [Family] [Generations]
       ...this.drama.detail(a), // drama: reputation, feuds, standing
       ...this.know.detailExtra(a), ...this.chronik.detailExtra(a), // [Knowledge & Chronicle] skeptic/keeper, chronicler
@@ -2570,7 +2745,7 @@ export class Sim {
       weiler: this.weiler.save(), // [Villages]
       krank: this.krank.save(), herde: this.herde.save(), dorf: this.dorf.save(), nachbarn: this.nachbarn.save(), familie: this.familie.save(), pferde: this.pferde.save(), erben: this.erben.save(), jahr: this.jahr.save(), ordnung: this.ordnung.save(), recht: this.recht.save(), pfade: this.pfade.save(), leer: this.leer.save(), sagen: this.sagen.save(), // [Illness] [Herds] [Village life] [Neighbours] [Family]
       fluss: this.fluss.save(), sorge: this.fuersorge.save(), obst: this.obst.save(), meister: this.meister.save(), buehne: this.buehne.save(), kloster: this.kloster.save(), raffer: this.zeitraffer.save(), // [River] [Care] [Craft] [Stage] [Monastery] [Time-lapse]
-      chronist: this.chronist.save(), jugend: this.jugend.save(), bitten: this.bitten.save(), anfang: this.anfang.save(), stadtleben: this.stadtleben.save(), krieg: this.krieg.save(), tiere: this.tiere.save(), alltag: this.alltag.save(), hafen: this.hafen.save(), schacht: this.schacht.save(), kredit: this.kredit.save(), druck: this.druck.save(), tochter: this.tochter.save(), fremde: this.fremde.save(), rivale: this.rivale.save(), grosswerk: this.grosswerk.save(), denker: this.denker.save(), heiler: this.heiler.save(), nacht: this.nacht.save(), gefaehrten: this.gefaehrten.save(), grabung: this.grabung.save(), messe: this.messe.save(), erfinder: this.erfinder.save(), heilige: this.heilige.save(), wasserbau: this.wasserbau.save(), wache: this.wache.save(), keller: this.keller.save(), post: this.post.save(), winter: this.winter.save(), himmel: this.himmel.save(), museum: this.museum.save(), therme: this.therme.save(), musik: this.musik.save(), mode: this.mode.save(), garten: this.garten.save(), eremit: this.eremit.save(), raetsel: this.raetsel.save(), kaffee: this.kaffee.save(), akademie: this.akademie.save(), wetterwarte: this.wetterwarte.save(), kutsche: this.kutsche.save(), alchemie: this.alchemie.save(), maler: this.maler.save(), maschine: this.maschine.save(), richtfest: this.richtfest.save(), feuerwehr: this.feuerwehr.save(), falken: this.falken.save(), eisenbahn: this.eisenbahn.save(), gaslicht: this.gaslicht.save(), theater: this.theater.save(), kasse: this.kasse.save(), telegraf: this.telegraf.save(), photo: this.photo.save(), ballspiel: this.ballspiel.save(), hotel: this.hotel.save(), zirkus: this.zirkus.save(), ausflug: this.ausflug.save(), imker: this.imker.save(), nachtmarkt: this.nachtmarkt.save(), rad: this.rad.save(), zoo: this.zoo.save(), strom: this.strom.save(), pilze: this.pilze.save(), kaeserei: this.kaeserei.save(), spielzeug: this.spielzeug.save(), telefon: this.telefon.save(), kino: this.kino.save(), tram: this.tram.save(), handwerk: this.handwerk.save(), lauben: this.lauben.save(), flohmarkt: this.flohmarkt.save(), barbier: this.barbier.save(), radio: this.radio.save(), auto: this.auto.save(), tischler: this.tischler.save(), badestelle: this.badestelle.save(), eiskeller: this.eiskeller.save(), zeltlager: this.zeltlager.save(), zahn: this.zahn.save(), flieger: this.flieger.save(), // [Youth] [Petitions] [Beginnings] [Town] [War]
+      gespraech: this.gespraech.save(), chronist: this.chronist.save(), jugend: this.jugend.save(), bitten: this.bitten.save(), anfang: this.anfang.save(), stadtleben: this.stadtleben.save(), krieg: this.krieg.save(), tiere: this.tiere.save(), alltag: this.alltag.save(), hafen: this.hafen.save(), schacht: this.schacht.save(), kredit: this.kredit.save(), druck: this.druck.save(), tochter: this.tochter.save(), fremde: this.fremde.save(), rivale: this.rivale.save(), grosswerk: this.grosswerk.save(), denker: this.denker.save(), heiler: this.heiler.save(), nacht: this.nacht.save(), gefaehrten: this.gefaehrten.save(), grabung: this.grabung.save(), messe: this.messe.save(), erfinder: this.erfinder.save(), heilige: this.heilige.save(), wasserbau: this.wasserbau.save(), wache: this.wache.save(), keller: this.keller.save(), post: this.post.save(), winter: this.winter.save(), himmel: this.himmel.save(), museum: this.museum.save(), therme: this.therme.save(), musik: this.musik.save(), mode: this.mode.save(), garten: this.garten.save(), eremit: this.eremit.save(), raetsel: this.raetsel.save(), kaffee: this.kaffee.save(), akademie: this.akademie.save(), wetterwarte: this.wetterwarte.save(), kutsche: this.kutsche.save(), alchemie: this.alchemie.save(), maler: this.maler.save(), maschine: this.maschine.save(), richtfest: this.richtfest.save(), feuerwehr: this.feuerwehr.save(), falken: this.falken.save(), eisenbahn: this.eisenbahn.save(), gaslicht: this.gaslicht.save(), theater: this.theater.save(), kasse: this.kasse.save(), telegraf: this.telegraf.save(), photo: this.photo.save(), ballspiel: this.ballspiel.save(), hotel: this.hotel.save(), zirkus: this.zirkus.save(), ausflug: this.ausflug.save(), imker: this.imker.save(), nachtmarkt: this.nachtmarkt.save(), rad: this.rad.save(), zoo: this.zoo.save(), strom: this.strom.save(), pilze: this.pilze.save(), kaeserei: this.kaeserei.save(), spielzeug: this.spielzeug.save(), telefon: this.telefon.save(), kino: this.kino.save(), tram: this.tram.save(), handwerk: this.handwerk.save(), lauben: this.lauben.save(), flohmarkt: this.flohmarkt.save(), barbier: this.barbier.save(), radio: this.radio.save(), auto: this.auto.save(), tischler: this.tischler.save(), badestelle: this.badestelle.save(), eiskeller: this.eiskeller.save(), zeltlager: this.zeltlager.save(), zahn: this.zahn.save(), flieger: this.flieger.save(), wunsch: this.wunsch.save(), baumhaus: this.baumhaus.save(), kuerbisnacht: this.kuerbisnacht.save(), leihbuch: this.leihbuch.save(), konditorei: this.konditorei.save(), stadtpark: this.stadtpark.save(), riesenrad: this.riesenrad.save(), seilbahn: this.seilbahn.save(), backofen: this.backofen.save(), angeln: this.angeln.save(), uhrmacher: this.uhrmacher.save(), palmenhaus: this.palmenhaus.save(), redaktion: this.redaktion.save(), raddampfer: this.raddampfer.save(), scheuchen: this.scheuchen.save(), eiswagen: this.eiswagen.save(), tierarzt: this.tierarzt.save(), detektei: this.detektei.save(), skihuette: this.skihuette.save(), umbau: this.umbau.save(), erdbau: this.erdbau.save(), altbauhof: this.altbauhof.save(), entenrennen: this.entenrennen.save(), vermesser: this.vermesser.save(), hangbuehne: this.hangbuehne.save(), bagger: this.bagger.save(), rohrpost: this.rohrpost.save(), schokofabrik: this.schokofabrik.save(), zeitkapsel: this.zeitkapsel.save(), fundbuero: this.fundbuero.save(), seifenkiste: this.seifenkiste.save(), storchennest: this.storchennest.save(), wasserturm: this.wasserturm.save(), bildhauer: this.bildhauer.save(), irrgarten: this.irrgarten.save(), kinderstube: this.kinderstube.save(), flossrennen: this.flossrennen.save(), flaschenpost: this.flaschenpost.save(), signalturm: this.signalturm.save(), kaufhaus: this.kaufhaus.save(), sternwarte: this.sternwarte.save(), feger: this.feger.save(), drachentag: this.drachentag.save(), waschtag: this.waschtag.save(), stege: this.stege.save(), gelaende: this.gelaende.save(), // [Youth] [Petitions] [Beginnings] [Town] [War]
       wahl: this.wahl.save(), wasser: this.wasser.save(), kueche: this.kueche.save(), wild: this.wild.save(), buch: this.buch.save(), // [Election] [Water] [Table] [Wild] [Book]
       entw: this.entw.save(), // [Development]
       geld: this.geld.save(), // [Money]
@@ -2618,10 +2793,11 @@ export class Sim {
     this.erben.load(s.erben); this.jahr.load(s.jahr); this.ordnung.load(s.ordnung); this.recht.load(s.recht); this.pfade.load(s.pfade); this.leer.load(s.leer); this.sagen.load(s.sagen); // [Generations] [Seasons]
     this.pferde.load(s.pferde); // [Horses] after the herds (they share Building.herd)
     this.fluss.load(s.fluss); this.fuersorge.load(s.sorge); this.obst.load(s.obst); this.meister.load(s.meister); this.buehne.load(s.buehne); this.kloster.load(s.kloster); this.zeitraffer.load(s.raffer); // [River] [Care] [Craft] [Stage] [Monastery] [Time-lapse]
-    this.chronist.load(s.chronist); this.jugend.load(s.jugend); this.bitten.load(s.bitten); this.anfang.load(s.anfang); this.stadtleben.load(s.stadtleben); this.krieg.load(s.krieg); this.tiere.load(s.tiere); this.alltag.load(s.alltag); this.hafen.load(s.hafen); this.schacht.load(s.schacht); this.kredit.load(s.kredit); this.druck.load(s.druck); this.tochter.load(s.tochter); this.fremde.load(s.fremde); this.rivale.load(s.rivale); this.grosswerk.load(s.grosswerk); this.denker.load(s.denker); this.heiler.load(s.heiler); this.nacht.load(s.nacht); this.gefaehrten.load(s.gefaehrten); this.grabung.load(s.grabung); this.messe.load(s.messe); this.erfinder.load(s.erfinder); this.heilige.load(s.heilige); this.wasserbau.load(s.wasserbau); this.wache.load(s.wache); this.keller.load(s.keller); this.post.load(s.post); this.winter.load(s.winter); this.himmel.load(s.himmel); this.museum.load(s.museum); this.therme.load(s.therme); this.musik.load(s.musik); this.mode.load(s.mode); this.garten.load(s.garten); this.eremit.load(s.eremit); this.raetsel.load(s.raetsel); this.kaffee.load(s.kaffee); this.akademie.load(s.akademie); this.wetterwarte.load(s.wetterwarte); this.kutsche.load(s.kutsche); this.alchemie.load(s.alchemie); this.maler.load(s.maler); this.maschine.load(s.maschine); this.richtfest.load(s.richtfest); this.feuerwehr.load(s.feuerwehr); this.falken.load(s.falken); this.eisenbahn.load(s.eisenbahn); this.gaslicht.load(s.gaslicht); this.theater.load(s.theater); this.kasse.load(s.kasse); this.telegraf.load(s.telegraf); this.photo.load(s.photo); this.ballspiel.load(s.ballspiel); this.hotel.load(s.hotel); this.zirkus.load(s.zirkus); this.ausflug.load(s.ausflug); this.imker.load(s.imker); this.nachtmarkt.load(s.nachtmarkt); this.rad.load(s.rad); this.zoo.load(s.zoo); this.strom.load(s.strom); this.pilze.load(s.pilze); this.kaeserei.load(s.kaeserei); this.spielzeug.load(s.spielzeug); this.telefon.load(s.telefon); this.kino.load(s.kino); this.tram.load(s.tram); this.handwerk.load(s.handwerk); this.lauben.load(s.lauben); this.flohmarkt.load(s.flohmarkt); this.barbier.load(s.barbier); this.radio.load(s.radio); this.auto.load(s.auto); this.tischler.load(s.tischler); this.badestelle.load(s.badestelle); this.eiskeller.load(s.eiskeller); this.zeltlager.load(s.zeltlager); this.zahn.load(s.zahn); this.flieger.load(s.flieger); // [Youth] [Petitions] [Beginnings] [Town] [War]
+    this.gespraech.load(s.gespraech); this.chronist.load(s.chronist); this.jugend.load(s.jugend); this.bitten.load(s.bitten); this.anfang.load(s.anfang); this.stadtleben.load(s.stadtleben); this.krieg.load(s.krieg); this.tiere.load(s.tiere); this.alltag.load(s.alltag); this.hafen.load(s.hafen); this.schacht.load(s.schacht); this.kredit.load(s.kredit); this.druck.load(s.druck); this.tochter.load(s.tochter); this.fremde.load(s.fremde); this.rivale.load(s.rivale); this.grosswerk.load(s.grosswerk); this.denker.load(s.denker); this.heiler.load(s.heiler); this.nacht.load(s.nacht); this.gefaehrten.load(s.gefaehrten); this.grabung.load(s.grabung); this.messe.load(s.messe); this.erfinder.load(s.erfinder); this.heilige.load(s.heilige); this.wasserbau.load(s.wasserbau); this.wache.load(s.wache); this.keller.load(s.keller); this.post.load(s.post); this.winter.load(s.winter); this.himmel.load(s.himmel); this.museum.load(s.museum); this.therme.load(s.therme); this.musik.load(s.musik); this.mode.load(s.mode); this.garten.load(s.garten); this.eremit.load(s.eremit); this.raetsel.load(s.raetsel); this.kaffee.load(s.kaffee); this.akademie.load(s.akademie); this.wetterwarte.load(s.wetterwarte); this.kutsche.load(s.kutsche); this.alchemie.load(s.alchemie); this.maler.load(s.maler); this.maschine.load(s.maschine); this.richtfest.load(s.richtfest); this.feuerwehr.load(s.feuerwehr); this.falken.load(s.falken); this.eisenbahn.load(s.eisenbahn); this.gaslicht.load(s.gaslicht); this.theater.load(s.theater); this.kasse.load(s.kasse); this.telegraf.load(s.telegraf); this.photo.load(s.photo); this.ballspiel.load(s.ballspiel); this.hotel.load(s.hotel); this.zirkus.load(s.zirkus); this.ausflug.load(s.ausflug); this.imker.load(s.imker); this.nachtmarkt.load(s.nachtmarkt); this.rad.load(s.rad); this.zoo.load(s.zoo); this.strom.load(s.strom); this.pilze.load(s.pilze); this.kaeserei.load(s.kaeserei); this.spielzeug.load(s.spielzeug); this.telefon.load(s.telefon); this.kino.load(s.kino); this.tram.load(s.tram); this.handwerk.load(s.handwerk); this.lauben.load(s.lauben); this.flohmarkt.load(s.flohmarkt); this.barbier.load(s.barbier); this.radio.load(s.radio); this.auto.load(s.auto); this.tischler.load(s.tischler); this.badestelle.load(s.badestelle); this.eiskeller.load(s.eiskeller); this.zeltlager.load(s.zeltlager); this.zahn.load(s.zahn); this.flieger.load(s.flieger); this.wunsch.load(s.wunsch); this.baumhaus.load(s.baumhaus); this.kuerbisnacht.load(s.kuerbisnacht); this.leihbuch.load(s.leihbuch); this.konditorei.load(s.konditorei); this.stadtpark.load(s.stadtpark); this.riesenrad.load(s.riesenrad); this.seilbahn.load(s.seilbahn); this.backofen.load(s.backofen); this.angeln.load(s.angeln); this.uhrmacher.load(s.uhrmacher); this.palmenhaus.load(s.palmenhaus); this.redaktion.load(s.redaktion); this.raddampfer.load(s.raddampfer); this.scheuchen.load(s.scheuchen); this.eiswagen.load(s.eiswagen); this.tierarzt.load(s.tierarzt); this.detektei.load(s.detektei); this.skihuette.load(s.skihuette); this.umbau.load(s.umbau); this.erdbau.load(s.erdbau); this.altbauhof.load(s.altbauhof); this.entenrennen.load(s.entenrennen); this.vermesser.load(s.vermesser); this.hangbuehne.load(s.hangbuehne); this.bagger.load(s.bagger); this.rohrpost.load(s.rohrpost); this.schokofabrik.load(s.schokofabrik); this.zeitkapsel.load(s.zeitkapsel); this.fundbuero.load(s.fundbuero); this.seifenkiste.load(s.seifenkiste); this.storchennest.load(s.storchennest); this.wasserturm.load(s.wasserturm); this.bildhauer.load(s.bildhauer); this.irrgarten.load(s.irrgarten); this.kinderstube.load(s.kinderstube); this.flossrennen.load(s.flossrennen); this.flaschenpost.load(s.flaschenpost); this.signalturm.load(s.signalturm); this.kaufhaus.load(s.kaufhaus); this.sternwarte.load(s.sternwarte); this.feger.load(s.feger); this.drachentag.load(s.drachentag); this.waschtag.load(s.waschtag); this.stege.load(s.stege); this.gelaende.load(s.gelaende); // [Youth] [Petitions] [Beginnings] [Town] [War]
     this.wahl.load(s.wahl); this.wasser.load(s.wasser); this.kueche.load(s.kueche); this.wild.load(s.wild); this.buch.load(s.buch); // [Election] [Water] [Table] [Wild] [Book]
     this.forst.load(s.forst); // [Forest] old saves: the forest as it stands counts as full
     this.naehe.load(s.naehe); // [Romance] old saves: no couples yet (they form over the next weeks)
     this.gilden.load(s.gilden); // [Guilds] old saves: no guilds yet (they emerge over the next months)
+    this.muehlgraben.daily(true); // [Mill race] old saves: the wheels stood on dry land
   }
 }

@@ -115,6 +115,17 @@ export const MORE: TreeHyp[] = [
   N("dunkelkammer", 6, 530, "linsen perspektive", "home", { forschung: 1.01 }, { when: "studio" }),
   N("dampfdruck", 6, 420, "saugpumpe stahl", "smithy home", { forschung: 1.02 }, { when: "workshop" }),
   N("fliehkraftregler", 6, 530, "dampfdruck hemmrad", "smithy", { fleiss: 1.02 }, { when: "engine", soft: { steam: 0.5 } }),
+  // [Rebuilding] [Earthworks] taking down, moving, digging
+  N("spaten", 2, 220, "brache", "field home", { acker: 1.02 }),
+  N("abbau", 2, 220, "eichenrinde", "home forest", { bau: 1.02 }, { soft: { wall: 0.8 } }),
+  N("lehmdicht", 2, 220, "trockenspeicher", "river home", { verderb: 0.99 }, { soft: { leak: 0.75 } }),
+  N("pflockschnur", 3, 320, "spaten kalkmoertel", "field home", { bau: 1.02 }, { soft: { boundary: 0.85 } }),
+  N("flechtufer", 3, 320, "spaten fischreuse", "river", { fisch: 1.01 }, { soft: { leak: 0.8 } }),
+  N("rollenhebel", 4, 430, "speichenrad abbau", "home hills", { bau: 1.02 }, { soft: { stuck: 0.7 } }),
+  N("fangdamm", 4, 430, "lehmdicht flechtufer", "river", { bau: 1.01 }, { soft: { leak: 0.8 } }),
+  N("stadtplan", 5, 620, "winkelmass pflockschnur", "home hills", { weg: 1.01 }, { soft: { boundary: 0.75 } }),
+  N("stuetzmauer", 5, 620, "gewoelbe spaten", "hills", { bau: 1.02 }, { soft: { wall: 0.8 } }),
+  N("dampfbaggern", 6, 530, "dampfdruck stuetzmauer", "smithy hills", { bau: 1.02 }, { when: "engine", soft: { wrongdig: 0.75 } }),
   // Superstitions
   F("katzenmusik", 3, "gegenprobe", "forest home", "band"),
   F("schneckenkreis", 3, "kompost", "home field", "gardens"),

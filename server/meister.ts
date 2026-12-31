@@ -49,7 +49,7 @@ export class Meister {
     ec.take("lehm", u * 0.5); ec.take("holz", u * 0.15); ec.add("keramik", u, "toepferei");
   }
   /** factor on the spoilage of food (economy.ts): lids and jars keep mice and damp out */
-  keeps() { return 1 - MEISTER.keep * clamp(this.s.economy.stock().keramik / Math.max(10, this.s.living().length * 0.4)); }
+  keeps() { return 1 - MEISTER.keep * clamp(this.s.economy.count("keramik") / Math.max(10, this.s.heads() * 0.4)); }
 
   // ------------------------------------------------------------ renown
   of(a: Agent) { return this.renown[a.info.id] ?? 0; }

@@ -91,16 +91,16 @@ export class Freizeit {
     let best: Pt | undefined, bd = 1e9;
     for (let y = Math.floor(near.y) - 26; y <= near.y + 26; y++) for (let x = Math.floor(near.x) - 26; x <= near.x + 26; x++) {
       const d = Math.hypot(x - near.x, y - near.y); if (d < 3 || d >= bd || (green && Math.abs(x - green.x) < 6 && Math.abs(y - green.y) < 4)) continue;
-      if (all(x, y, (a, b) => free(a, b) && !taken.has(b * M.width + a))) { best = { x, y }; bd = d; }
+      if (all(x, y, (a, b) => free(a, b) && !taken.has(b * M.width + a) && !s.zaun?.yard(b * M.width + a))) { best = { x, y }; bd = d; }
     }
     if (best) M.props = M.props.filter((p) => Math.abs(Math.floor(p.x) - best!.x) > PLAY.w || Math.abs(Math.floor(p.y) - best!.y) > PLAY.h);
     if (best || M.play) { M.play = best; if (s.T > 0) s.outbox.push(s.initMsg()); }
     return best;
   }
   /** the same for a tile number: new lanes go around it */
-  playTile(i: number) { const x = i % this.s.map.width, y = Math.floor(i / this.s.map.width); return this.onPlay(x, y) && (!this.s.wasserbau?.at(x, y) || this.s.wasserbau.ditch(x, y)) && !this.s.eisenbahn?.at(x, y) && !this.s.zirkus?.at(x, y) && !this.s.zeltlager?.at(x, y); /* [Circus] [Children's camp] */ /* [Railway] a level crossing */ /* [Water works] over a footbridge */ }
+  playTile(i: number) { const x = i % this.s.map.width, y = Math.floor(i / this.s.map.width); return this.onPlay(x, y) && (!this.s.wasserbau?.at(x, y) || this.s.wasserbau.ditch(x, y)) && !this.s.eisenbahn?.at(x, y) && !this.s.zirkus?.at(x, y) && !this.s.zeltlager?.at(x, y) && !this.s.baumhaus?.on(x, y); /* [Circus] [Children's camp] */ /* [Railway] a level crossing */ /* [Water works] over a footbridge */ }
   /** nobody builds or ploughs on the playground */
-  onPlay(x: number, y: number) { const p = this.s.map.play, s = this.s; if (s.grabung?.at(x, y) || s.heilige?.at(x, y) || s.wasserbau?.at(x, y) || s.eisenbahn?.at(x, y) || s.winter?.at(x, y) || s.therme?.at(x, y) || s.garten?.at(x, y) || s.zirkus?.at(x, y) || s.zeltlager?.at(x, y)) return true; /* [Beneath] [Saints] [Water works] */ return !!p && Math.abs(x - p.x) <= PLAY.w && Math.abs(y - p.y) <= PLAY.h; }
+  onPlay(x: number, y: number) { const p = this.s.map.play, s = this.s; if (s.storchennest?.kept(x, y) || s.zeitkapsel?.kept(x, y) || s.seilbahn?.kept(x, y) || s.skihuette?.kept(x, y) || s.umbau?.kept(x, y) || s.erdbau?.kept(x, y) || s.hangbuehne?.kept(x, y) || s.grabung?.at(x, y) || s.heilige?.at(x, y) || s.wasserbau?.at(x, y) || s.muehlgraben?.at(x, y) || s.eisenbahn?.at(x, y) || s.winter?.at(x, y) || s.therme?.at(x, y) || s.garten?.at(x, y) || s.zirkus?.at(x, y) || s.zeltlager?.at(x, y) || s.baumhaus?.on(x, y)) return true; /* [Beneath] [Saints] [Water works] */ return !!p && Math.abs(x - p.x) <= PLAY.w && Math.abs(y - p.y) <= PLAY.h; }
 
   // ------------------------------------------------------------ catalogue
   private actCache?: { key: string; acts: Act[] };

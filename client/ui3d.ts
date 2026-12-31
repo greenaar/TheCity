@@ -5,7 +5,8 @@ import { EMO_COLOR, emoIcon } from "./three/overlay.ts";
 import { S } from "./state.ts";
 import { showInside } from "./innen.ts"; // [Inside]
 import { GOD_DRAMA, drawDorfordnung, rufHtml } from "./drama.ts"; // [Drama]
-import { drawLand, drawPlaceMarks, drawVillages, drawTowns } from "./land.ts"; // [Land]
+import { drawPlaceMarks, drawVillages, drawTowns } from "./landmarken.ts"; // [Land]
+import { land } from "./spaeter.ts"; // [Smaller download]
 import { pad2 } from "./util.ts";
 import { haltungBadge } from "./zeitung.ts"; // [Knowledge & Chronicle] skeptic/keeper/chronicler badge
 import { renderFamily, renderStory } from "./familie.ts"; // [Family] family tree, life story
@@ -442,6 +443,11 @@ function spark(c: HTMLCanvasElement, vals: number[], col: string, range?: [numbe
   x.fillStyle = col; x.beginPath(); x.arc(lx, ly, 2.6, 0, Math.PI * 2); x.fill();
 }
 
+/** [Land] [What comes next] the tab "Land", as soon as it is here */
+let landTab: typeof import("./land.ts") | undefined, askNext = () => {};
+export function initNext(f: () => void) { askNext = f; }
+export const showNext = (all: { k: string; need: string[] }[]) => landTab?.showNext(all);
+export async function loadLand() { landTab ??= await land(); landTab?.initNext(() => askNext()); }
 export function drawDashboard() {
   if (!$("dashboard").classList.contains("open")) return;
   const h = S.hist;
@@ -454,7 +460,7 @@ export function drawDashboard() {
   }
   const s = S.stats;
   drawDorfordnung($("dashboard"), s?.village); // [Drama] village order
-  drawLand($("dashboard"), s?.land, s?.weiler, s ?? undefined); // [Land] land & food
+  landTab?.drawLand($("dashboard"), s?.land, s?.weiler, s ?? undefined); // [Land] land & food
   drawGoods($("dashboard"), s?.smithy); // [Smithy] smithy & goods
   drawEconomy($("dashboard"), s?.economy); // [Economy] stores & economy
   drawSeelen($("dashboard"), s?.seelen); // [Angel/Demon] scales of souls
@@ -531,7 +537,7 @@ export const KIND_ICON: Record<BuildingKind, string> = { // emoji variant (the p
   brickworks: "🧱", limekiln: "⚪", glassworks: "🔮", // [Economy]
   altar: "🕯", // [Being]
   kollegium: "✶", // [Guilds]
-  schulhaus: "📖", kornhaus: "🌾", gerberei: "🟫", wassermuehle: "⚙", badehaus: "♨", steinbruecke: "🌉", buecherei: "📚", spital: "✚", rathaus: "🏛", saegewerk: "🪚", forsthaus: "🌲", kapelle: "⛪", anleger: "⛵", obstgarten: "🍎", toepferei: "🏺", kloster: "⛪", waschhaus: "🧺", brauhaus: "🍺", hafen: "⚓", leuchtturm: "🗼", bankhaus: "🏦", druckerei: "📰", dom: "⛪", hochschule: "🎓", kraeutergarten: "🌿", wachstube: "🏮", erfinderhaus: "⚙", fischteich: "🐟", muehlteich: "💧", kelterei: "🍷", weinberg: "🍇", posthaus: "✉", museum: "🏺", therme: "♨", musikpavillon: "🎻", faerberei: "🎨", glashaus: "🌷", klause: "🪵", berghuette: "🏔", kaffeehaus: "☕", akademie: "🎓", wetterwarte: "🌦", kutschstation: "🐎", alchemie: "⚗", malstube: "🖼", maschinenhaus: "⚙", spritzenhaus: "🚒", taubenhaus: "🕊", bahnhof: "🚂", gaswerk: "💡", theater: "🎭", kassenhaus: "💰", telegrafenamt: "⚡", fotoatelier: "📷", kleingarten: "🎃", barbierstube: "💈", sendehaus: "📻", garage: "🚗", tischlerei: "🪑", badestelle: "🏊", eiskeller: "🍦", zahnstube: "🦷", flugfeld: "🛩", kaeserei: "🧀", spielzeug: "🪆", fernsprechamt: "☎", kino: "🎞", remise: "🚋", imkerei: "🐝", zoo: "🐻", sportplatz: "⚽", hotel: "🏨", // [Development]
+  schulhaus: "📖", kornhaus: "🌾", gerberei: "🟫", wassermuehle: "⚙", badehaus: "♨", steinbruecke: "🌉", buecherei: "📚", spital: "✚", rathaus: "🏛", saegewerk: "🪚", forsthaus: "🌲", kapelle: "⛪", anleger: "⛵", obstgarten: "🍎", toepferei: "🏺", kloster: "⛪", waschhaus: "🧺", brauhaus: "🍺", hafen: "⚓", leuchtturm: "🗼", bankhaus: "🏦", druckerei: "📰", dom: "⛪", hochschule: "🎓", kraeutergarten: "🌿", wachstube: "🏮", erfinderhaus: "⚙", fischteich: "🐟", muehlteich: "💧", kelterei: "🍷", weinberg: "🍇", posthaus: "✉", museum: "🏺", therme: "♨", musikpavillon: "🎻", faerberei: "🎨", glashaus: "🌷", klause: "🪵", berghuette: "🏔", kaffeehaus: "☕", akademie: "🎓", wetterwarte: "🌦", kutschstation: "🐎", alchemie: "⚗", malstube: "🖼", maschinenhaus: "⚙", spritzenhaus: "🚒", taubenhaus: "🕊", bahnhof: "🚂", gaswerk: "💡", theater: "🎭", kassenhaus: "💰", telegrafenamt: "⚡", fotoatelier: "📷", kleingarten: "🎃", barbierstube: "💈", sendehaus: "📻", garage: "🚗", tischlerei: "🪑", badestelle: "🏊", eiskeller: "🍦", zahnstube: "🦷", konditorei: "🍰", stadtpark: "🌳", riesenrad: "🎡", seilbahn: "🚠", backofen: "🍞", uhrturm: "🕰", palmenhaus: "🌴", redaktion: "🗞", dampfersteg: "🚢", tierarztpraxis: "🐾", detektei: "🔎", skihuette: "🎿", altbauhof: "🚪", vermessung: "📐", hangbuehne: "🎭", baggerhalle: "🚜", rohrpost: "🧪", schokofabrik: "🍫", fundbuero: "🌂", wasserturm: "🚰", springbrunnen: "⛲", irrgarten: "🌿", kinderstube: "🧸", signalturm: "🚨", kaufhaus: "🏬", sternwarte: "🔭", flugfeld: "🛩", kaeserei: "🧀", spielzeug: "🪆", fernsprechamt: "☎", kino: "🎞", remise: "🚋", imkerei: "🐝", zoo: "🐻", sportplatz: "⚽", hotel: "🏨", // [Development]
 };
 export const GATHERING: ReadonlySet<BuildingKind> = new Set(["tavern", "church", "school", "market"]);
 

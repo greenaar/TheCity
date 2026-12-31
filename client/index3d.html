@@ -9,7 +9,7 @@
   <link rel="preload" href="/assets/fonts/cantarell-regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/style3d.css">
   <script>/* open the connection at once: the village arrives while the program is still loading (main3d.ts takes over) */
-    (function () { try { var q = [], w = new WebSocket((location.protocol === "https:" ? "wss" : "ws") + "://" + location.host + "/ws?slim=1"); w.onmessage = function (e) { q.push(e.data); }; window.__early = { ws: w, q: q }; } catch (e) { /* main3d.ts connects itself */ } })();</script>
+    (function () { try { var q = [], w = new WebSocket((location.protocol === "https:" ? "wss" : "ws") + "://" + location.host + "/ws?slim=2"); w.onmessage = function (e) { q.push(e.data); }; window.__early = { ws: w, q: q }; } catch (e) { /* main3d.ts connects itself */ } })();</script>
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" type="image/png" href="/assets/favicon.png">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
@@ -110,7 +110,8 @@
   <div id="help" data-i18n-html="help"><kbd>Drag</kbd> pan · <kbd>Right-drag</kbd> rotate &amp; tilt · <kbd>Q</kbd><kbd>E</kbd> rotate · <kbd>R</kbd><kbd>F</kbd> tilt · <kbd>Home</kbd> reset · <kbd>Wheel</kbd> zoom · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>Space</kbd> pause · <kbd>Esc</kbd> close</div>
 
   <script>/* fetch the program where its progress can be seen; the script below then takes it from the cache */
-    (function () { var url = "@PROGRAM", go = function () { var s = document.createElement("script"); s.type = "module"; s.src = url; document.body.appendChild(s); }; if (!window.fetch || !window.ReadableStream) return go();
-      fetch(url).then(function (r) { var all = +r.headers.get("x-size") || 0, n = 0, rd = r.body.getReader(); return (function next() { return rd.read().then(function (x) { if (x.done) return; n += x.value.length; if (all) window.__load.set(1 + 44 * Math.min(1, n / all), 46); return next(); }); })(); }).then(go, go); })();</script>
+    (function () { var url = "@PROGRAM", list = [url].concat("@PARTS".split(" ").filter(Boolean)), go = function () { var s = document.createElement("script"); s.type = "module"; s.src = url; document.body.appendChild(s); }; if (!window.fetch || !window.ReadableStream || !window.Promise) return go();
+      var all = 0, n = 0, known = 0, show = function () { if (known === list.length && all) window.__load.set(1 + 44 * Math.min(1, n / all), 46); };
+      Promise.all(list.map(function (u) { return fetch(u).then(function (r) { all += +r.headers.get("x-size") || 0; known++; var rd = r.body.getReader(); return (function next() { return rd.read().then(function (x) { if (x.done) return; n += x.value.length; show(); return next(); }); })(); }); })).then(go, go); })();</script>
 </body>
 </html>

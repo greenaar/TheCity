@@ -454,6 +454,8 @@ export function createVillageDetail(map: WorldMap, buildings: Building[], terrai
   /** flower beds and pots: no tall grass in front of them, as long as somebody lives there */
   const beds: { x: number; z: number; w: number; d: number; rot: number }[] = [];
   const nat = natureExtras(map, buildings);
+  /** [Fences] inside a garden or a pasture: reserved before anything else looks for a place */
+  const yards = [...(map.fences?.gardens ?? []), ...(map.fences?.pastures ?? [])]; for (const [, gx, gy, gw, gh] of yards) for (let y = gy; y < gy + gh; y++) for (let x = gx; x < gx + gw; x++) if (!occ[y * W + x]) occ[y * W + x] = 3;
   for (const i of nat.blocked) if (!occ[i]) occ[i] = 2; // [Nature] fruit trees / willows from props.ts
   // solid nature props/trees are circles too: land animals walk around trunks/bushes/boulders
   for (const p of map.props) {
@@ -652,20 +654,9 @@ export function createVillageDetail(map: WorldMap, buildings: Building[], terrai
     }
   }
 
-  // ---- rail fences around fields
-  for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) {
-    if (ter(x, y) !== "field" || !known(x, y)) continue;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-      const t = ter(x + dx, y + dy);
-      if (t === "field" || t === "road" || t === "plaza" || t === "water" || t === null) continue;
-      if (bldg[(y + dy) * W + x + dx]) continue;
-      if (R() < 0.22) continue; // gaps / gates
-      // the edge between the tiles, fence slightly outside the field
-      const fen = strSeed(`sw${Math.floor(x / 7)},${Math.floor(y / 7)}`) % 3 === 0 ? tp.stoneWall! : tp.fence!; // [Nature] dry stone walls on some field edges
-      if (dx) { const fx = dx > 0 ? x + 1.04 : x - 0.04; add("static", fen, fx, y, -Math.PI / 2, 1, undefined, (hAt(fx, y) + hAt(fx, y + 1)) / 2); }
-      else { const fz = dy > 0 ? y + 1.04 : y - 0.04; add("static", fen, x, fz, 0, 1, undefined, (hAt(x, fz) + hAt(x + 1, fz)) / 2); }
-    }
-  }
+  // ---- [Fences] all fences stand where the server says (server/zaun.ts): on the lines between the tiles, so that people can walk around them
+  const FEN = [tp.fence!, tp.stoneWall!, tp.picket!, tp.wattle!];
+  for (const e of map.fences?.edges ?? []) { const i = e >> 3, x = i % W, z = Math.floor(i / W); if (e & 4) add("static", FEN[e & 3]!, x, z, -Math.PI / 2, 1, undefined, (hAt(x, z) + hAt(x, z + 1)) / 2); else add("static", FEN[e & 3]!, x, z, 0, 1, undefined, (hAt(x, z) + hAt(x + 1, z)) / 2); }
 
   // ---- farms: pasture with animals, haystacks, vegetable patch, barrels, chickens
   const farms = buildings.filter((b) => b.kind === "farm");
@@ -682,21 +673,13 @@ export function createVillageDetail(map: WorldMap, buildings: Building[], terrai
     }
     return best;
   };
-  const fenceRect = (x0: number, z0: number, w: number, h: number, gate: number) => {
-    let i = 0;
-    for (let k = 0; k < w; k++) { if (i++ !== gate) add("static", tp.fence!, x0 + k, z0, 0); if (i++ !== gate) add("static", tp.fence!, x0 + k, z0 + h, 0); }
-    for (let k = 0; k < h; k++) { if (i++ !== gate) add("static", tp.fence!, x0, z0 + k, -Math.PI / 2); if (i++ !== gate) add("static", tp.fence!, x0 + w, z0 + k, -Math.PI / 2); }
-  };
   farms.forEach((f, fi) => {
     const cx = f.x + f.w / 2, cz = f.y + f.h / 2;
     const fr = rng(strSeed(f.id + ":farm"));
     // pasture
-    const pw = 5, ph = 4;
-    const pr = findRect(cx, cz, pw, ph, 3, 11);
+    const pr = map.fences?.pastures.find((q) => q[0] === f.id);
     if (pr) {
-      const [x0, z0] = pr;
-      for (let y = z0; y < z0 + ph; y++) for (let x = x0; x < x0 + pw; x++) use(x, y);
-      fenceRect(x0, z0, pw, ph, Math.floor(fr() * 18));
+      const [, x0, z0, pw, ph] = pr;
       pastures.push({ x0: x0 + 0.35, z0: z0 + 0.35, x1: x0 + pw - 0.35, z1: z0 + ph - 0.35, kind: fi % 2 ? "cow" : "sheep", n: f.herd && (fi % 2 ? f.herd.cows : f.herd.sheep) }); // [Herds] as many as the farm has
       add("static", tp.trough!, x0 + 0.5, z0 + 0.3, 0); // [Nature] water trough
     }
@@ -788,7 +771,7 @@ export function createVillageDetail(map: WorldMap, buildings: Building[], terrai
   //      fenced back gardens (picket or wattle) with bee skeps; scarecrows on the fields; lanterns at public doors
   const houses = buildings.filter((b) => b.kind === "house");
   const front = (b: Building): [number, number] => b.door.y >= b.y + b.h ? [0, 1] : b.door.y < b.y ? [0, -1] : b.door.x >= b.x + b.w ? [1, 0] : [-1, 0];
-  const okTile = (x: number, z: number) => { const tx = Math.floor(x), tz = Math.floor(z); const t = ter(tx, tz); return t !== null && t !== "road" && t !== "water" && t !== "plaza" && t !== "field" && !bldg[tz * W + tx] && occ[tz * W + tx] !== 3 && known(tx, tz); };
+  const okTile = (x: number, z: number) => { const tx = Math.floor(x), tz = Math.floor(z); const t = ter(tx, tz); return t !== null && t !== "road" && t !== "water" && t !== "rock" /* [Ground] no beds on bare rock */ && t !== "plaza" && t !== "field" && !bldg[tz * W + tx] && occ[tz * W + tx] !== 3 && known(tx, tz); };
   /** wall frame: centre of the wall on side (sx,sz), its direction along, and length */
   const wall = (b: Building, sx: number, sz: number) => {
     const cx = b.x + b.w / 2 + sx * b.w / 2, cz = b.y + b.h / 2 + sz * b.h / 2;
@@ -817,28 +800,10 @@ export function createVillageDetail(map: WorldMap, buildings: Building[], terrai
       if (okTile(x, z)) { add("static", tp.woodpile!, x, z, sw.rot, 0.85); add("snow", tp.woodSnow!, x, z, sw.rot, 0.85); }
     }
     // fenced back garden (behind the house, 2 tiles deep, house width + 2)
-    if (r() < 0.65) {
-      const bx = -fx, bz = -fz; // back direction
-      const wide = (bz ? h.w : h.h) + 2, deep = 2;
-      // garden rectangle in tile coords
-      let gx0: number, gz0: number, gw: number, gd: number;
-      if (bz) { gx0 = h.x - 1; gw = wide; gd = deep; gz0 = bz < 0 ? h.y - deep : h.y + h.h; }
-      else { gz0 = h.y - 1; gw = deep; gd = wide; gx0 = bx < 0 ? h.x - deep : h.x + h.w; }
-      let ok = true;
-      for (let z = gz0; z < gz0 + gd && ok; z++) for (let x = gx0; x < gx0 + gw && ok; x++) if (!okTile(x + 0.5, z + 0.5)) ok = false;
-      if (ok) {
-        const fen = r() < 0.6 ? tp.picket! : tp.wattle!;
-        const gate = Math.floor(r() * 3);
-        // outer edge parallel to the house + the two sides (the house wall closes the fourth side)
-        if (bz) {
-          const ze = bz < 0 ? gz0 : gz0 + gd;
-          for (let k = 0; k < gw; k++) if (k !== gate + 1) add("static", fen, gx0 + k, ze, 0, 1, undefined, (hAt(gx0 + k, ze) + hAt(gx0 + k + 1, ze)) / 2);
-          for (let k = 0; k < gd; k++) for (const xe of [gx0, gx0 + gw]) add("static", fen, xe, gz0 + k, -Math.PI / 2, 1, undefined, (hAt(xe, gz0 + k) + hAt(xe, gz0 + k + 1)) / 2);
-        } else {
-          const xe = bx < 0 ? gx0 : gx0 + gw;
-          for (let k = 0; k < gd; k++) if (k !== gate + 1) add("static", fen, xe, gz0 + k, -Math.PI / 2, 1, undefined, (hAt(xe, gz0 + k) + hAt(xe, gz0 + k + 1)) / 2);
-          for (let k = 0; k < gw; k++) for (const ze of [gz0, gz0 + gd]) add("static", fen, gx0 + k, ze, 0, 1, undefined, (hAt(gx0 + k, ze) + hAt(gx0 + k + 1, ze)) / 2);
-        }
+    {
+      const g = map.fences?.gardens.find((q) => q[0] === h.id);
+      if (g) {
+        const [, gx0, gz0, gw, gd] = g, bx = -fx, bz = -fz; // back direction
         // inside: herb/veg rows or bee skeps; mark used so laundry etc. stays out
         const ix = gx0 + gw / 2 + (bz ? (r() - 0.5) * (gw - 1.5) : 0), iz = gz0 + gd / 2 + (bx ? (r() - 0.5) * (gd - 1.5) : 0);
         const fi = Math.floor(iz) * W + Math.floor(ix);

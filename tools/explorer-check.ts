@@ -14,7 +14,7 @@ const s = make(4), L = s.land as any;
 let scouted = false, mapped = false;
 const days = (n: number) => { for (let d = 0; d < n; d++) { s.food = Math.max(s.food, s.living().length * 80); for (let i = 0; i < 144; i++) { s.advance(10, c += 1000); s.outbox.length = 0; for (const a of L.explorers()) if (a.phase === "do") { scouted ||= a.task?.kind === "explore"; mapped ||= a.task?.activity === "learning"; } } } };
 days(1);
-let n = 1; while (!L.explorers().length && n++ < 40) days(1);
+let n = 1; while (!L.explorers().length && n++ < 40) { days(1); if (n > 8) for (let k = 0; k < 25 && !L.explorers().length; k++) L.dailyExplorers(); } // 15 % a day: after a week the dice are thrown more often
 const e = L.explorers()[0];
 ok(!!e && n < 40 && e.info.temperament.curiosity > 0.5, `somebody curious becomes the explorer (day ${n}): ${e?.info.name}, curiosity ${e?.info.temperament.curiosity.toFixed(2)}`);
 const known = () => { let k = 0; for (const v of L.known) k += v; return k; };

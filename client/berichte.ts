@@ -163,6 +163,6 @@ function renderBody() {
     `<div class="facts">${r.facts.map((f) => `<span><b>${esc(f.label)}</b>${esc(f.value)}</span>`).join("")}</div>` +
     `<div class="cols">${secs}</div>` +
     (r.kind === "wesen" ? `<div class="foot">${T.liveFoot}</div>` : // [Being report]
-    `<div class="gerede"><h3>${T.talkTitle}</h3><div class="sub">${T.talkSub}</div>${gItems}${chips}</div>` +
+    `<div class="gerede"><h3>${T.talkTitle}</h3><div class="sub">${g.status === "regel" ? T.gStatus.regel : T.talkSub}</div>${gItems}${chips}</div>` +
     `<div class="foot">${T.foot(!!r.introAi, g.status === "ki", esc(r.id))}</div>`);
 }

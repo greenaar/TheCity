@@ -181,6 +181,8 @@ export class Economy {
 
   // ------------------------------------------------------------ public API
   stock(): Record<Good, number> { const o = {} as Record<Good, number>; for (const k of ALL_GOODS) o[k] = Math.floor(this.g[k] ?? 0); return o; }
+  /** whole units of one good, without the list of all of them */
+  count(good: Good): number { return Math.floor(this.g[good] ?? 0); }
   has(good: string, n = 1): boolean { const g = this.norm(good); return !!g && (this.g[g] ?? 0) >= n; }
   /** take n units; false (nothing taken) when there is not enough — the demand is remembered (dashboard, workshops, labour market) */
   take(good: string, n: number): boolean {
@@ -423,8 +425,9 @@ export class Economy {
     // spoilage per good
     const k = dt / MINUTES_PER_DAY;
     const speicher = (this.s.drama as unknown as { rules?: { built: string[] } }).rules?.built.includes("kornspeicher") ? 0.5 : 1;
+    const jars = this.s.meister.keeps() /* [Craft] */, dry = this.s.entw?.mult("verderb") ?? 1;
     for (const g of EDIBLE) {
-      const loss = this.g[g] * SPOIL[g]! * k * (g === "korn" || g === "mehl" ? speicher : 1) * this.s.meister.keeps() /* [Craft] jars */ * (this.s.entw?.mult("verderb") ?? 1); // [Development] dry store, smoking, granary
+      const loss = this.g[g] * SPOIL[g]! * k * (g === "korn" || g === "mehl" ? speicher : 1) * jars * dry; // [Development] dry store, smoking, granary
       if (loss > 0) { this.g[g] -= loss; this.consToday[g] = (this.consToday[g] ?? 0) + loss; this.cnt("spoiled", loss * FOOD[g]!); }
     }
     this.refresh();

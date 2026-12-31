@@ -532,11 +532,8 @@ export function mill(c: BCtx, W: number, D: number) {
   pivot.add(wg);
   c.extra.push(pivot);
   c.anims.push((dt) => { wg.rotation.x -= dt * 0.7; });
-  // axle housing + wooden flume bringing water to the top of the wheel
+  // axle housing; the water runs below (client/three/graben3d.ts)
   kit.add("wood", box(0.12, 0.12, 0.12), { pos: [cx + wallW / 2 + 0.02, 0.42, cz], color: 0x5e3f26 });
-  kit.add("wood", box(0.3, 0.06, 1.0), { pos: [wx, 0.42 + R + 0.12, cz - 0.55], color: 0x7a5232 });
-  kit.add("water", box(0.22, 0.02, 0.98), { pos: [wx, 0.42 + R + 0.155, cz - 0.55], color: 0x5f8fa8 });
-  for (const s of [-1, 1]) kit.add("wood", box(0.04, 0.42 + R + 0.1, 0.04), { pos: [wx + s * 0.14, (0.42 + R + 0.1) / 2, cz - 0.95], color: 0x5e3f26 });
 }
 
 function farm(c: BCtx, W: number, D: number) {

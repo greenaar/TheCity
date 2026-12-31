@@ -521,9 +521,11 @@ export class Monatsbericht {
   private gerede(rep: Bericht) {
     const d0 = rep.fromDay, d1 = rep.toDay;
     const dl = this.dialogues(d0, d1);
+    const told = this.s.gespraech.talk(); // [Talk] what the rules had people talk about
     rep.gerede.dialogues = dl.length;
     rep.gerede.counts = this.countTerms(dl, WATCH).slice(0, 12);
     const llm = this.s.ai?.llm;
+    if (told.length && (dl.length < 10 || !llm?.available)) { rep.gerede.status = "regel"; rep.gerede.items = told; return; }
     if (dl.length < 10) { rep.gerede.status = "keine"; return; } // too few to be worth an LLM call
     if (!llm || !llm.available) { rep.gerede.status = "aus"; return; }
     rep.gerede.status = "ausstehend";
@@ -605,7 +607,7 @@ export function toMarkdown(r: Bericht, opts?: { omitGossip?: boolean }): string 
   }
   const g = r.gerede;
   if (!opts?.omitGossip) {
-    L.push(`## ${T.mdGossipTitle}`);
+    L.push(`## ${g.status === "regel" ? T.mdTalkTitle : T.mdGossipTitle}`);
     if (g.items.length) {
       for (const i of g.items) L.push(T.mdTalkEntry(i.term, i.art, i.was, i.n, i.example));
     } else L.push(g.status === "ausstehend" ? T.mdStatus.pending : g.status === "aus" ? T.mdStatus.off : g.status === "keine" ? T.mdStatus.none : g.status === "fehler" ? T.mdStatus.failed : T.mdStatus.nothing);

@@ -200,6 +200,98 @@ export const GATES = {
   tooth: { day: [540, 1380], people: [94, 190], density: [3.9, 5.4], learned: [9, 18] },
   /** the flying machine comes down on a roof */
   plane: { day: [1500, 2640], people: [232, 342], density: [5.5, 6.9], learned: [26, 34] },
+  /** a branch breaks under the tree house */
+  branch: { day: [150, 720], people: [42, 134], density: [3, 4.7], learned: [2, 10] },
+  /** a prank on pumpkin night goes too far */
+  prank: { day: [240, 900], people: [48, 144], density: [3.1, 4.9], learned: [4, 12] },
+  /** somebody recognises themselves in a novel */
+  book: { day: [420, 1200], people: [68, 162], density: [3.4, 5.1], learned: [7, 15] },
+  /** the wedding cake collapses */
+  cake: { day: [510, 1320], people: [88, 184], density: [3.8, 5.3], learned: [9, 17] },
+  /** a rowing boat in the park tips over */
+  boat: { day: [780, 1680], people: [122, 222], density: [4.3, 5.8], learned: [13, 22] },
+  /** somebody slips off the stepping stones */
+  ford: { day: [150, 540], people: [55, 130], density: [3.5, 5], learned: [5, 10] },
+  /** rock comes down in a tunnel that is being dug, with people inside */
+  tunnel: { day: [540, 1500], people: [95, 200], density: [4, 5.6], learned: [11, 17] },
+  /** a red sock in the wash of the whole village */
+  sock: { day: [120, 480], people: [48, 120], density: [3.4, 4.8], learned: [5, 10] },
+  /** a kite in the church tower */
+  kite: { day: [150, 540], people: [53, 125], density: [3.4, 4.8], learned: [5, 10] },
+  /** a brush stuck in a chimney and a house full of smoke */
+  soot: { day: [180, 600], people: [63, 135], density: [3.5, 5], learned: [6, 11] },
+  /** a great discovery that turns out to be a fly */
+  lens: { day: [720, 1800], people: [132, 235], density: [4.4, 5.8], learned: [14, 21] },
+  /** the lift of the department store stops between two floors */
+  lift: { day: [1080, 2160], people: [182, 290], density: [4.9, 6.4], learned: [21, 29] },
+  /** the lamp on the signal tower goes out in a storm */
+  lamp: { day: [480, 1380], people: [112, 205], density: [4, 5.5], learned: [11, 17] },
+  /** a letter that was meant for somebody else */
+  letter: { day: [60, 360], people: [38, 110], density: [3.3, 4.7], learned: [4, 9] },
+  /** a raft falls apart in midstream */
+  raftwreck: { day: [120, 480], people: [53, 122], density: [3.4, 4.8], learned: [5, 10] },
+  /** the nursery comes back with one child too few or too many */
+  headcount: { day: [210, 720], people: [78, 150], density: [3.6, 5.1], learned: [7, 12] },
+  /** somebody is still in the maze at supper time */
+  hedge: { day: [540, 1440], people: [113, 208], density: [4, 5.5], learned: [11, 17] },
+  /** the statue looks nothing like the person */
+  likeness: { day: [600, 1560], people: [123, 218], density: [4.2, 5.6], learned: [12, 18] },
+  /** a water pipe bursts; in winter the street becomes an ice rink */
+  pipe: { day: [780, 1860], people: [153, 255], density: [4.6, 6], learned: [16, 23] },
+  /** a stork nest on the chimney, or a year without storks */
+  nest: { day: [40, 330], people: [36, 95], density: [3.2, 4.7], learned: [3, 8] },
+  /** a soapbox without brakes ends in a kitchen garden */
+  brakes: { day: [130, 500], people: [58, 125], density: [3.4, 4.8], learned: [5, 10] },
+  /** two people swear that the same umbrella is theirs */
+  umbrella: { day: [190, 700], people: [73, 145], density: [3.6, 5], learned: [7, 12] },
+  /** nobody remembers where the time capsule was buried */
+  buried: { day: [400, 1200], people: [93, 170], density: [3.8, 5.2], learned: [9, 15] },
+  /** a vat runs over in the chocolate factory */
+  vat: { day: [660, 1680], people: [133, 228], density: [4.3, 5.7], learned: [13, 19] },
+  /** the cable car stops halfway in the wind */
+  gondola: { day: [860, 2000], people: [173, 285], density: [4.7, 6.1], learned: [17, 24] },
+  /** the loaves in the village oven get mixed up */
+  loaves: { day: [50, 340], people: [38, 98], density: [3.2, 4.7], learned: [3, 8] },
+  /** the biggest fish of the contest was bought */
+  bought: { day: [110, 450], people: [56, 124], density: [3.4, 4.8], learned: [5, 10] },
+  /** the clock on the tower is wrong, and everybody believes it */
+  wrongclock: { day: [320, 980], people: [88, 165], density: [3.7, 5.1], learned: [8, 14] },
+  /** a plant climbs out of the palm house and takes the street */
+  vine: { day: [560, 1500], people: [120, 215], density: [4.1, 5.6], learned: [11, 18] },
+  /** a headline that was made up */
+  falsehood: { day: [740, 1800], people: [150, 250], density: [4.5, 5.9], learned: [15, 22] },
+  /** the paddle steamer runs onto a sandbank */
+  aground: { day: [900, 2060], people: [188, 296], density: [4.9, 6.3], learned: [19, 27] },
+  /** a scarecrow is taken for the elder */
+  lookalike: { day: [60, 360], people: [40, 100], density: [3.2, 4.7], learned: [3, 8] },
+  /** the ice cream cart rolls off by itself */
+  cartroll: { day: [180, 620], people: [64, 134], density: [3.5, 4.9], learned: [6, 11] },
+  /** the patients at the vet go home with the wrong people */
+  mixup: { day: [340, 1020], people: [94, 172], density: [3.8, 5.2], learned: [8, 14] },
+  /** the detective accuses the wrong person */
+  wrongman: { day: [580, 1540], people: [124, 220], density: [4.2, 5.6], learned: [11, 18] },
+  /** [Rebuilding] a wall falls the wrong way */
+  wall: { day: [240, 780], people: [60, 130], density: [3.5, 4.9], learned: [6, 11] },
+  /** [Moving day] a house on rollers stops halfway */
+  stuck: { day: [330, 900], people: [52, 124], density: [3.4, 4.8], learned: [5, 10] },
+  /** [Earthworks] a pond leaks, a bank slips */
+  leak: { day: [200, 720], people: [50, 120], density: [3.3, 4.8], learned: [4, 9] },
+  /** [Salvage yard] somebody finds their own front door for sale */
+  frontdoor: { day: [360, 1040], people: [72, 150], density: [3.6, 5], learned: [7, 12] },
+  /** [Duck race] real ducks lead the field astray */
+  ducks: { day: [420, 1140], people: [86, 164], density: [3.7, 5.1], learned: [8, 13] },
+  /** [Surveyor] two maps disagree */
+  boundary: { day: [540, 1460], people: [112, 206], density: [4.1, 5.5], learned: [10, 17] },
+  /** [Hillside stage] the echo joins in */
+  echo: { day: [720, 1760], people: [142, 242], density: [4.4, 5.8], learned: [14, 21] },
+  /** [Steam shovel] it digs in the wrong garden */
+  wrongdig: { day: [900, 2060], people: [186, 294], density: [4.9, 6.3], learned: [18, 26] },
+  /** the ski slope comes down */
+  avalanche: { day: [760, 1840], people: [154, 256], density: [4.5, 6], learned: [15, 22] },
+  /** a capsule gets stuck in the tube mail, or a letter arrives at the wrong end */
+  tubejam: { day: [920, 2100], people: [192, 300], density: [4.9, 6.3], learned: [19, 27] },
+  /** the Ferris wheel stops with people at the top */
+  wheel: { day: [1560, 2700], people: [242, 352], density: [5.6, 7], learned: [27, 35] },
 } as const satisfies Record<GateName, GateDef>;
 export type Gate = keyof typeof GATES;
 /** tiles around a building that count as settled */

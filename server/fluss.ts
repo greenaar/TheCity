@@ -3,7 +3,7 @@
 //    then build boats, one to three depending on the number of mouths, and two people per boat go fishing in the morning (not in winter).
 //    The river has only so many fish: `stock` falls with every trip and recovers by itself.
 //  • Rope ferry (project `faehre`): a second way across, far from any bridge, where it is worth it. `WorldMap.ferry` makes the row
-//    passable (sim.walkCost); people really walk on the ferry tiles, the client puts the ferry under their feet.
+//    passable (sim.walkCost). Whoever wants to cross waits on the bank until the raft is there, steps on, and leaves it only on the other side.
 //  • Rafts (law `floesserei`): timber from far upstream when wood is short; nobody has to fell it near the village.
 //  • Barge (project `kahn`, once a neighbour town is known): trips to the towns on the river (every other one) carry more, are quicker
 //    and no robber can stop them (nachbarn.ts).
@@ -30,12 +30,16 @@ export const FLUSS = {
   capsize: 0.004, drown: 0.12,
   /** rows between the ferry and the nearest bridge, how far people come for it */
   ferryGap: 10, ferryReach: 22,
+  /** the raft: how many it carries, tiles per minute, minutes until it casts off, places to stand */
+  ferrySeats: 4, ferrySpeed: 0.7, ferryWait: 1.5, ferrySpots: [[-0.26, 0.16], [0.26, -0.16], [0.02, 0.26], [-0.02, -0.26]] as const,
 };
 /** `inside` of somebody who is out in a boat */
 export const BOAT = "@boat";
-export interface FlussSave { v: 1; boats: number; stock: number; nextRaft: number; skill: Record<string, number>; caught: number; rafts: number; lost: number }
+export interface FlussSave { v: 1; boats: number; stock: number; nextRaft: number; skill: Record<string, number>; caught: number; rafts: number; lost: number; ferry?: { x: number; dir: number; on: string[]; off: number } }
 
 export class Fluss {
+  /** the raft on the ferry rope: where its middle is, which way it moves, who stands on it, when it casts off; `queue` = who waits on which bank */
+  private float?: { x: number; dir: number; on: string[]; off: number }; private queue = new Map<string, { side: number; T: number }>();
   boats = 0; stock = 1; caught = 0; rafts = 0; lost = 0;
   private nextRaft = 0; private skill: Record<string, number> = {};
   /** who goes out today: boat → two people; who has been out already */
@@ -45,9 +49,9 @@ export class Fluss {
   private r = new Rng(1);
   constructor(private s: Sim) {}
   reseed() { this.r = new Rng(this.s.seed * 197 + 61 + Math.floor(this.s.T)); }
-  save(): FlussSave { return { v: 1, boats: this.boats, stock: Math.round(this.stock * 1000) / 1000, nextRaft: this.nextRaft, skill: this.skill, caught: Math.round(this.caught), rafts: this.rafts, lost: this.lost }; }
+  save(): FlussSave { return { v: 1, boats: this.boats, stock: Math.round(this.stock * 1000) / 1000, nextRaft: this.nextRaft, skill: this.skill, caught: Math.round(this.caught), rafts: this.rafts, lost: this.lost, ferry: this.float }; }
   load(d?: FlussSave) {
-    this.boats = d?.boats ?? 0; this.stock = d?.stock ?? 1; this.nextRaft = d?.nextRaft ?? 0; this.skill = d?.skill ?? {}; this.caught = d?.caught ?? 0; this.rafts = d?.rafts ?? 0; this.lost = d?.lost ?? 0;
+    this.boats = d?.boats ?? 0; this.stock = d?.stock ?? 1; this.nextRaft = d?.nextRaft ?? 0; this.skill = d?.skill ?? {}; this.caught = d?.caught ?? 0; this.rafts = d?.rafts ?? 0; this.lost = d?.lost ?? 0; this.float = d?.ferry; this.queue.clear();
     this.out = []; this.crews = []; this.done.clear(); this.crewDay = -1; this.reseed();
     for (const a of this.s.agents.values()) if (a.inside === BOAT) a.inside = undefined; // whoever was out when the world was saved is back
   }
@@ -59,7 +63,7 @@ export class Fluss {
   private crossings(): number[] {
     const m = this.s.map, out: number[] = [];
     for (let y = 0; y < m.height; y++) { const t = m.terrain[y * m.width + Math.round(riverX(y))]; if (t !== "water" && t !== undefined) out.push(y); }
-    return out;
+    out.push(...this.s.stege.rows()); /* [Crossings] boats do not pass stepping stones */ return out;
   }
 
   daily() {
@@ -180,10 +184,41 @@ export class Fluss {
   openFerry() { const f = this.ferrySite(); if (!f) return; this.s.map.ferry = f; this.s.outbox.push(this.s.initMsg()); }
   /** tile number: is this water the way of the ferry? */
   onFerry(i: number): boolean { const f = this.s.map.ferry, W = this.s.map.width; return !!f && (i / W | 0) === f.y && i % W >= f.x0 && i % W <= f.x1; }
+  /** the tile on the bank in front of the raft: -1 = west, 1 = east */
+  private shore(side: number) { const f = this.s.map.ferry!; return { x: side < 0 ? f.x0 - 1 : f.x1 + 1, y: f.y }; }
+  /** sim.planPath: whoever is on the raft goes on from the bank it is heading for */
+  lands(a: Agent) { const R = this.float; if (!R || !this.s.map.ferry || !R.on.includes(a.info.id)) return undefined; const f = this.s.map.ferry; return this.shore(R.dir || (R.x < (f.x0 + f.x1 + 1) / 2 ? 1 : -1)); }
+  /** sim.move: true = waits for the raft or stands on it */
+  ferried(a: Agent): boolean {
+    const f = this.s.map.ferry, R = this.float; if (!f) return false; if (R?.on.includes(a.info.id)) return true;
+    const p = a.path[a.pathIdx]; if (!p || Math.floor(p.y) !== f.y || p.x < f.x0 || p.x >= f.x1 + 1) return false;
+    let k = a.pathIdx; const wet = (q: { x: number; y: number }) => Math.floor(q.y) === f.y && q.x >= f.x0 && q.x < f.x1 + 1; while (k < a.path.length && wet(a.path[k]!)) k++;
+    const mid = (f.x0 + f.x1 + 1) / 2, side = a.x < mid ? -1 : 1, end = a.path[k]; if (!end || (end.x < mid ? -1 : 1) === side) return false; // only along the edge
+    if (Math.hypot(this.shore(side).x + 0.5 - a.x, f.y + 0.5 - a.y) > 1.6) return false;
+    this.queue.set(a.info.id, { side, T: this.s.T }); return true;
+  }
+  /** sim.step: the raft goes over when somebody stands on it, and comes across empty when somebody waits on the other bank */
+  drift(dt: number) {
+    const s = this.s, f = s.map.ferry; if (!f) { this.float = undefined; return; } const lo = f.x0 + 0.5, hi = f.x1 + 0.5, R = (this.float ??= { x: lo, dir: 0, on: [], off: 0 }), who = (id: string) => s.agents.get(id);
+    R.on = R.on.filter((id) => { const a = who(id); return !!a?.alive && !a.inside && Math.hypot(a.x - R.x, a.y - f.y - 0.5) < 2; }); // taken away by somebody or something else
+    for (const [id, q] of this.queue) if (s.T - q.T > 2 + dt * 2 || who(id)?.phase !== "walk" || who(id)?.inside) this.queue.delete(id);
+    if (R.dir) {
+      R.x = clamp(R.x + R.dir * FLUSS.ferrySpeed * dt, lo, hi);
+      if (R.x === (R.dir > 0 ? hi : lo)) { // ashore: everybody off, and on from here
+        const on = R.on, b = this.shore(R.dir); R.on = []; R.dir = 0;
+        for (const id of on) { const a = who(id)!; a.x = b.x + 0.5; a.y = b.y + 0.5; a.path = []; a.pathIdx = 0; if (a.phase === "walk" && a.task?.dest && !s.planPath(a, a.task.dest, !a.task.enter)) s.arrive(a); }
+      }
+    } else {
+      const side = R.x < (lo + hi) / 2 ? -1 : 1; R.x = side < 0 ? lo : hi;
+      for (const [id, q] of this.queue) if (q.side === side && R.on.length < FLUSS.ferrySeats) { const a = who(id)!; if (!R.on.length) R.off = s.T + FLUSS.ferryWait; R.on.push(id); this.queue.delete(id); a.facing = side < 0 ? "e" : "w"; }
+      if (R.on.length ? s.T >= R.off : [...this.queue.values()].some((q) => q.side !== side)) R.dir = -side;
+    }
+    R.on.forEach((id, i) => { const a = who(id)!, [ox, oy] = FLUSS.ferrySpots[i % FLUSS.ferrySpots.length]!; a.x = R.x + ox; a.y = f.y + 0.5 + oy; a.moving = false; });
+  }
 
   notes(a: Agent): string[] { const n = this.skill[a.info.id] ?? 0; return n >= 8 ? [T.note(n)] : []; }
   view(): RiverView | undefined {
     const L = this.landing(); if (!L && !this.s.map.ferry) return undefined;
-    return { boats: this.boats, stock: Math.round(this.stock * 100), caught: Math.round(this.caught), rafts: this.rafts, barge: this.has("kahn"), ferry: !!this.s.map.ferry, ...(L ? { landing: { x: L.x, y: L.y, w: L.w, h: L.h, row: L.door.y } } : {}), out: this.out.filter((o) => o.until > this.s.T && o.from <= this.s.T + 5), bridges: [...this.crossings(), ...(this.s.map.ferry ? [this.s.map.ferry.y] : [])] };
+    return { boats: this.boats, stock: Math.round(this.stock * 100), caught: Math.round(this.caught), rafts: this.rafts, barge: this.has("kahn"), ferry: !!this.s.map.ferry, ...(this.float ? { raft: Math.round(this.float.x * 10) / 10 } : {}), ...(L ? { landing: { x: L.x, y: L.y, w: L.w, h: L.h, row: L.door.y } } : {}), out: this.out.filter((o) => o.until > this.s.T && o.from <= this.s.T + 5), bridges: [...this.crossings(), ...(this.s.map.ferry ? [this.s.map.ferry.y] : [])] };
   }
 }

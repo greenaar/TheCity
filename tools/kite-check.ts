@@ -1,0 +1,20 @@
+// Checks for kite day: once in autumn, who flies, the prizes, the kite in the church tower behind its gate, the field, and the save (server/drachentag.ts).
+// Usage: bun run tools/kite-check.ts
+import "../server/config.ts";
+import { Sim } from "../server/sim.ts";
+const log = console.log; console.log = () => {};
+let fails = 0, c = Date.now(); const ok = (x: boolean, what: string) => { log(`  ${x ? "ok" : "FAIL"}: ${what}`); if (!x) fails++; };
+const run = (s: Sim, steps: number, each?: () => void) => { for (let i = 0; i < steps; i++) { s.advance(10, c += 1000); s.outbox.length = 0; each?.(); } };
+const gate = (s: Sim, g: string, v: () => number) => { const lv = s.reife.level.bind(s.reife); s.reife.level = (k) => (k === g ? v() : lv(k)); };
+const reload = (s: Sim) => { const z = new Sim(1); z.load(JSON.parse(JSON.stringify(s.save()))); return z; };
+const build = (s: Sim, id: string) => { const e = s.entw as any; s.treasury = Math.max(s.treasury, 9000); for (const g of ["bretter", "stein", "ziegel", "naegel", "eisen", "kalk", "glas", "werkzeug"]) s.economy.add(g, 900); e.projectVote(id, true); const p = e.projects.find((x: any) => x.id === id); if (p) { p.miss = {}; e.finishProject(p); } return p; };
+/** jump to a day of the year, at an hour, without living through the time between */
+const day = (s: Sim, doy: number, h = 0) => { const d = s.dayAbs(), y = Math.floor(d / 360) + (d % 360 >= doy ? 1 : 0); s.T = (y * 360 + doy) * 1440 + h * 60; (s as any).lastDay = s.dayAbs(); };
+const fresh = (a: any, b: any) => { const e = new Sim(3); e.initFresh(); const n = e.chronicle.length; e.god(a); e.god(b); ok(e.chronicle.length >= n + 2, "both events run in a new village"); return e; };
+/** people, however many there are: the check looks at rules, not at growth */
+const people = (s: Sim, n: number) => { s.reife.people = () => n; };
+
+const s = new Sim(9); s.initFresh(); run(s, 60); let open = 0; gate(s, "kite", () => open); const k = s.drachentag as any; day(s, 210, 1); people(s, 30); for (let i = 0; i < 30; i++) k.daily(); ok(!k.view(), "nothing below 50 people"); people(s, 55); day(s, 100, 1); for (let i = 0; i < 30; i++) k.daily(); ok(!k.view(), "none in spring"); const start = (y = false) => { if (y) k.year = -1; day(s, 210, 1); s.festivalUntil = 0; for (let i = 0; i < 200 && k.day !== s.dayAbs(); i++) k.daily(); s.T = s.dayAbs() * 1440 + 13 * 60; };
+start(); ok(!!k.view().on, "kite day in autumn"); let up = 0; const kids = new Set<string>(); run(s, 30, () => { const U = k.view().up ?? []; up = Math.max(up, U.length); for (const id of U) if (s.age(s.agents.get(id)!) < 15) kids.add(id); }); ok(up > 0 && up <= 9, `at most ${up} kites in the air`); ok(kids.size > 0, `${kids.size} children among them`); while (k.came.size < 3) k.came.add(s.living()[k.came.size]!.info.id); s.T = (s.dayAbs() + 1) * 1440 + 60; k.daily(); ok(k.n === 1 && !!k.best && !!k.crash && k.best !== k.crash, `prizes: highest ${k.best}, finest crash ${k.crash}`); ok(!k.tower, "gate shut: no kite in the tower"); for (let i = 0; i < 60; i++) k.daily(); ok(k.day === undefined, "only once a year");
+if (!k.church()) build(s, "church"); if (!k.church()) { const b = s.buildings.find((x) => x.kind === "school" || x.kind === "tavern")!; k.church = () => b; } open = 1; for (let i = 0; i < 30 && !k.tower; i++) { start(true); for (const a of s.living().slice(0, 6)) k.came.add(a.info.id); s.T += 1440; k.daily(); } ok(!!k.tower && k.view().tower >= 1, `a kite hangs in the church tower for ${k.view().tower} days`); ok(s.drama.hasMotion("drachen_wiese"), "the council talks about a field"); const z = reload(s); ok(z.drachentag.tower?.until === k.tower.until && z.drachentag.best === k.best, "saved with the kite up there"); s.T = k.tower.until * 1440 + 60; k.daily(); ok(!k.tower, "somebody gets it down"); s.treasury = 300; (s.drama as any).extMotions.drachen_wiese.apply({}, true); ok(k.field && s.treasury < 300, "a field of its own, paid by the village"); s.god("good_wind"); s.god("kite_in_tower"); fresh("kite_in_tower", "good_wind");
+log(fails ? `${fails} FAILED` : "all ok"); process.exit(fails ? 1 : 0);

@@ -1,7 +1,7 @@
 {
   "name": "thecity-desktop",
   "productName": "TheCity",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Desktop client for TheCity: the same renderer as in the browser, on the fast graphics card",
   "main": "main.cjs",
   "private": true

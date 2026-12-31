@@ -13,6 +13,7 @@ let found = 0; for (let q = 1; q <= 6; q++) { const v = new Sim(q); v.initFresh(
 ok(found === 6, `every village has a free playground where nobody builds (${found} of 6)`);
 // ---- turns
 const s = new Sim(3); s.initFresh(); while (s.hour() < 14) s.advance(5, c += 1000);
+for (const a of s.living().filter((x) => s.age(x) < 30 && !x.spouse).slice(0, 8)) if (s.age(a) < 5 || s.age(a) >= 13) a.birthAbs = s.T - 8 * 360 * 1440; // enough of them, whoever happens to live here
 const P = s.map.play!, kids = s.living().filter((a) => s.age(a) >= 5 && s.age(a) < 13), F = s.freizeit as any; for (const a of kids) a.info.homeId = kids[0]!.info.homeId;
 const play = (a: any, key: string) => { F.kidGames = [{ key, label: "", verb: "" }]; F.r.chance = () => true; a.convId = undefined; F.childPlay(a); };
 const states: Record<string, any> = {}; let two = 0, seats = 0, skips = new Set<string>(), swings = new Set<string>();

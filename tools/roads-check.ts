@@ -39,7 +39,7 @@ e.built = { steinwege: 1 }; ok(!open("schotterwege") && !view().locked!.some((p)
 e.built = {}; know("pflaster", "kalkmoertel"); ok(!open("steinwege"), "stone needs gravel first"); e.built = { schotterwege: 1 }; ok(open("steinwege"), "then stone is on offer");
 e.built = {};
 for (const [id, lever, up] of [["pfropfen", "sammeln", 1], ["fettgerbung", "leder", 1], ["labkaese", "vieh", 1], ["hopfen", "verderb", 0], ["kamin", "gesund", 0], ["speichenrad", "karawane", 1]] as const) {
-  e.cache = undefined; const b = s.entw.mult(lever); know(id); s.T += 10; e.cache = undefined; const a = s.entw.mult(lever);
+  e.cache = undefined; const b = s.entw.mult(lever); know(id); s.T += 30; /* known laws are looked up every half hour */ e.cache = undefined; const a = s.entw.mult(lever);
   ok(up ? a > b : a < b, `${id} changes ${lever}: ${b.toFixed(2)} → ${a.toFixed(2)}`);
 }
 if (process.argv[2]) {

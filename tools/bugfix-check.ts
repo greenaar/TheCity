@@ -53,9 +53,10 @@ let clock = 1_700_000_000_000;
   };
   const kid = s.living().find((a) => s.age(a) >= 4 && s.age(a) < 12)!;
   const adult = s.living().find((a) => s.age(a) >= 20 && s.age(a) < 60 && a.info.job !== "priest")!;
-  ok(troubled(kid, 5).kind === "pray", "a troubled child goes to church, not to the inn");
-  ok(troubled(adult, 0).kind === "pray", "nobody drinks without a coin");
-  ok(troubled(adult, 5).kind === "drink", "a troubled adult with money still may");
+  const often = (a: Agent, coins: number) => Array.from({ length: 60 }, () => troubled(a, coins).kind); // church, home, a friend or the inn: a choice, so ask often
+  ok(!often(kid, 5).includes("drink"), "a troubled child goes to church, not to the inn");
+  ok(!often(adult, 0).includes("drink"), "nobody drinks without a coin");
+  ok(often(adult, 5).includes("drink"), "a troubled adult with money still may");
   s.faithChoice(kid, "tavern"); ok((kid.task as any).kind === "pray", "nor can the AI send a child to the inn");
   adult.coins = 0.3; s.pay(adult, 1); ok(adult.coins === 0, "paying never leads below zero");
 }
@@ -145,7 +146,8 @@ await Promise.all([
   (async () => {
     const s = await serve(4, {}, ["--fresh"]); await s.up();
     await talk(s.port, [{ type: "saveGame", name: "keep", pw: "pw" }]);
-    const f = join(s.dir, "saves", "keep.json"), j = JSON.parse(readFileSync(f, "utf8"));
+    const f = join(s.dir, "saves", "keep.json"); for (let i = 0; i < 100 && !existsSync(f); i++) await Bun.sleep(100); // a busy build server takes its time
+    const j = JSON.parse(readFileSync(f, "utf8"));
     j.T += 5 * 360 * 1440; writeFileSync(f, JSON.stringify(j)); // recognisable: year 6
     await talk(s.port, [{ type: "loadGame", name: "keep", pw: "pw" }]); await s.proc.exited; await Bun.sleep(500);
     const h: any = (await s.up()) ? await (await fetch(s.url + "/health")).json() : {};

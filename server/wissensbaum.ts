@@ -328,6 +328,33 @@ const PROJECT_DATA: Omit<ProjectDef, "name" | "the" | "what" | "benefit">[] = [
   { id: "eiskeller", taler: 110, mat: { stein: 60, bretter: 25 }, work: 6500, pop: 55, bld: { kind: "eiskeller", w: 2, h: 2, near: "stream" }, mods: {} },
   { id: "zahnstube", taler: 160, mat: { ziegel: 30, bretter: 30, eisen: 6 }, work: 7600, pop: 90, bld: { kind: "zahnstube", w: 2, h: 2, near: "plaza" }, mods: {} },
   { id: "flugfeld", taler: 1300, mat: { bretter: 120, tuch: 40, eisen: 40 }, work: 24000, pop: 230, after: ["garage", "erfinderhaus"], bld: { kind: "flugfeld", w: 3, h: 2, near: "edge" }, mods: {} },
+  // [Pastry shop] [Town park] [Ferris wheel] (server/konditorei.ts, stadtpark.ts, riesenrad.ts)
+  { id: "konditorei", taler: 150, mat: { ziegel: 35, bretter: 30, glas: 6 }, work: 7000, pop: 85, bld: { kind: "konditorei", w: 2, h: 2, near: "plaza" }, mods: {} },
+  { id: "stadtpark", taler: 420, mat: { stein: 50, bretter: 70, naegel: 40 }, work: 12000, pop: 120, bld: { kind: "stadtpark", w: 4, h: 4, near: "edge" }, mods: {} },
+  { id: "sternwarte", taler: 640, mat: { stein: 80, ziegel: 60, glas: 24, eisen: 14 }, work: 17000, pop: 130, needs: ["fernrohr"], after: ["akademie"], bld: { kind: "sternwarte", w: 2, h: 2, near: "edge" }, mods: {} }, // [Observatory]
+  { id: "kaufhaus", taler: 1800, mat: { ziegel: 140, eisen: 60, glas: 40, bretter: 80 }, work: 30000, pop: 180, after: ["dynamo"], bld: { kind: "kaufhaus", w: 3, h: 2, near: "plaza" }, mods: {} }, // [Department store]
+  { id: "signalturm", taler: 340, mat: { stein: 90, bretter: 50, glas: 6, eisen: 6 }, work: 12000, pop: 100, bld: { kind: "signalturm", w: 2, h: 2, near: "edge" }, mods: {} }, // [Signal tower]
+  { id: "kinderstube", taler: 300, mat: { bretter: 50, stein: 30, naegel: 60 }, work: 10000, pop: 75, bld: { kind: "kinderstube", w: 2, h: 2, near: "school" }, mods: {} }, // [Day nursery]
+  { id: "irrgarten", taler: 220, mat: { bretter: 20, stein: 20 }, work: 9000, pop: 110, bld: { kind: "irrgarten", w: 3, h: 3, near: "edge" }, mods: {} }, // [Hedge maze]
+  { id: "springbrunnen", taler: 520, mat: { stein: 110, ziegel: 20, eisen: 6 }, work: 14000, pop: 120, bld: { kind: "springbrunnen", w: 2, h: 2, near: "plaza" }, mods: {} }, // [Sculptor and fountain]
+  { id: "wasserturm", taler: 900, mat: { ziegel: 90, eisen: 50, bretter: 40, stein: 40 }, work: 22000, pop: 150, after: ["maschinenhaus"], bld: { kind: "wasserturm", w: 2, h: 2, near: "edge" }, mods: {} }, // [Water tower]
+  { id: "fundbuero", taler: 240, mat: { bretter: 50, stein: 25, naegel: 40 }, work: 8000, pop: 70, bld: { kind: "fundbuero", w: 2, h: 2, near: "plaza" }, mods: {} }, // [Lost property]
+  { id: "schokofabrik", taler: 760, mat: { ziegel: 90, bretter: 50, eisen: 24, stein: 30 }, work: 20000, pop: 130, bld: { kind: "schokofabrik", w: 3, h: 3, near: "edge" }, mods: {} }, // [Chocolate factory]
+  { id: "backofen", taler: 40, mat: { stein: 25, bretter: 10 }, work: 3000, pop: 30, bld: { kind: "backofen", w: 2, h: 2, near: "plaza" }, mods: {} }, // [Village oven]
+  { id: "uhrturm", taler: 360, mat: { stein: 60, bretter: 25, eisen: 12 }, work: 11000, pop: 80, bld: { kind: "uhrturm", w: 2, h: 2, near: "plaza" }, mods: {} }, // [Clockmaker]
+  { id: "palmenhaus", taler: 620, mat: { glas: 45, eisen: 25, ziegel: 40, stein: 30 }, work: 16000, pop: 110, needs: ["glaswaerme"], bld: { kind: "palmenhaus", w: 3, h: 3, near: "edge" }, mods: {} }, // [Palm house]
+  { id: "redaktion", taler: 520, mat: { ziegel: 60, bretter: 40, glas: 8, eisen: 8 }, work: 14000, pop: 140, after: ["druckerei"], bld: { kind: "redaktion", w: 2, h: 2, near: "plaza" }, mods: {} }, // [Newspaper office]
+  { id: "tierarztpraxis", taler: 380, mat: { ziegel: 40, bretter: 40, glas: 6, stein: 15 }, work: 11000, pop: 85, bld: { kind: "tierarztpraxis", w: 2, h: 2, near: "edge" }, mods: {} }, // [Vet]
+  { id: "detektei", taler: 460, mat: { ziegel: 45, bretter: 35, glas: 8 }, work: 12000, pop: 115, bld: { kind: "detektei", w: 2, h: 2, near: "plaza" }, mods: {} }, // [Detective]
+  { id: "skihuette", taler: 640, mat: { bretter: 80, stein: 30, seile: 15, eisen: 8 }, work: 15000, pop: 145, bld: { kind: "skihuette", w: 2, h: 2, near: "hills" }, mods: {} }, // [Ski hill]
+  { id: "altbauhof", taler: 320, mat: { bretter: 50, stein: 20 }, work: 9000, pop: 65, needs: ["abbau"], bld: { kind: "altbauhof", w: 3, h: 2, near: "edge" }, mods: {} }, // [Salvage yard]
+  { id: "vermessung", taler: 520, mat: { ziegel: 45, bretter: 40, glas: 8 }, work: 13000, pop: 105, needs: ["stadtplan"], bld: { kind: "vermessung", w: 2, h: 2, near: "plaza" }, mods: {} }, // [Surveyor]
+  { id: "hangbuehne", taler: 560, mat: { bretter: 90, stein: 60 }, work: 15000, pop: 135, needs: ["stuetzmauer"], bld: { kind: "hangbuehne", w: 3, h: 2, near: "hills" }, mods: {} }, // [Hillside stage]
+  { id: "baggerhalle", taler: 1300, mat: { eisen: 80, ziegel: 60, bretter: 50 }, work: 25000, pop: 175, needs: ["dampfbaggern"], after: ["maschinenhaus"], bld: { kind: "baggerhalle", w: 3, h: 2, near: "edge" }, mods: {} }, // [Steam shovel]
+  { id: "rohrpost", taler: 1300, mat: { eisen: 70, ziegel: 50, bretter: 30, glas: 10 }, work: 24000, pop: 185, after: ["maschinenhaus"], bld: { kind: "rohrpost", w: 2, h: 2, near: "plaza" }, mods: {} }, // [Tube mail]
+  { id: "dampfersteg", taler: 1400, mat: { bretter: 110, eisen: 60, seile: 15, stein: 20 }, work: 26000, pop: 180, after: ["maschinenhaus"], bld: { kind: "dampfersteg", w: 2, h: 2, near: "stream" }, mods: {} }, // [Paddle steamer]
+  { id: "seilbahn", taler: 1100, mat: { eisen: 70, bretter: 50, stein: 50, seile: 20 }, work: 24000, pop: 170, after: ["maschinenhaus"], bld: { kind: "seilbahn", w: 2, h: 2, near: "edge" }, mods: {} }, // [Cable car]
+  { id: "riesenrad", taler: 1500, mat: { eisen: 70, bretter: 90, glas: 12 }, work: 26000, pop: 240, after: ["dynamo"], bld: { kind: "riesenrad", w: 3, h: 2, near: "edge" }, mods: {} },
   // [Monastery] only after somebody has asked for the land (server/kloster.ts)
   { id: "kloster", taler: 700, mat: { stein: 260, kalk: 50, bretter: 80, ziegel: 80 }, work: 30000, pop: 140, bld: { kind: "kloster", w: 4, h: 4, near: "edge" }, mods: { gesund: 0.93, lehre: 1.1, forschung: 1.1 } },
   // ---- town charter

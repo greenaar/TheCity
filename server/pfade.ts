@@ -34,7 +34,7 @@ export class Pfade {
   /** sim.move: somebody is on this tile now */
   tread(a: Agent) {
     const i = Math.floor(a.y) * this.s.map.width + Math.floor(a.x); if (this.at.get(a.info.id) === i) return; this.at.set(a.info.id, i);
-    if (!GREEN.has(this.s.map.terrain[i]!) || this.s.freizeit.onPlay(i % this.s.map.width, Math.floor(i / this.s.map.width))) return;
+    if (!GREEN.has(this.s.map.terrain[i]!) || this.s.gelaende.big[i] /* [Ground] the path goes around a big stone */ || this.s.freizeit.onPlay(i % this.s.map.width, Math.floor(i / this.s.map.width))) return;
     const w = this.wear.get(i) ?? 0; this.wear.set(i, w + PFAD.step * (1 - w));
   }
   /** the map got wider: tile numbers change (land.ts) */

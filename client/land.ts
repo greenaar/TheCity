@@ -1,14 +1,10 @@
 // [Land] client side of server/land.ts: the "Land & food" box in the overview and place marks on the minimap.
-import type { BallView, PhotoView, CultureView, DaughterView, LandView, PlaceKind, Stats, TownOut, VillageOut } from "../shared/protocol.ts";
+import type { BallView, PhotoView, CultureView, DaughterView, LandView, Stats, VillageOut } from "../shared/protocol.ts";
 import { T } from "./text/land.ts";
+import { COLOR } from "./landmarken.ts";
 import { photograph } from "./foto.ts"; // [Photographer]
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-const COLOR: Record<PlaceKind, string> = {
-  fertile: "#e8c860", berries: "#d0506a", mushrooms: "#c89a6a", hunting: "#8a6a3a",
-  ore: "#8a90b8", timber: "#4a8a4a", spring: "#9ae0f0", scenic: "#e898d0", // [Finds]
-  fishing: "#6ac0e8", clay: "#c07a50", stone: "#b8b8b0", ruins: "#e0d8c8",
-};
 
 export function drawLand(dash: HTMLElement, v: LandView | undefined, vs: VillageOut[] = [], st?: Stats) {
   let box = dash.querySelector<HTMLElement>("#dashLand");
@@ -116,12 +112,58 @@ export function drawLand(dash: HTMLElement, v: LandView | undefined, vs: Village
   if (st?.barber) rows.push(["barber", T.barber, T.barberLine(st.barber)]); // [Barber]
   if (st?.radio) rows.push(["radio", T.radio, T.radioLine(st.radio)]); // [Radio]
   if (st?.car) rows.push(["car", T.car, T.carLine(st.car)]); // [Motor car]
+  if (st?.wishes) rows.push(["wishes", T.wishes, T.wishesLine(st.wishes)]); // [Wish list]
   if (st?.furniture) rows.push(["furniture", T.furniture, T.furnitureLine(st.furniture)]); // [Furniture]
   if (st?.swim) rows.push(["swim", T.swim, T.swimLine(st.swim)]); // [Swimming hole]
   if (st?.ice) rows.push(["ice", T.ice, T.iceLine(st.ice)]); // [Ice house]
   if (st?.camp) rows.push(["camp", T.camp, T.campLine(st.camp)]); // [Children's camp]
   if (st?.dentist) rows.push(["dentist", T.dentist, T.dentistLine(st.dentist)]); // [Dentist]
   if (st?.plane) rows.push(["plane", T.plane, T.planeLine(st.plane)]); // [Flying machine]
+  if (st?.ground) rows.push(["ground", T.ground, T.groundLine(st.ground)]); // [Ground]
+  if (st?.treehouse) rows.push(["treehouse", T.treehouse, T.treehouseLine(st.treehouse)]); // [Tree house]
+  if (st?.pumpkins) rows.push(["pumpkins", T.pumpkins, T.pumpkinsLine(st.pumpkins)]); // [Pumpkin night]
+  if (st?.books) rows.push(["books", T.books, T.booksLine(st.books)]); // [Lending library]
+  if (st?.pastry) rows.push(["pastry", T.pastry, T.pastryLine(st.pastry)]); // [Pastry shop]
+  if (st?.park) rows.push(["park", T.park, T.parkLine(st.park)]); // [Town park]
+  if (st?.cross) rows.push(["cross", T.cross, T.crossLine(st.cross)]); // [Crossings]
+  if (st?.wash) rows.push(["wash", T.wash, T.washLine(st.wash)]); // [Wash day]
+  if (st?.kite) rows.push(["kite", T.kite, T.kiteLine(st.kite)]); // [Kite day]
+  if (st?.sweep) rows.push(["sweep", T.sweep, T.sweepLine(st.sweep)]); // [Chimney sweep]
+  if (st?.dome) rows.push(["dome", T.dome, T.domeLine(st.dome)]); // [Observatory]
+  if (st?.store) rows.push(["store", T.store, T.storeLine(st.store)]); // [Department store]
+  if (st?.tower) rows.push(["tower", T.tower, T.towerLine(st.tower)]); // [Signal tower]
+  if (st?.bottle) rows.push(["bottle", T.bottle, T.bottleLine(st.bottle)]); // [Message in a bottle]
+  if (st?.raft) rows.push(["raft", T.raft, T.raftLine(st.raft)]); // [Raft race]
+  if (st?.nursery) rows.push(["nursery", T.nursery, T.nurseryLine(st.nursery)]); // [Day nursery]
+  if (st?.maze) rows.push(["maze", T.maze, T.mazeLine(st.maze)]); // [Hedge maze]
+  if (st?.statue) rows.push(["statue", T.statue, T.statueLine(st.statue)]); // [Sculptor and fountain]
+  if (st?.taps) rows.push(["taps", T.taps, T.tapsLine(st.taps)]); // [Water tower]
+  if (st?.storks) rows.push(["storks", T.storks, T.storksLine(st.storks)]); // [Stork nest]
+  if (st?.soapbox) rows.push(["soapbox", T.soapbox, T.soapboxLine(st.soapbox)]); // [Soapbox race]
+  if (st?.lost) rows.push(["lost", T.lost, T.lostLine(st.lost)]); // [Lost property]
+  if (st?.capsule) rows.push(["capsule", T.capsule, T.capsuleLine(st.capsule)]); // [Time capsule]
+  if (st?.choc) rows.push(["choc", T.choc, T.chocLine(st.choc)]); // [Chocolate factory]
+  if (st?.cable) rows.push(["cable", T.cable, T.cableLine(st.cable)]); // [Cable car]
+  if (st?.oven) rows.push(["oven", T.oven, T.ovenLine(st.oven)]); // [Village oven]
+  if (st?.angling) rows.push(["angling", T.angling, T.anglingLine(st.angling)]); // [Tug ferry] [Fishing contest]
+  if (st?.clocktower) rows.push(["clocktower", T.clocktower, T.clocktowerLine(st.clocktower)]); // [Clockmaker]
+  if (st?.palms) rows.push(["palms", T.palms, T.palmsLine(st.palms)]); // [Palm house]
+  if (st?.press) rows.push(["press", T.press, T.pressLine(st.press)]); // [Newspaper office]
+  if (st?.steamer) rows.push(["steamer", T.steamer, T.steamerLine(st.steamer)]); // [Paddle steamer]
+  if (st?.scare) rows.push(["scare", T.scare, T.scareLine(st.scare)]); // [Scarecrows]
+  if (st?.icecart) rows.push(["icecart", T.icecart, T.icecartLine(st.icecart)]); // [Ice cream cart]
+  if (st?.vet) rows.push(["vet", T.vet, T.vetLine(st.vet)]); // [Vet]
+  if (st?.sleuth) rows.push(["sleuth", T.sleuth, T.sleuthLine(st.sleuth)]); // [Detective]
+  if (st?.rebuild) rows.push(["rebuild", T.rebuild, T.rebuildLine(st.rebuild)]);
+  if (st?.earth) rows.push(["earth", T.earth, T.earthLine(st.earth)]);
+  if (st?.salvage) rows.push(["salvage", T.salvage, T.salvageLine(st.salvage)]);
+  if (st?.ducks) rows.push(["ducks", T.ducks, T.ducksLine(st.ducks)]);
+  if (st?.survey) rows.push(["survey", T.survey, T.surveyLine(st.survey)]);
+  if (st?.openair) rows.push(["openair", T.openair, T.openairLine(st.openair)]);
+  if (st?.shovel) rows.push(["shovel", T.shovel, T.shovelLine(st.shovel)]);
+  if (st?.ski) rows.push(["ski", T.ski, T.skiLine(st.ski)]); // [Ski hill]
+  if (st?.tubes) rows.push(["tubes", T.tubes, T.tubesLine(st.tubes)]); // [Tube mail]
+  if (st?.wheel) rows.push(["wheel", T.wheel, T.wheelLine(st.wheel)]); // [Ferris wheel]
   if (st?.maturity) rows.push(["maturity", T.maturity, T.maturityLine(st.maturity)]); // [Maturity]
   // [Neighbours] first how far away the discovery is, then the towns
   if (nb && !nb.towns.length) rows.push(["towns", T.towns, T.townsHidden(nb.explored, nb.need)]);
@@ -138,18 +180,21 @@ export function drawLand(dash: HTMLElement, v: LandView | undefined, vs: Village
 type Row = [key: string, head: string, text: string];
 /** what belongs together; whatever is missing here goes to "village" */
 const GROUPS: [keyof typeof T.groups, string[]][] = [
-  ["land", ["map", "explorers", "explored", "fields", "yield", "stores", "rations", "clearing", "grain", "herds", "orchard", "river", "wild", "seasons", "deepMine", "canal", "gardens", "forecast", "spring", "bees", "mushrooms", "dairy", "plots", "ice"]],
-  ["people", ["repairs", "furniture", "barber", "dentist", "radio", "swim", "camp", "health", "care", "families", "youth", "water", "kitchen", "medicine", "newcomers", "companions", "raising", "crew", "hermit", "townLife", "night", "order", "trips", "toys", "start"]],
-  ["work", ["craft", "flea", "lending", "fund", "horses", "coach", "mail", "harbour", "fashion", "cellar", "alchemy", "hotel", "coffee", "falconry"]],
-  ["culture", ["monastery", "stage", "fair", "saints", "museum", "band", "winterFun", "sky", "riddle", "ruin", "greatWork", "studio", "theatre", "photo", "ball", "circus", "nightMarket", "zoo", "film"]],
-  ["ideas", ["print", "thought", "inventors", "academy", "steam", "rail", "gas", "wire", "bikes", "power", "phone", "tram", "car", "plane"]],
-  ["world", ["election", "maturity", "rival", "war", "daughter", "towns", "villages"]],
+  ["land", ["rebuild", "earth", "cross", "map", "explorers", "explored", "fields", "yield", "stores", "rations", "clearing", "grain", "herds", "orchard", "river", "wild", "seasons", "deepMine", "canal", "ground", "gardens", "forecast", "spring", "bees", "mushrooms", "dairy", "plots", "ice", "pastry"]],
+  ["people", ["sleuth", "oven", "lost", "storks", "nursery", "bottle", "wash", "repairs", "furniture", "barber", "dentist", "radio", "swim", "camp", "treehouse", "pumpkins", "books", "park", "health", "care", "families", "youth", "water", "kitchen", "medicine", "newcomers", "companions", "raising", "crew", "hermit", "townLife", "night", "order", "trips", "toys", "start"]],
+  ["work", ["salvage", "survey", "vet", "tubes", "clocktower", "press", "choc", "taps", "store", "sweep", "craft", "flea", "lending", "fund", "horses", "coach", "mail", "harbour", "fashion", "cellar", "alchemy", "hotel", "coffee", "falconry"]],
+  ["culture", ["ducks", "openair", "scare", "icecart", "ski", "angling", "palms", "steamer", "cable", "capsule", "soapbox", "statue", "maze", "raft", "kite", "monastery", "stage", "fair", "saints", "museum", "band", "winterFun", "sky", "riddle", "ruin", "greatWork", "studio", "theatre", "photo", "ball", "circus", "nightMarket", "zoo", "film"]],
+  ["ideas", ["shovel", "dome", "print", "thought", "inventors", "academy", "steam", "rail", "gas", "wire", "bikes", "power", "phone", "tram", "car", "plane", "wheel"]],
+  ["world", ["tower", "wishes", "election", "maturity", "rival", "war", "daughter", "towns", "villages"]],
 ];
 /** what is going on right now: these lines also stand at the top */
 const NOW: Record<string, (s: Stats) => unknown> = {
-  health: (s) => s.health?.serious || s.health?.quarantine, seasons: (s) => s.seasons?.frost || s.seasons?.drought, stage: (s) => s.stage?.on, fair: (s) => s.fair?.on, war: (s) => s.war?.on, rival: (s) => s.rival?.game, thought: (s) => s.thought?.on, winterFun: (s) => s.winterFun?.market, sky: (s) => s.sky?.now, band: (s) => s.band?.now,
+  rebuild: (s) => s.rebuild?.roll || s.rebuild?.big, earth: (s) => s.earth?.big || s.earth?.leak, salvage: (s) => s.salvage?.row, ducks: (s) => s.ducks?.today, survey: (s) => s.survey?.row, openair: (s) => s.openair?.today, shovel: (s) => s.shovel?.hole,
+  scare: (s) => s.scare?.on || s.scare?.as, icecart: (s) => s.icecart?.roll, vet: (s) => s.vet?.swap, sleuth: (s) => s.sleuth?.wrong, ski: (s) => s.ski?.cup !== undefined || s.ski?.slide !== undefined, tubes: (s) => s.tubes?.stuck !== undefined,
+  oven: (s) => s.oven?.on, angling: (s) => s.angling?.on, clocktower: (s) => s.clocktower?.off, palms: (s) => s.palms?.vine || s.palms?.bloom, press: (s) => s.press?.lie, steamer: (s) => s.steamer?.stuck || s.steamer?.moon,
+  cross: (s) => s.cross?.stuck, health: (s) => s.health?.serious || s.health?.quarantine, seasons: (s) => s.seasons?.frost || s.seasons?.drought, stage: (s) => s.stage?.on, fair: (s) => s.fair?.on, war: (s) => s.war?.on, rival: (s) => s.rival?.game, thought: (s) => s.thought?.on, winterFun: (s) => s.winterFun?.market, sky: (s) => s.sky?.now, band: (s) => s.band?.now,
   raising: (s) => s.raising?.on, crew: (s) => s.crew?.now || s.crew?.drill, coach: (s) => s.coach?.town, alchemy: (s) => s.alchemy?.on, forecast: (s) => s.forecast?.bell, theatre: (s) => s.theatre?.on, ball: (s) => s.ball?.match, circus: (s) => s.circus?.x !== undefined, gas: (s) => s.gas?.up, trips: (s) => s.trips?.to || s.trips?.lost, bees: (s) => s.bees?.swarm,
-  nightMarket: (s) => s.nightMarket?.on || s.nightMarket?.tonight, bikes: (s) => s.bikes?.race, zoo: (s) => s.zoo?.out || s.zoo?.feed, power: (s) => s.power?.dark || s.power?.fest, mushrooms: (s) => s.mushrooms?.on || s.mushrooms?.soup, dairy: (s) => s.dairy?.bad, toys: (s) => s.toys?.on, phone: (s) => s.phone?.quiet, film: (s) => s.film?.on || s.film?.shut, tram: (s) => s.tram?.shut, repairs: (s) => s.repairs?.leaks, plots: (s) => s.plots?.fair, flea: (s) => s.flea?.on, barber: (s) => s.barber?.oops, radio: (s) => s.radio?.on || s.radio?.panic, car: (s) => s.car?.path || s.car?.pond, swim: (s) => s.swim?.in, ice: (s) => s.ice?.on, camp: (s) => s.camp?.on, plane: (s) => s.plane?.up || s.plane?.wreck,
+  nightMarket: (s) => s.nightMarket?.on || s.nightMarket?.tonight, bikes: (s) => s.bikes?.race, zoo: (s) => s.zoo?.out || s.zoo?.feed, power: (s) => s.power?.dark || s.power?.fest, mushrooms: (s) => s.mushrooms?.on || s.mushrooms?.soup, dairy: (s) => s.dairy?.bad, toys: (s) => s.toys?.on, phone: (s) => s.phone?.quiet, film: (s) => s.film?.on || s.film?.shut, tram: (s) => s.tram?.shut, repairs: (s) => s.repairs?.leaks, plots: (s) => s.plots?.fair, flea: (s) => s.flea?.on, barber: (s) => s.barber?.oops, radio: (s) => s.radio?.on || s.radio?.panic, car: (s) => s.car?.path || s.car?.pond, swim: (s) => s.swim?.in, ice: (s) => s.ice?.on, camp: (s) => s.camp?.on, plane: (s) => s.plane?.up || s.plane?.wreck, treehouse: (s) => s.treehouse?.now, pumpkins: (s) => s.pumpkins?.out, pastry: (s) => s.pastry?.show, park: (s) => s.park?.music || s.park?.rowing, wheel: (s) => s.wheel?.on || s.wheel?.stuck,
 };
 /** which groups are folded; the browser remembers it */
 const KEEP = "thecity.land"; let shut: Set<string> | undefined;
@@ -166,7 +211,7 @@ const grid = (R: Row[]) => `<div class="dgrid">${R.map(([, k, x]) => `<span clas
 function sections(rows: Row[], st: Stats | undefined): string {
   const F = folded(), of = new Map(GROUPS.flatMap(([g, K]) => K.map((k) => [k, g] as const))), part = (g: keyof typeof T.groups, n: number, body: string) => `<section class="lgroup${g === "today" || g === "next" ? " " + g : ""}"><button class="lhead" data-fold="${g}" aria-expanded="${!F.has(g)}">${esc(T.groups[g])}${n ? ` <span class="dim">${n}</span>` : ""}</button><div${F.has(g) ? " hidden" : ""}>${body}</div></section>`;
   const now = st ? rows.filter(([k]) => NOW[k]?.(st)) : [], next = (open && whole) || (st?.upcoming ?? []), more = st?.upcomingMore ?? 0, names = T as unknown as Record<string, unknown>;
-  return (now.length ? part("today", 0, grid(now)) : "") + (next.length ? part("next", 0, grid(next.map((n): Row => [n.k, String(names[n.k] ?? n.k), n.need.join(" · ")])) + (more ? `<button class="lall" data-all aria-expanded="${open}">${esc(open ? T.nextLess : T.nextAll(more))}</button>` : "")) : "") + GROUPS.map(([g]) => { const R = rows.filter(([k]) => (of.get(k) ?? "people") === g); return R.length ? part(g, R.length, grid(R)) : ""; }).join("");
+  return (now.length ? part("today", 0, grid(now)) : "") + (next.length ? part("next", 0, (st?.wishes ? grid([["wishes", T.wishes, T.wishesLine(st.wishes)]]) : "") + grid(next.map((n): Row => [n.k, String(names[n.k] ?? n.k), n.need.join(" · ")])) + (more ? `<button class="lall" data-all aria-expanded="${open}">${esc(open ? T.nextLess : T.nextAll(more))}</button>` : "")) : "") + GROUPS.map(([g]) => { const R = rows.filter(([k]) => (of.get(k) ?? "people") === g); return R.length ? part(g, R.length, grid(R)) : ""; }).join("");
 }
 
 /** [Photographer] the album, the newest picture first */
@@ -187,43 +232,4 @@ function daughter(v: DaughterView | undefined): string {
 function culture(c: CultureView | undefined): string {
   if (!c || (!c.legends.length && !c.sayings.length)) return "";
   return `<div class="legends"><div class="dd">${T.legends}</div>${c.legends.map((l) => `<p${l.origin ? ` title="${esc(T.origin(l.origin))}"` : ""}>${T.quote[0]}${esc(l.text)}${T.quote[1]} <span class="dim">${esc(T.legendMeta(l))}</span></p>`).join("")}${c.sayings.length ? `<p class="dim">${T.sayings} ${esc(c.sayings.join(" · "))}</p>` : ""}</div>`;
-}
-
-/** small coloured diamonds for discovered places on the minimap */
-export function drawPlaceMarks(x: CanvasRenderingContext2D, sx: number, sy: number, v: LandView | undefined) {
-  if (!v) return;
-  for (const p of v.places) {
-    const cx = (p.x + 0.5) * sx, cy = (p.y + 0.5) * sy, r = 3.2;
-    x.fillStyle = COLOR[p.kind];
-    x.strokeStyle = "rgba(20,20,20,.8)"; x.lineWidth = 1;
-    if (p.hazard) { x.strokeStyle = "#ff5030"; x.lineWidth = 1.8; } // [Finds] dangerous
-    x.beginPath(); x.moveTo(cx, cy - r); x.lineTo(cx + r, cy); x.lineTo(cx, cy + r); x.lineTo(cx - r, cy); x.closePath();
-    x.fill(); x.stroke();
-  }
-}
-
-/** [Villages] names of the hamlets and villages on the minimap */
-export function drawVillages(x: CanvasRenderingContext2D, sx: number, sy: number, vs: VillageOut[] | undefined) {
-  if (!vs?.length) return;
-  x.save(); x.textAlign = "center"; x.lineJoin = "round";
-  for (const h of vs) {
-    x.font = `${h.village ? "bold 10px" : "9px"} sans-serif`;
-    const cx = Math.max(22, Math.min(x.canvas.width - 22, (h.x + 0.5) * sx)), cy = Math.max(10, (h.y + 0.5) * sy - 5);
-    x.strokeStyle = "rgba(20,16,10,.85)"; x.lineWidth = 3; x.strokeText(h.name, cx, cy);
-    x.fillStyle = "#fff2cf"; x.fillText(h.name, cx, cy);
-  }
-  x.restore();
-}
-
-/** [Neighbours] signposts at the edge of the minimap */
-export function drawTowns(x: CanvasRenderingContext2D, ts: TownOut[] | undefined) {
-  if (!ts?.length) return;
-  x.save(); x.font = "9px sans-serif"; x.lineJoin = "round"; x.strokeStyle = "rgba(20,16,10,.85)"; x.lineWidth = 3; x.textBaseline = "middle";
-  const n = { east: 0, west: 0 };
-  for (const t of ts) {
-    const east = t.side === "east", y = x.canvas.height * 0.42 + n[t.side]++ * 13, label = east ? `${t.name} →` : `← ${t.name}`;
-    x.textAlign = east ? "right" : "left"; const cx = east ? x.canvas.width - 4 : 4;
-    x.strokeText(label, cx, y); x.fillStyle = t.stance < -0.4 ? "#ff9a80" : t.pact ? "#b8f0a0" : "#cfe4ff"; x.fillText(label, cx, y);
-  }
-  x.restore();
 }

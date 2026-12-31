@@ -690,6 +690,7 @@ export function natureExtras(map: WorldMap, buildings: Building[]): { items: Nat
   for (const [kx, ky, kw, kh] of map.keep ?? []) for (let y = ky; y < ky + kh; y++) for (let x = kx; x < kx + kw; x++) if (x >= 0 && y >= 0 && x < W && y < H) occ[y * W + x] = 1; // [Beneath] [Saints] [Water works]
   if (map.play) for (let y = map.play.y - 1; y <= map.play.y + 1; y++) for (let x = map.play.x - 3; x <= map.play.x + 3; x++) if (x >= 0 && y >= 0 && x < W && y < H) occ[y * W + x] = 1; // [Leisure] the playground
   for (const k of map.trodden ?? []) if ((k & 3) >= 2 && !occ[k >> 2]) occ[k >> 2] = 3; // [Paths] nothing grows on a clear path
+  for (const [, gx, gy, gw, gh] of [...(map.fences?.gardens ?? []), ...(map.fences?.pastures ?? [])]) for (let y = gy; y < gy + gh; y++) for (let x = gx; x < gx + gw; x++) if (!occ[y * W + x]) occ[y * W + x] = 3; // [Fences]
   const green = (x: number, y: number) => { const t = ter(x, y); return t === "grass" || t === "meadow"; };
   const nearWater = (x: number, y: number, d: number) => { for (let yy = y - d; yy <= y + d; yy++) for (let xx = x - d; xx <= x + d; xx++) if (ter(xx, yy) === "water") return true; return false; };
   const near = (x: number, y: number, t: string) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => ter(x + dx!, y + dy!) === t);
