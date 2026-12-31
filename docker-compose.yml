@@ -103,7 +103,7 @@ services:
       # LLM_REASONING_EFFORT: "none" # Ollama: no hidden "thinking", it would use up the answer
 
       # ---- Option 2: conversations on your own server, only the rare texts from a remote model.
-      # The cheapest way to a paid model: about 20 requests and 35,000 tokens a day. If your own
+      # The cheapest way to a paid model: about 200 requests and 250,000 tokens a day. If your own
       # server or Ollaya fails, its work goes to the paid model: set a spending limit on the key.
       # DIALOG_LLM_URL: "http://host.docker.internal:11434/v1"
       # DIALOG_LLM_MODEL: "gemma4:26b"

@@ -6,7 +6,7 @@ TheCity uses three kinds of AI. Each can be switched off, and rules or sentence 
 |---|---|---|---|
 | **Decisions**: probabilities for a villager's options | `JEV_URL`, `JEV_MODEL`, `JEV_API_KEY` | several a minute | Ollaya on your CPU |
 | **Dialogues**: conversations of two villagers | `DIALOG_LLM_URL`, `DIALOG_LLM_MODEL`, `DIALOG_LLM_API_KEY` | several a minute | templates |
-| **Writing**: newspaper, letters, season report, oracle | `LLM_URL`, `LLM_MODEL`, `LLM_API_KEY` | about one an hour | templates |
+| **Writing**: newspaper, letters, season report, oracle, decision trees | `LLM_URL`, `LLM_MODEL`, `LLM_API_KEY` | about eight an hour | templates |
 
 `docker compose up -d --build` needs no key, no GPU and costs nothing. A language model mainly gives you conversations that fit the two people who have them.
 
@@ -21,6 +21,7 @@ From the request log of one real village with 50 to 70 inhabitants, about 40 hou
 | Letters to the editor | 0.45 | 952 | 82 | 320 |
 | Angel and demon, oracle | below 0.1 | 250 | 65 | 90–260 |
 | Season report | once per season | 5,178 | 77 | 1,100 |
+| Decision trees, three per village day | about 7.5 | 1,136 (one request) | 69 (one request) | 320 |
 
 Half of all minutes with conversations had 5 or fewer, 95 % had 9 or fewer, the busiest had 19.
 
@@ -30,9 +31,11 @@ Half of all minutes with conversations had 5 or fewer, 95 % had 9 or fewer, the 
 |---|---|---|---|
 | Dialogues, as measured | about 7,000 | about 8.0 million | about 1.1 million |
 | Dialogues, highest the program allows (one every 2 s) | 43,200 | about 49 million | about 6.7 million |
-| Writing only | about 20 | about 26,000 | about 6,000 |
+| Writing only | about 200 | about 230,000 | about 18,000 |
 
-**99 % of the tokens are dialogues.** Where they go decides what you pay.
+Decision trees were added later. Their numbers are worked out from the schedule at normal speed and a single request, not measured over days.
+
+**97 % of the tokens are dialogues.** Where they go decides what you pay.
 
 ### What it costs
 
@@ -82,7 +85,7 @@ They are ready to use in [`docker-compose.yml`](../docker-compose.yml): comment 
 |---|---|---|---|
 | **0** (default) | templates | templates | 0 |
 | **1** own server | own server | own server | 0 |
-| **2** mixed | own server | remote | about 20 |
+| **2** mixed | own server | remote | about 200 |
 | **3** remote dialogues | remote | templates | about 7,000 |
 | **4** all remote | remote | remote | about 7,000, plus decisions if Ollaya fails |
 
@@ -101,7 +104,7 @@ Any server with an OpenAI-compatible `/v1/chat/completions`: Ollama (port 11434)
 
 The examples use [OpenRouter](https://openrouter.ai). Any other provider works if its endpoint accepts `max_tokens` and `temperature`, because the program always sends both. Model names differ between providers.
 
-- **Free models are too small for dialogues.** OpenRouter allows models ending in `:free` 20 requests a minute and 50 a day, or 1,000 a day once you have bought $10 of credits ([limits](https://openrouter.ai/pricing), as of December 2026; failed requests count). At 294 requests an hour that lasts about 10 minutes, or 3.5 hours. They are enough for the writing role alone, as in option 2.
+- **Free models are too small for dialogues.** OpenRouter allows models ending in `:free` 20 requests a minute and 50 a day, or 1,000 a day once you have bought $10 of credits ([limits](https://openrouter.ai/pricing), as of December 2026; failed requests count). At 294 requests an hour that lasts about 10 minutes, or 3.5 hours. The writing role alone, as in option 2, needs about 200 a day: more than the 50, well within the 1,000. Beyond the limit the village uses its templates and its own decision trees.
 - **Endpoints that refuse these fields do not work directly.** Anthropic's OpenAI-compatible endpoint, for example, answers a `temperature` below 1 with an error for Claude 4.7 and later. OpenAI's reasoning models want `max_completion_tokens` in place of `max_tokens`.
 - `LLM_REASONING_EFFORT` is sent to both language models. Leave it empty if your provider rejects it.
 - The prompts contain only the village: names, moods, chronicle. Nothing about you or your visitors.
