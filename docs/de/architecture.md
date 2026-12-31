@@ -36,6 +36,8 @@ server/            Simulation und Server (Bun, TypeScript)
   wesen.ts         das höhere Wesen und sein Altar
   reife.ts         die Schwellen: welche Härte ein Dorf schon verkraftet
   ausdehnung.ts, straucher.ts   alles zieht mit, wenn die Karte nach Norden und Westen wächst; Sträucher
+  wueste.ts, rast.ts      Oase, versunkene Stadt, Sandstürme; Karawanserei, Kamele, Fernhandel
+  natur.ts, verbund.ts    Kartenzeichner, Naturschutzgebiet, botanischer Garten; Teehaus, Staffellauf, Regionalexpress
   kueste.ts, gebirge.ts   Ebbe und Flut, Perlen, Wale; Adler, Eishöhle, Aquädukt, Steinschlag
   weite.ts, tiefwald.ts   Windmühle, Wildpferde, Schäferwagen, Grasbrände; Körbe, Sirup, Trüffeln
   wachstum.ts, forst.ts   wachsende Karte, Funde und Gefahren, Kundschafter; lebendiger Wald

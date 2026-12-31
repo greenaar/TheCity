@@ -14,6 +14,8 @@ import { GildenFx } from "./gilden3d.ts"; // [Guilds] watchmen's lanterns, Kolle
 import { EinweihungFx, entwTarget } from "./einweihung3d.ts"; // [Look2] garlands, petals, camera flight to projects
 import { WissenFx } from "./wissen3d.ts"; // [Look2] discovered laws visible in the world
 import { GeldFx } from "./geld3d.ts"; // [Money] decay, endowments, festival decorations, tents of the bondsmen
+import { VerbundFx } from "./verbund3d.ts"; // [Country]
+import { WuesteFx } from "./wueste3d.ts"; // [Desert] [Far trade]
 import { KuesteFx } from "./kueste3d.ts"; // [Coast] [Mountains]
 import { WeiteFx } from "./weite3d.ts"; // [Plains] [Deep forest]
 import { EntwFx } from "./entw3d.ts"; // [Development] stone paths, lanterns, town wall, market stalls, stone bridge, covered wagons
@@ -23,16 +25,16 @@ export interface SceneTime { /** seconds */ now: number; dt: number; /** minutes
 export { entwTarget };
 export class Scenes {
   readonly drama: DramaFx; readonly smithy: SmithyFx; readonly harbour: HafenFx; readonly stage: BuehneFx; readonly werk: WerkFx; readonly lanes: GassenFx;
-  readonly being: WesenFx; readonly guilds: GildenFx; readonly entw: EntwFx; readonly feast: EinweihungFx; readonly laws: WissenFx; readonly money: GeldFx; readonly wide: WeiteFx; readonly shore: KuesteFx;
+  readonly being: WesenFx; readonly guilds: GildenFx; readonly entw: EntwFx; readonly feast: EinweihungFx; readonly laws: WissenFx; readonly money: GeldFx; readonly wide: WeiteFx; readonly shore: KuesteFx; readonly dunes: WuesteFx; readonly nation: VerbundFx;
   constructor(scene: THREE.Scene, h: H, water: H) {
     this.drama = new DramaFx(scene, h); this.smithy = new SmithyFx(scene, h); this.harbour = new HafenFx(scene, h, water); this.stage = new BuehneFx(scene, h); this.werk = new WerkFx(scene, h, water); this.lanes = new GassenFx(scene, h);
-    this.being = new WesenFx(scene, h); this.guilds = new GildenFx(scene, h); this.entw = new EntwFx(scene, h); this.feast = new EinweihungFx(scene, h); this.laws = new WissenFx(scene, h, water); this.money = new GeldFx(scene, h); this.wide = new WeiteFx(scene, h); this.shore = new KuesteFx(scene, h, water);
+    this.being = new WesenFx(scene, h); this.guilds = new GildenFx(scene, h); this.entw = new EntwFx(scene, h); this.feast = new EinweihungFx(scene, h); this.laws = new WissenFx(scene, h, water); this.money = new GeldFx(scene, h); this.wide = new WeiteFx(scene, h); this.shore = new KuesteFx(scene, h, water); this.dunes = new WuesteFx(scene, h); this.nation = new VerbundFx(scene, h);
   }
   update(st: Stats | null | undefined, map: WorldMap | undefined, buildings: Building[], agents: Map<string, AgentView>, plaza: { x: number; z: number }, t: SceneTime) {
     this.drama.update(st?.village, t.now); this.smithy.update(st?.smithy, buildings, t.now, t.dt); this.harbour.update(st?.harbour, map, buildings, t.total, t.clock, t.night); this.stage.update(st?.stage, t.clock, t.dt, t.night);
     this.lanes.update(st, buildings, plaza, t.clock, t.night); this.werk.day = t.day - 1; /* the leaves of the tree house */ this.werk.update(st, map, agents, buildings, plaza, t.minute, t.clock, t.night);
     this.being.update(st?.wesen, buildings, t.now, t.dt, t.night); this.guilds.update(agents, buildings, st?.gilden, t.night, t.now);
     this.entw.update(map, buildings, st?.entw, t.night, t.now, st?.gas?.on ? st.gas.lamps / st.gas.most : 0); // [Gas light]
-    this.feast.update(buildings, st?.entw, t.now); this.laws.update(map, buildings, st?.entw, t.now, st?.economy?.fields); this.money.update(map, buildings, st?.entw, st?.geld, t.night, t.now); this.wide.update(st, map, buildings, agents, t, t.eye); this.shore.update(st, map, agents, t, t.eye);
+    this.feast.update(buildings, st?.entw, t.now); this.laws.update(map, buildings, st?.entw, t.now, st?.economy?.fields); this.money.update(map, buildings, st?.entw, st?.geld, t.night, t.now); this.wide.update(st, map, buildings, agents, t, t.eye); this.shore.update(st, map, agents, t, t.eye); this.dunes.update(st, map, buildings, t, t.eye); this.nation.update(st, map, buildings, agents, plaza, t);
   }
 }

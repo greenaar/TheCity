@@ -49,7 +49,7 @@ Notes written while each part was built: ideas, rules, numbers and what was test
 - [Smithy and production chain](schmiede.md)
 - [Transport, jobs and hearts](transport.md)
 - [Knowledge tree, major projects, town charter](entwicklung.md)
-- [The 107 newer entries of the knowledge tree](laws.md)
+- [The 113 newer entries of the knowledge tree](laws.md)
 - [Knowledge and chronicle](wissen-chronik.md)
 
 **People and society**

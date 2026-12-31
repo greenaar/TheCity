@@ -91,6 +91,8 @@ Ausgelöste Ereignisse kümmern sich nicht um die [Schwellen](gates.md): Sie tre
 | Die Tür von zu Hause | Ein guter Fund | Enten auf Abwegen | Entenrennen |
 | Zwei Karten | Die neue Karte | Das Echo antwortet | Abend unter freiem Himmel |
 | Der falsche Garten | Die große Grabung | Raupenjahr | Beerenjahr |
+| Sandsturm | Versunkene Stadt | Kamele los | Große Karawane |
+| Wilderer | Königin der Nacht | Express steckt fest | Staffellauf |
 | Springflut | Wale | Steinschlag | Adlerjahr |
 | Ein Pferd geht durch | Wilde Herde | Grasbrand | Alles grün |
 | Das Schwein frisst sie | Trüffeljahr | | |

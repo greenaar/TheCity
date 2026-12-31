@@ -112,6 +112,12 @@ The table is written by `tools/laws-table.ts` from the code.
 | **The moon calls the tide** | 3 | Mountain spring water strengthens children | hardships of gate `springtide` −40 %; spring tides are expected | a beach by the sea | `mondflut` |
 | **Rough shells hold pearls** | 3 | Mountain spring water strengthens children | pearls +60 % | pearl divers | `perlmuschel` |
 | **Thaw lets stones fall** | 3 | Oak bark hardens iron | Roads +1 %; hardships of gate `rockfall` −40 % | a rockfall | `steinschlag` |
+| **Pure sand makes clear glass** | 3 | Oak bark hardens iron | Glassworks +15 % | a desert nearby | `wuestenglas` |
+| **The lake in the distance is sky** | 3 | Mountain spring water strengthens children | Roads +1 %; hardships of gate `sandstorm` −30 % | a desert nearby | `luftspiegel` |
+| **The hump is a larder** | 3 | Resting fields bear double | Caravans +5 %; hardships of gate `camels` −30 %; caravans with camels come 15 % sooner | a caravan with camels | `hoecker` |
+| **Many kinds hold each other up** | 3 | Resting fields bear double | Harvest yield +2 %; hardships of gate `poacher` −30 % | a botanical garden | `artenvielfalt` |
+| **Spices keep the meat** | 3 | Oak bark hardens iron | Spoilage of stores −4 % | spices from a caravan | `gewuerz` |
+| **Noon comes later in the west** | 5 | Oil from rapeseed; Paper from rags | Trading prices +2 %; hardships of gate `stuck_train` −30 % | the regional express | `ortszeit` |
 
 ### Superstitions
 

@@ -278,6 +278,14 @@ export const GATES = {
   leak: { day: [200, 720], people: [50, 120], density: [3.3, 4.8], learned: [4, 9] },
   /** [Salvage yard] somebody finds their own front door for sale */
   frontdoor: { day: [360, 1040], people: [72, 150], density: [3.6, 5], learned: [7, 12] },
+  /** [Country] snares in the reserve, a hole in the botanical garden */
+  poacher: { day: [420, 1170], people: [85, 175], density: [3.7, 5.3], learned: [7, 14] },
+  /** [Country] the express stands in the snow */
+  stuck_train: { day: [720, 1620], people: [160, 260], density: [4.4, 6], learned: [12, 20] },
+  /** [Desert] a wall of sand comes over the houses */
+  sandstorm: { day: [390, 1110], people: [70, 155], density: [3.5, 5.1], learned: [6, 13] },
+  /** [Far trade] camels eat the gardens */
+  camels: { day: [450, 1260], people: [90, 180], density: [3.8, 5.4], learned: [8, 15] },
   /** [Coast] the highest tide comes into the gardens */
   springtide: { day: [360, 1080], people: [66, 150], density: [3.5, 5.1], learned: [6, 13] },
   /** [Mountains] stones come down on the road */

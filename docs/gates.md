@@ -176,6 +176,10 @@ Sorted by the day on which a gate can open at the earliest. A year has 360 days.
 | **stuck** | a house on rollers stops in the middle of the street | 330 – 900 | 52 – 124 | 3.4 – 4.8 | 5 – 10 |
 | **frontdoor** | somebody finds their own front door in the salvage yard | 360 – 1040 | 72 – 150 | 3.6 – 5 | 7 – 12 |
 | **caterpillars** | caterpillars eat the bushes bare for a year | 180 – 760 | 44 – 118 | 3.1 – 4.8 | 3 – 11 |
+| **sandstorm** | a wall of sand covers the beds (only with a desert nearby) | 390 – 1110 | 70 – 155 | 3.5 – 5.1 | 6 – 13 |
+| **camels** | the camels of a caravan eat the gardens (only with a caravanserai) | 450 – 1260 | 90 – 180 | 3.8 – 5.4 | 8 – 15 |
+| **poacher** | snares in the nature reserve, or a stolen bed in the botanical garden | 420 – 1170 | 85 – 175 | 3.7 – 5.3 | 7 – 14 |
+| **stuck_train** | the regional express stands overnight in the snow or before a fallen tree (only with the express) | 720 – 1620 | 160 – 260 | 4.4 – 6 | 12 – 20 |
 | **springtide** | the highest tide comes into the gardens (only by the sea) | 360 – 1080 | 66 – 150 | 3.5 – 5.1 | 6 – 13 |
 | **rockfall** | stones block a road beside the rock | 420 – 1200 | 80 – 170 | 3.7 – 5.3 | 7 – 14 |
 | **bolt** | a half-tamed wild horse throws its rider | 240 – 800 | 58 – 128 | 3.4 – 4.9 | 4 – 11 |
