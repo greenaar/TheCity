@@ -1,39 +1,37 @@
-# TheCity — the app plus its decision model (Ollaya). Writing/dialogue LLMs are
-# NOT part of this stack: they run externally (vLLM / llama-server / jeff-serve
-# on the host or another machine). Set their URLs in .env (copy .env.example) to
-# enable; leave a URL empty and that backend stays off — no profiles needed.
+# TheCity: the village plus its decision model, both on the CPU of this machine.
 #
-# Decision model (JEV): Ollaya runs in-stack (Rust + ONNX Runtime, CPU) and serves
-# the wire-identical POST /v1/systemone endpoint. The app talks to it as
-# JEV_URL=http://ollaya:11435, JEV_MODEL=laya:multilingual (German and English villages;
-# laya:en = English only, laya = router pulling both). `ollaya-init` pre-pulls
-# the model once before the app starts, so the first decision never waits on a
-# download. Set JEV_URL explicitly (e.g. an external jeff-serve) or to "" to
-# disable the decision model; the app then falls back to LLM logprobs / rules.
+#   docker compose up -d --build      →  http://localhost:8420
 #
-# Persistence ("database"): the app has no database. Its save game, reports and
-# logs live as files in data/ (world.json, reports/, *.jsonl), so the named
-# volume below is the whole persistence layer. Ollaya weights live in
-# ollaya_data. Keep exactly one replica.
+# It works like this without an account, a key or a GPU. What is on by default:
+#
+#   decisions   Ollaya (JEV-compatible, ONNX Runtime) on the CPU, in this stack
+#   dialogues   sentence templates    ┐ better with a language model: see
+#   newspaper   sentence templates    ┘ "LANGUAGE MODEL OPTIONS" below
+#
+# READ docs/llm-options.md BEFORE YOU USE A PAID MODEL. In short: dialogues make about 300 requests
+# an hour, roughly 8 million input and 1.1 million output tokens a day, and the village keeps living
+# (and asking) while nobody is watching.
+#
+# Ports, keys and passwords go into .env (copy .env.example), never into this file.
+# There is no database: the village is files in the volume thecity-data. Run exactly one replica.
 name: thecity
 
 services:
+  # ---------------------------------------------------------------- decisions, on the CPU
+  # First start: about a minute or more to download the model; needs roughly 2.5 GB of RAM while loaded.
   ollaya:
-    image: ghcr.io/ollaya-dev/ollaya:latest # CPU image (linux/amd64 & arm64)
+    image: ghcr.io/ollaya-dev/ollaya:latest # linux/amd64 and arm64
     restart: unless-stopped
     environment:
       OLLAYA_HOST: 0.0.0.0:11435
       OLLAYA_DEVICE: cpu
-      OLLAYA_KEEP_ALIVE: -1 # Keep Laya loaded in RAM permanently
-      # Optional Bearer token auth; if set, the app must use the same key
-      # (JEV_API_KEY / OLLAYA_API_KEY passthrough below).
-      OLLAYA_API_KEY: "${OLLAYA_API_KEY:-}"
+      OLLAYA_KEEP_ALIVE: -1 # keep the model in RAM
+      OLLAYA_API_KEY: "${OLLAYA_API_KEY:-}" # optional; the app sends the same key
     ports:
-      # Published for debugging / curl /v1/models from the host; the app
-      # reaches Ollaya over the Compose network at http://ollaya:11435.
-      - "${OLLAYA_PORT:-11435}:11435"
+      # Only for curl from this machine. The app uses the Compose network.
+      - "127.0.0.1:${OLLAYA_PORT:-11435}:11435"
     volumes:
-      - ollaya_data:/home/ollaya/.ollaya # Persists ONNX graphs & weights (uid 1000)
+      - ollaya_data:/home/ollaya/.ollaya
     healthcheck:
       test: ["CMD-SHELL", "ollaya list || exit 1"]
       interval: 15s
@@ -41,7 +39,7 @@ services:
       retries: 5
       start_period: 20s
 
-  # One-shot init container to pre-pull Laya before app startup.
+  # Downloads the model once, before the village starts.
   ollaya-init:
     image: ghcr.io/ollaya-dev/ollaya:latest
     depends_on:
@@ -50,12 +48,12 @@ services:
     environment:
       OLLAYA_HOST: http://ollaya:11435
       OLLAYA_API_KEY: "${OLLAYA_API_KEY:-}"
-    # Single source of truth: the model pulled is the model the app uses.
     entrypoint: ["ollaya", "pull", "${OLLAYA_MODEL:-${JEV_MODEL:-laya:multilingual}}"]
     volumes:
       - ollaya_data:/home/ollaya/.ollaya
     restart: "no"
 
+  # ---------------------------------------------------------------- the village
   thecity:
     build: .
     restart: unless-stopped
@@ -63,42 +61,81 @@ services:
       ollaya-init:
         condition: service_completed_successfully
     ports:
-      - "${PORT:-8420}:${PORT:-8420}"
+      # Behind the proxy below set BIND_ADDR=127.0.0.1, so that nobody gets around it.
+      - "${BIND_ADDR:-0.0.0.0}:${PORT:-8420}:${PORT:-8420}"
     environment:
       PORT: "${PORT:-8420}"
-      # Language of a NEW world (en | de). It is fixed when the world is created;
-      # a saved world in the data volume keeps its own language.
-      THECITY_LANG: ${THECITY_LANG:-en}
-      # Master switch: 0 disables all AI even if URLs are set. Empty = URLs decide.
-      THECITY_AI: "${THECITY_AI:-}"
-      # LLM debug: 1 = one line per LLM request (ok/failed, timings, tokens, tok/s);
-      # 2 = also the request and response text. 0/empty = off.
-      LLM_DEBUG: "${LLM_DEBUG:-0}"
-      # Writing model: OpenRouter (OpenAI-compatible, /v1). Needs a Bearer key
-      # (OPENAI_API_KEY / LLM_API_KEY from .env, gitignored). The dash form is
-      # deliberate: unset → OpenRouter default, explicitly empty → disabled.
-      LLM_URL: "${LLM_URL-https://openrouter.ai/api/v1}"
-      LLM_MODEL: "${LLM_MODEL:-google/gemma-4-26b-a4b-it:free}"
-      LLM_API_KEY: "${LLM_API_KEY:-${OPENAI_API_KEY:-}}"
-      # Dialogue model: Qwen4 35B A3B (UD-Q6_K) on the host's Splash server
-      # (http://127.0.0.1:8000 on the host, http://host.docker.internal:8000
-      # from the container — Splash must be restarted with
-      # --allowed-host host.docker.internal to accept container requests).
-      # Unset → Splash default, explicitly empty or "off" → disabled.
-      DIALOG_LLM_URL: "${DIALOG_LLM_URL-http://host.docker.internal:8000/v1}"
-      DIALOG_LLM_MODEL: "${DIALOG_LLM_MODEL:-unsloth/Qwen4-35B-A3B-GGUF:UD-Q6_K}"
-      DIALOG_LLM_API_KEY: "${DIALOG_LLM_API_KEY:-}"
-      # Decision model: Ollaya in-stack by default. The dash form (no colon) is
-      # deliberate: unset → http://ollaya:11435, explicitly empty → disabled,
-      # any other value → that external JEV server. No /v1 suffix.
+      THECITY_LANG: "${THECITY_LANG:-en}" # en | de | pl, only for a NEW world
+      THECITY_AI: "${THECITY_AI:-}" # 0 = no AI at all, whatever is set below
+      LLM_DEBUG: "${LLM_DEBUG:-0}" # 1 = log every request with its tokens, 2 = with full text
+      TRUST_PROXY: "${TRUST_PROXY:-}" # 1 = only behind a proxy (password lockout per visitor)
+
+      # ---- Decisions (JEV): many small questions, so keep them local.
+      # Default: Ollaya above. Another JEV server: set JEV_URL in .env (no /v1 at the end).
+      # CAREFUL: with JEV_URL empty, or while Ollaya is down, decisions go to LLM_URL if one is set.
       JEV_URL: "${JEV_URL-http://ollaya:11435}"
-      JEV_MODEL: "${JEV_MODEL:-${OLLAYA_MODEL:-laya:multilingual}}"
-      # Bearer key for the decision server, if it enforces one. The app sends
-      # it only when non-empty; Ollaya ignores it unless OLLAYA_API_KEY is set.
+      JEV_MODEL: "${JEV_MODEL:-${OLLAYA_MODEL:-laya:multilingual}}" # or laya:en, laya
       JEV_API_KEY: "${JEV_API_KEY:-${OLLAYA_API_KEY:-}}"
+
+      # ================================================================ LANGUAGE MODEL OPTIONS
+      # Two roles, both "OpenAI-compatible" (URL ends in /v1, without /chat/completions):
+      #   DIALOG_LLM_*  conversations     ~300 requests/hour, ~1,130 tokens in + ~155 out each
+      #   LLM_*         newspaper, letters   ~1 request/hour, up to ~1,500 in + ~470 out
+      # If only LLM_URL is set, it writes the conversations too.
+      # Use ONE option: comment out option 0, take the "# " off one other option, then
+      # `docker compose up -d`. (Or leave this file alone and set the same names in .env.)
+
+      # ---- Option 0 (default): no language model, templates only. No tokens, no cost.
+      DIALOG_LLM_URL: "${DIALOG_LLM_URL-}"
+      DIALOG_LLM_MODEL: "${DIALOG_LLM_MODEL:-}"
+      LLM_URL: "${LLM_URL-}"
+      LLM_MODEL: "${LLM_MODEL:-}"
+      LLM_REASONING_EFFORT: "${LLM_REASONING_EFFORT:-}"
+
+      # ---- Option 1: your own model server for everything. No cost per token.
+      # Ollama shown; port 8000 is usual for vLLM, 8080 for llama-server, 1234 for LM Studio.
+      # host.docker.internal is this machine (the server must listen on more than 127.0.0.1);
+      # for another machine write its name or address. Needs answers within 30 s, better 10 s.
+      # DIALOG_LLM_URL: "http://host.docker.internal:11434/v1"
+      # DIALOG_LLM_MODEL: "gemma4:26b"
+      # LLM_URL: "http://host.docker.internal:11434/v1"
+      # LLM_MODEL: "gemma4:26b"
+      # LLM_REASONING_EFFORT: "none" # Ollama: no hidden "thinking", it would use up the answer
+
+      # ---- Option 2: conversations on your own server, only the rare texts from a remote model.
+      # The cheapest way to a paid model: about 20 requests and 35,000 tokens a day. If your own
+      # server or Ollaya fails, its work goes to the paid model: set a spending limit on the key.
+      # DIALOG_LLM_URL: "http://host.docker.internal:11434/v1"
+      # DIALOG_LLM_MODEL: "gemma4:26b"
+      # LLM_URL: "https://openrouter.ai/api/v1"
+      # LLM_MODEL: "google/gemma-4-26b-a4b-it"
+      # LLM_REASONING_EFFORT: "none"
+
+      # ---- Option 3: remote model for conversations only. Newspaper and letters stay templates.
+      # About 7,000 requests, 8 M tokens in and 1.1 M out per day. Decisions can never reach the
+      # paid model here, because they only ever fall back to LLM_URL.
+      # DIALOG_LLM_URL: "https://openrouter.ai/api/v1"
+      # DIALOG_LLM_MODEL: "google/gemma-4-26b-a4b-it"
+      # LLM_URL: ""
+      # LLM_MODEL: ""
+      # LLM_REASONING_EFFORT: "none"
+
+      # ---- Option 4: remote model for everything. As option 3, plus the texts, plus ALL decisions
+      # whenever Ollaya is down. Set a spending limit on the key.
+      # Models ending in ":free" allow 50 requests a day (1,000 after buying $10 of credits):
+      # that is about 10 minutes (3.5 hours) of conversations, then templates.
+      # DIALOG_LLM_URL: "https://openrouter.ai/api/v1"
+      # DIALOG_LLM_MODEL: "google/gemma-4-26b-a4b-it"
+      # LLM_URL: "https://openrouter.ai/api/v1"
+      # LLM_MODEL: "google/gemma-4-26b-a4b-it"
+      # LLM_REASONING_EFFORT: "none"
+
+      # Keys for every option: put them into .env. DIALOG_LLM_API_KEY is separate on purpose.
+      DIALOG_LLM_API_KEY: "${DIALOG_LLM_API_KEY:-}"
+      LLM_API_KEY: "${LLM_API_KEY:-${OPENAI_API_KEY:-}}"
+      # ================================================================
     extra_hosts:
-      # Linux: make host.docker.internal resolvable (no-op on Docker Desktop).
-      - "host.docker.internal:host-gateway"
+      - "host.docker.internal:host-gateway" # needed on Linux
     volumes:
       - thecity-data:/app/data
     healthcheck:
@@ -108,6 +145,31 @@ services:
       retries: 3
       start_period: 10s
 
+  # ---------------------------------------------------------------- OPTIONAL: HTTPS and a login
+  # Caddy in front of the village: gets certificates by itself and asks for a name and password.
+  # Off by default. To use it: take the "# " off this service and off the two volumes at the end,
+  # then fill in the "Reverse proxy" part of .env. Steps: proxy/README.md
+  # caddy:
+  #   image: caddy:2
+  #   restart: unless-stopped
+  #   depends_on:
+  #     - thecity
+  #   ports:
+  #     - "80:80"
+  #     - "443:443"
+  #     - "443:443/udp"
+  #   environment:
+  #     SITE_ADDRESS: "${SITE_ADDRESS:-:80}"
+  #     BASIC_AUTH_USER: "${BASIC_AUTH_USER:?set it in .env}"
+  #     BASIC_AUTH_HASH: "${BASIC_AUTH_HASH:?set it in .env}"
+  #     UPSTREAM_PORT: "${PORT:-8420}"
+  #   volumes:
+  #     - ./proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+  #     - caddy_data:/data
+  #     - caddy_config:/config
+
 volumes:
   thecity-data:
   ollaya_data:
+  # caddy_data: # certificates: keep it
+  # caddy_config:

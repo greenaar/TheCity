@@ -1,0 +1,24 @@
+# Reverse proxy for TheCity. The values come from .env through docker-compose.yml.
+#
+# SITE_ADDRESS decides between HTTP and HTTPS:
+#   village.example.com        HTTPS with a certificate from Let's Encrypt, HTTP is redirected
+#   http://village.lan         plain HTTP: the login can be read by others in the network
+#   :80                        plain HTTP on every name and address (default)
+{$SITE_ADDRESS::80} {
+	# HTTPS for a name that only exists in your own network: Caddy signs the certificate itself,
+	# browsers warn until you trust its root certificate.
+	# tls internal
+
+	# A login for every page, the WebSocket included. Another line = another user.
+	# Without a login: remove the block.
+	basic_auth {
+		{$BASIC_AUTH_USER} {$BASIC_AUTH_HASH}
+	}
+
+	# WebSockets work without further settings. Caddy replaces X-Forwarded-For with the real
+	# visitor, which the village needs for TRUST_PROXY=1.
+	reverse_proxy thecity:{$UPSTREAM_PORT:8420} {
+		# the village has its own password and does not need this one
+		header_up -Authorization
+	}
+}

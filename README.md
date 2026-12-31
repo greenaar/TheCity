@@ -8,6 +8,8 @@
 
 Everything runs locally. No cloud API is needed.
 
+> **This is a fork, and most of its foundation is the work of others.** TheCity was created by [**Anselm68**](https://github.com/Anselm68/TheCity). [**Marx2**](https://github.com/Marx2/TheCity) added Docker Compose with the CPU decision model, the English and Polish versions, romance, saved games and much more. This fork builds on both. See [Credits](#license-and-credits).
+
 > The UI and all in-game texts come in **English** (default), **German** and **Polish**. The language is chosen once when a world is created and cannot be changed afterwards (see [Language](#language)). Code comments, logs and the design notes in `docs/` are English.
 
 ---
@@ -545,7 +547,7 @@ The client (`client/`, Three.js) is bundled and served by the server itself. Jus
 desktop/build.sh win32-x64
 ```
 
-The ready-made `TheCity-win32-x64.zip` is on the forge's releases page (`desktop-v…`); the CI packs it whenever `desktop/` changes on `main`. The command above packs the same into `desktop/dist/` on Linux, macOS or WSL (it needs curl, unzip and zip). Unpack it on Windows and start `TheCity.exe`; at the first start it asks for the address of your server. The program is not signed, so Windows warns once. `F11` is full screen, `Alt` shows the menu with the server address and the graphics card in use. `win32-arm64` and `linux-x64` work the same way.
+This packs `desktop/dist/TheCity-win32-x64.zip` on Linux, macOS or WSL (it needs curl, unzip and zip). Unpack it on Windows and start `TheCity.exe`; at the first start it asks for the address of your server. The program is not signed, so Windows warns once. `F11` is full screen, `Alt` shows the menu with the server address and the graphics card in use. `win32-arm64` and `linux-x64` work the same way.
 
 **Controls**
 
@@ -577,7 +579,7 @@ Requirements:
 - A browser with WebGL2
 
 ```bash
-git clone <this repository> thecity
+git clone https://github.com/greenaar/TheCity.git thecity
 cd thecity
 bun install
 bun run server/main.ts --no-ai
@@ -601,17 +603,22 @@ To keep the server running and restart it after a crash, use `tools/run-server.s
 Requirements: Docker with Compose v2. No Bun or models needed on the host.
 
 ```bash
-git clone <this repository> thecity
+git clone https://github.com/greenaar/TheCity.git thecity
 cd thecity
-cp .env.example .env   # optional: set *_URL to enable external LLMs
-docker compose up --build
+cp .env.example .env && chmod 600 .env   # optional: ports, language, keys
+docker compose up -d --build
 ```
 
-Open **http://localhost:8420** (port from `PORT` in `.env`). The whole state lives in the `thecity-data` volume mounted at `/app/data` — the app has no database, `world.json` and reports are plain files there. The `Dockerfile` copies only `server/`, `client/`, `shared/`; the client is bundled at runtime.
+Open **http://localhost:8420**. This needs no key and no GPU:
 
-The **decision model runs in-stack**: `ollaya` (Rust + ONNX Runtime, CPU) serves Laya behind the wire-identical `POST /v1/systemone` endpoint, and the one-shot `ollaya-init` container pre-pulls the model into the `ollaya_data` volume before the app starts (`thecity` waits for it via `depends_on: service_completed_successfully`). The app is configured with `JEV_URL=http://ollaya:11435` and `JEV_MODEL=laya:multilingual` (100+ languages, for the German village; `laya:en` is English-only, `laya` is a router). Ollaya's published port (`OLLAYA_PORT`, default `11435`) is for debugging from the host; the app uses the Compose network. To use an external decision server instead, set `JEV_URL` in `.env` (e.g. `http://host.docker.internal:8013` for jeff-serve on the host); to turn the decision model off, set `JEV_URL=` explicitly. `OLLAYA_API_KEY` optionally enforces Bearer auth on the ollaya service — the app then presents it via `JEV_API_KEY`/`OLLAYA_API_KEY`.
+- **Decisions** are made by a small model on your CPU. `ollaya` (Rust, ONNX Runtime) serves it inside the stack, and `ollaya-init` downloads it once before the village starts. It needs about 2.5 GB of RAM.
+- **Conversations and the newspaper** use sentence templates until you choose a language model. `docker-compose.yml` holds the options, commented out: your own server, a mix, or a remote provider.
 
-Writing/dialogue LLMs are **not** part of the Compose stack. They run externally, but Compose has defaults for both: the **writing model** via OpenRouter (`LLM_URL=https://openrouter.ai/api/v1`, `LLM_MODEL=google/gemma-4-26b-a4b-it:free`) and **dialogues** via Muse Glimmer 1.5 30B on the host's Splash server (`DIALOG_LLM_URL=http://host.docker.internal:8000/v1` — the host address is `http://127.0.0.1:8000`; restart Splash with `--allowed-host host.docker.internal` for the container to reach it). Set `OPENAI_API_KEY` (or `LLM_API_KEY`) in the gitignored `.env` for OpenRouter — never commit it or paste it into chat. **Unset a URL for the Compose default, set it explicitly empty (or `off` for dialogues) to disable that backend** — no profiles, no `--no-ai` flag needed. With all three empty the village runs on rules and templates. From inside the container, host services are `http://host.docker.internal:<port>/v1` (not `localhost`). `THECITY_AI=0` disables all AI even if URLs are set.
+**Read [docs/llm-options.md](docs/llm-options.md) before you use a paid model.** Conversations alone were measured at about 7,000 requests and 8 million input tokens a day, also while nobody is watching.
+
+**HTTPS and a login:** a commented-out Caddy service with automatic certificates and basic authentication is included, see [proxy/README.md](proxy/README.md).
+
+The whole state lives in the volume `thecity-data` (`/app/data`): there is no database, `world.json` and the reports are plain files. Inside the container, `localhost` is the container itself; servers on your machine are `http://host.docker.internal:<port>/v1`.
 
 God mode in Docker: write the password into the volume (re-read on every request):
 
@@ -659,14 +666,17 @@ Hardware: we develop on an NVIDIA DGX Spark (GB10, 128 GB unified memory), where
 | `--data DIR` | `data/` in the repository | data directory: save game, reports, password |
 | `--lang en\|de\|pl`, `THECITY_LANG` | `en` | language of a **new** world; ignored for an existing save, which keeps its own (see [Language](#language)) |
 | `--no-ai`, `THECITY_AI=0` | AI on | rules and templates only |
+| `BIND_ADDR` | `0.0.0.0` | Docker Compose only: address the port listens on; `127.0.0.1` behind a proxy |
 | `TRUST_PROXY=1` | off | behind a reverse proxy: take the visitor's IP from `X-Forwarded-For` for the password lockout (only if the server is not reachable directly) |
-| `LLM_URL` | `http://localhost:8000/v1` (host); `https://openrouter.ai/api/v1` (Docker Compose, unset) | writing model (OpenAI API); **explicitly empty = off** |
-| `LLM_MODEL` | `gemma-4-26b` (host); `google/gemma-4-26b-a4b-it:free` (Docker Compose) | model name for `LLM_URL` |
-| `LLM_API_KEY`, `OPENAI_API_KEY` | — | Bearer key for the writing model (OpenRouter); `OPENAI_API_KEY` is the fallback. Put it only in the gitignored `.env` |
-| `DIALOG_LLM_URL` | `http://127.0.0.1:8016/v1` (host); `http://host.docker.internal:8000/v1` (Docker Compose, unset) | dialogue model; `off` or explicitly empty disables it |
-| `DIALOG_LLM_MODEL` | `dorf-dialog` (host); `meta-models/Muse-Glimmer-1.5-30B-GGUF:INT4-Q4_K` (Docker Compose) | model name for dialogues |
-| `DIALOG_LLM_API_KEY` | — | Bearer key for the dialogue server, if it enforces one (Splash needs none) |
-| `JEV_URL` | `http://127.0.0.1:8013` (host); `http://ollaya:11435` (Docker Compose, unset) | decision model (`POST /v1/systemone`); explicitly empty = off |
+| `LLM_URL` | `http://localhost:8000/v1` (host); empty (Docker Compose) | writing model (OpenAI API), also dialogues if there is no dialogue model; **explicitly empty = off** |
+| `LLM_MODEL` | `gemma-4-26b` (host); empty (Docker Compose) | model name for `LLM_URL` |
+| `LLM_API_KEY`, `OPENAI_API_KEY` | — | Bearer key for the writing model; `OPENAI_API_KEY` is the fallback. Put it only in the gitignored `.env` |
+| `LLM_REASONING_EFFORT` | empty | sent as `reasoning_effort` to both language models; `none` switches thinking off, e.g. in Ollama |
+| `LLM_DEBUG` | `0` | `1` = one log line per request with its tokens, `2` = with the full text |
+| `DIALOG_LLM_URL` | `http://127.0.0.1:8016/v1` (host); empty (Docker Compose) | dialogue model; `off` or explicitly empty: dialogues go to `LLM_URL` if set, otherwise templates |
+| `DIALOG_LLM_MODEL` | `dorf-dialog` (host); empty (Docker Compose) | model name for dialogues |
+| `DIALOG_LLM_API_KEY` | — | Bearer key for the dialogue server, if it wants one |
+| `JEV_URL` | `http://127.0.0.1:8013` (host); `http://ollaya:11435` (Docker Compose, unset) | decision model (`POST /v1/systemone`); explicitly empty = off, decisions then go to `LLM_URL` if set |
 | `JEV_MODEL` | `Jeff-1.1-Qwen-4B` (host); `laya:multilingual` (Docker Compose) | model name for decisions |
 | `JEV_API_KEY`, `OLLAYA_API_KEY` | — | Bearer key for the decision server, if it enforces one (Ollaya: `OLLAYA_API_KEY` on the server) |
 | `OLLAYA_PORT`, `OLLAYA_MODEL` | `11435`, fallback for `JEV_MODEL` | host port for the Ollaya service; model pulled by `ollaya-init` (same resolved value as `JEV_MODEL`) |
@@ -827,13 +837,25 @@ The full write-up, with numbers, is in `docs/destillation.md`.
 
 ## Security notes
 
-- The server is meant for a **trusted home network**. It speaks plain HTTP and WebSocket (`ws://`), so the god-mode password can be sniffed on the network. Put HTTPS in front (e.g. a reverse proxy) before exposing it to the internet.
+- The server is meant for a **trusted home network**. It speaks plain HTTP and WebSocket (`ws://`), so the god-mode password can be sniffed on the network. Put HTTPS in front before exposing it to the internet; [proxy/](proxy/README.md) has a ready example with a login.
 - The password is compared as a SHA-256 hash in constant time. After repeated failures the IP address is locked out with increasing delays. Input is length-limited and never executed, logged or passed to a model.
 - Model servers should listen on `127.0.0.1` only; the scripts in `ai/` do that.
 
 ---
 
 ## License and credits
+
+### Where this comes from
+
+| Project | By | What it contributed |
+|---|---|---|
+| [Anselm68/TheCity](https://github.com/Anselm68/TheCity) | **Anselm68** | **The original.** The idea, the simulation, the villagers and their decisions, guilds, council, chronicle and newspaper, the 3D client, the textures, the distilled dialogue model and the design notes in `docs/` |
+| [Marx2/TheCity](https://github.com/Marx2/TheCity) | **Marx2** (Marx) | Docker Compose with the CPU decision model (Ollaya), support for remote language models, the multilingual village with English and Polish, romance and affairs, saved games and the game menu, the language model statistics and more speed steps |
+| [greenaar/TheCity](https://github.com/greenaar/TheCity) | this fork | Everything in the [changelog](CHANGELOG.md): the growing map, neighbour towns, hardships and their gates, the many expansions |
+
+Their commits are part of this repository's history, under their names. Thank you both: without you there would be no village. If you like the game, give the originals a star too. Problems with this fork belong here, not with them.
+
+### License
 
 The code is released under the **MIT License**, see `LICENSE`. Fonts, textures and third-party models keep their own licenses:
 

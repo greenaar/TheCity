@@ -1,8 +1,7 @@
 # Changelog
 
-What changed in this fork of TheCity, newest first. Every change that players, operators or developers can notice
-gets an entry **in the same commit**; work that is not live yet stands under "Unreleased" and gets its date and
-revision when it is deployed. Details of the mechanics are in [docs/](docs/).
+What changed in this fork of TheCity, newest first. It builds on [Anselm68/TheCity](https://github.com/Anselm68/TheCity) (the original) and [Marx2/TheCity](https://github.com/Marx2/TheCity). Details of the mechanics are in
+[docs/](docs/).
 
 ## Unreleased
 

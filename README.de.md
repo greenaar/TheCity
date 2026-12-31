@@ -8,6 +8,8 @@
 
 Alles läuft lokal, eine Cloud-API ist nicht nötig.
 
+> **Dies ist ein Fork, und sein Fundament stammt größtenteils von anderen.** TheCity wurde von [**Anselm68**](https://github.com/Anselm68/TheCity) geschaffen. [**Marx2**](https://github.com/Marx2/TheCity) hat Docker Compose mit dem Entscheidungsmodell auf der CPU, die englische und polnische Fassung, Romanzen, Spielstände und vieles mehr ergänzt. Dieser Fork baut auf beiden auf. Siehe [Danksagungen](#lizenz-und-danksagungen).
+
 > Oberfläche und Texte im Spiel gibt es auf **Englisch** (Standard) und **Deutsch**. Die Sprache wird einmal beim Anlegen einer Welt gewählt und lässt sich danach nicht mehr ändern (siehe [Sprache](#sprache)). Code-Kommentare, Logs und die Entwurfsnotizen in `docs/` sind englisch.
 
 ---
@@ -542,7 +544,7 @@ In `desktop/` liegt ein kleines Programm, das dasselbe Spiel in einem eigenen Fe
 desktop/build.sh win32-x64
 ```
 
-Die fertige `TheCity-win32-x64.zip` liegt auf der Release-Seite der Forge (`desktop-v…`); die CI packt sie, sobald sich `desktop/` auf `main` ändert. Der Befehl oben packt dasselbe nach `desktop/dist/`, unter Linux, macOS oder WSL (nötig sind curl, unzip und zip). Unter Windows entpacken und `TheCity.exe` starten; beim ersten Start fragt es nach der Adresse des Servers. Das Programm ist nicht signiert, Windows warnt deshalb einmal. `F11` ist Vollbild, `Alt` zeigt das Menü mit Serveradresse und benutzter Grafikkarte. `win32-arm64` und `linux-x64` gehen genauso.
+Das packt `desktop/dist/TheCity-win32-x64.zip`, unter Linux, macOS oder WSL (nötig sind curl, unzip und zip). Unter Windows entpacken und `TheCity.exe` starten; beim ersten Start fragt es nach der Adresse des Servers. Das Programm ist nicht signiert, Windows warnt deshalb einmal. `F11` ist Vollbild, `Alt` zeigt das Menü mit Serveradresse und benutzter Grafikkarte. `win32-arm64` und `linux-x64` gehen genauso.
 
 **Bedienung**
 
@@ -574,7 +576,7 @@ Voraussetzungen:
 - Ein Browser mit WebGL2
 
 ```bash
-git clone <dieses Repository> thecity
+git clone https://github.com/greenaar/TheCity.git thecity
 cd thecity
 bun install
 bun run server/main.ts --no-ai
@@ -592,6 +594,22 @@ chmod 600 data/god-password.txt
 Der Browser fragt beim ersten Öffnen des Gott-Modus danach.
 
 Für den Dauerbetrieb startet `tools/run-server.sh` den Server nach einem Absturz neu. `tools/start-tmux.sh` startet ihn in einer tmux-Sitzung, zum Beispiel per `@reboot` aus cron.
+
+---
+
+## Docker Compose
+
+```bash
+git clone https://github.com/greenaar/TheCity.git thecity
+cd thecity
+THECITY_LANG=de docker compose up -d --build
+```
+
+Danach **http://localhost:8420** öffnen. Es braucht weder Schlüssel noch Grafikkarte: Ein kleines Modell auf der CPU trifft die Entscheidungen (etwa 2,5 GB Arbeitsspeicher), Gespräche und Zeitung kommen aus Satzvorlagen. Sprachmodelle stehen auskommentiert in `docker-compose.yml`.
+
+**Vor einem kostenpflichtigen Modell bitte [docs/llm-options.md](docs/llm-options.md) lesen** (englisch). Allein die Gespräche brauchten gemessen etwa 7.000 Anfragen und 8 Millionen Eingabe-Token am Tag, auch wenn niemand zusieht.
+
+HTTPS und Anmeldung: Ein Caddy-Dienst ist auskommentiert dabei, siehe [proxy/README.md](proxy/README.md) (englisch).
 
 ---
 
@@ -780,6 +798,18 @@ Die ausführliche Beschreibung mit allen Zahlen steht in `docs/destillation.md`.
 ---
 
 ## Lizenz und Danksagungen
+
+### Woher das Spiel kommt
+
+| Projekt | Von | Beitrag |
+|---|---|---|
+| [Anselm68/TheCity](https://github.com/Anselm68/TheCity) | **Anselm68** | **Das Original.** Idee, Simulation, Bewohner und ihre Entscheidungen, Gilden, Rat, Chronik und Zeitung, der 3D-Client, die Texturen, das destillierte Dialogmodell und die Entwurfsnotizen in `docs/` |
+| [Marx2/TheCity](https://github.com/Marx2/TheCity) | **Marx2** (Marx) | Docker Compose mit dem Entscheidungsmodell auf der CPU (Ollaya), entfernte Sprachmodelle, das mehrsprachige Dorf mit Englisch und Polnisch, Romanzen und Affären, Spielstände und Spielmenü, Statistik der Sprachmodelle, weitere Geschwindigkeiten |
+| [greenaar/TheCity](https://github.com/greenaar/TheCity) | dieser Fork | Alles im [Changelog](CHANGELOG.md): wachsende Karte, Nachbarstädte, Härten mit ihren Schwellen und die vielen Erweiterungen |
+
+Ihre Commits stehen unter ihrem Namen in der Geschichte dieses Repositorys. Danke euch beiden: Ohne euch gäbe es kein Dorf. Probleme mit diesem Fork bitte hier melden, nicht dort.
+
+### Lizenz
 
 Der Code steht unter der **MIT-Lizenz**, siehe `LICENSE`. Schriften, Texturen und fremde Modelle behalten ihre eigenen Lizenzen:
 
