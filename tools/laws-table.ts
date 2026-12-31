@@ -4,7 +4,7 @@ import "../server/config.ts";
 import { MORE, whenName } from "../server/gesetze.ts"; import { HYP } from "../server/knowledge.ts"; import { T } from "../server/text/wissensbaum.ts";
 /** what a law does beyond the levers; the place in the code is in brackets */
 const EXTRA: Record<string, string> = {
-  mondflut: "spring tides are expected", perlmuschel: "pearls +60 %",
+  hoecker: "caravans with camels come 15 % sooner", mondflut: "spring tides are expected", perlmuschel: "pearls +60 %",
   beerenkunde: "berries, herbs, leaves and rods +30 %", rueckschnitt: "bushes bear twice", ahornsaft: "maple sap +100 %",
   spaten: "small mounds; with clay, ponds (erdbau.ts)", abbau: "empty houses are taken apart, twice as many boards are kept; buildings can move (umbau.ts)", lehmdicht: "garden ponds, with the spade large ones (erdbau.ts)", pflockschnur: "level plots, straighter lanes (erdbau.ts, umbau.ts)", flechtufer: "banks that hold (erdbau.ts)",
   rollenhebel: "a whole house rolls to a new plot (umbau.ts)", fangdamm: "the river can be made wider or narrower (erdbau.ts)", stadtplan: "large buildings replace small ones, streets get a new line (umbau.ts)", stuetzmauer: "hills can be flattened or raised (erdbau.ts)", dampfbaggern: "the steam shovel (bagger.ts)",

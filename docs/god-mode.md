@@ -91,6 +91,8 @@ Events you trigger ignore the [gates](gates.md): they strike on the first day an
 | The door from home | A good find | Ducks off course | Duck race |
 | Two maps | The new map | The echo answers | Evening in the open air |
 | The wrong garden | The big dig | Caterpillar year | Berry year |
+| Sandstorm | Buried city | Camels loose | Great caravan |
+| Poachers | Queen of the night | Express stuck | Relay race |
 | Spring tide | Whales | Rockfall | Eagle year |
 | A horse bolts | Wild herd | Grass fire | Green flush |
 | The pig eats it | Truffle year | | |

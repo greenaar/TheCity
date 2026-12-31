@@ -3,6 +3,24 @@
 What changed in this fork of TheCity, newest first. It builds on [Anselm68/TheCity](https://github.com/Anselm68/TheCity) (the original) and [Marx2/TheCity](https://github.com/Marx2/TheCity). Details of the mechanics are in
 [docs/](docs/).
 
+## 2026-12-31 – maps, nature reserve, tea house and regional express
+
+### Added
+- **A map of everything:** a map-maker draws one sheet for every landscape and every neighbour town. The sheets hang on a board by the square.
+- **Nature reserve:** the council may leave one beautiful place alone. No tree is felled there, and people walk its path and count birds from a hide.
+- **Botanical garden:** a bed for every landscape, planted with what people bring home. Once a year the queen of the night opens and everybody comes with lanterns.
+- **Tea house:** tea and spices from the caravans; when the tea is gone there are nettles.
+- **Relay race:** every summer four runners carry a baton around the village against the neighbour towns.
+- **Regional express:** a red train to the neighbour towns, there and back in a day.
+- Three more laws: "Many kinds hold each other up", "Spices keep the meat" and "Noon comes later in the west"; the tree now has 211. Gates "poacher" and "stuck_train"; the council votes on a watch and on a plough. God mode: "Poachers", "Queen of the night", "Express stuck", "Relay race".
+
+## 2026-12-31 – desert, caravanserai and far trade
+
+### Added
+- **Caravanserai:** a new council project, wherever the village lies. Camels bring dates, salt, silk, spices, carpets and glass beads, and in the evening there are stories by the fire. The caravan takes our glass, cloth or pottery along and brings the money next time. Now and then a camel unties itself and the gardens are eaten.
+- **In the desert:** an oasis with date palms, a buried city that people dig out find by find, and nights under the stars. Later in the game sandstorms can come. Villages elsewhere get all this when the map has grown into a desert.
+- Three more laws: "Pure sand makes clear glass", "The lake in the distance is sky" and "The hump is a larder"; the tree now has 208. Gates "sandstorm" and "camels"; the council votes on a hedge and on a gate for the yard. God mode: "Sandstorm", "Buried city", "Camels loose", "Great caravan".
+
 ## 2026-12-31 – open land, decision trees, plains to mountains
 
 ### Added

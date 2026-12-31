@@ -1101,3 +1101,66 @@ Check: `tools/coast-check.ts`.
 ![Mountain tops with snow in summer](images/snowy-tops.jpg)
 
 Check: `tools/mountains-check.ts`.
+
+## 175. Desert: oasis, buried city and sandstorms (`server/wueste.ts`)
+
+`sim.wueste`, client `client/three/wueste3d.ts` (`WuesteFx`), numbers in `WUESTE`, texts in `server/text/wueste.ts`. Everything needs 40 known tiles of open sand in the landscape "desert" within 75 tiles of the square; the list is worked out once a day.
+
+- **Oasis** (30 people): at least 7 tiles from every house. From day 215 to 262 the palms carry 60 portions of dates, stored as `obst`.
+- **Buried city** (60 people): six finds of 900 minutes of work each. Every find brings 28 coins and lets more of the walls rise; the finished street makes the village better known (`zuzug` ×1.05).
+- **Camp under the stars** (40 people, day 70 to 262): about one evening in three; those who lie there grow closer to each other.
+- **Sandstorm** (gate `sandstorm`): 3 to 7 hours in which nobody goes out there. Ten days of sand on the beds (`feld` ×0.95), and half of the unfinished digging is covered again. The hedge (`wueste_hecke`) makes storms four times rarer and shorter.
+- **Laws:** `wuestenglas` (`glas` ×1.15) and `luftspiegel`, which softens the gate. Desert villages never run out of sand for the glassworks.
+
+![An oasis with date palms](images/oasis.jpg)
+
+![A buried city, dug out](images/buried-city.jpg)
+
+Check: `tools/desert-check.ts`.
+
+## 176. Far trade: the caravanserai (`server/rast.ts`)
+
+`sim.rast`, numbers in `RAST`, texts in `server/text/rast.ts`, also drawn by `WuesteFx`. Works in every landscape.
+
+- **Project `karawanserei`** (90 people, 3 × 2 tiles, at the edge). `handel` ×1.02, ×1.06 while a caravan rests.
+- **Caravans:** 4 to 7 camels for 3 to 5 days, then a break of 18 to 28 days. By day people buy (3 coins, once per caravan), from half past five they sit by the fire and hear the tale of this caravan.
+- **Far trade:** on leaving, the caravan takes up to 12 pieces of whatever the village has most of: glass (5 coins each), cloth (4) or pottery (3). At least 6 always stay. The money comes with the next caravan.
+- **Loose camels** (gate `camels`): 12 % of the vegetables; the caravan pays for a small part. The gate of the yard (`rast_tor`) prevents nine in ten. Law `hoecker` softens the gate and shortens the break by 15 %.
+
+![Camels rest in front of the caravanserai](images/caravanserai.jpg)
+
+Check: `tools/caravan-check.ts`.
+
+## 177. Nature: map-maker, reserve and botanical garden (`server/natur.ts`)
+
+`sim.natur`, client `client/three/verbund3d.ts` (`VerbundFx`), numbers in `NATUR`, texts in `server/text/natur.ts`.
+
+- **Map-maker** (70 people, a third of the map explored): one sheet for every landscape of which 30 tiles are known, and one for every neighbour town; 420 minutes of drawing each. The sheets hang on a board beside the square. `erkunden` +1 % per sheet (at most 8), `handel` +0.5 % (at most 4).
+- **Nature reserve** (vote `natur_park`, from 80 people; asked again after 180 days): a circle of 5 tiles, at least 10 from every house, chosen for trees, water and meadows. `forst.fell` skips trees inside. `gesund` ×0.98, `jagd` ×1.03.
+- **Project `botanik`** (100 people, 3 × 2 tiles, at the edge): one bed per known landscape, 160 minutes of searching each. `sammeln` +1 % per bed, `forschung` ×1.03 from four beds. On day 150 the queen of the night opens from half past seven in the evening.
+- **Poachers** (gate `poacher`): anger, and one time in two a bed is dug up and has to be found again. The watch (`natur_wacht`, 45 coins) keeps most of them away.
+- **Law:** `artenvielfalt` (`feld` ×1.02), which softens the gate.
+
+![The country, sheet by sheet](images/country-map.jpg)
+
+![The nature reserve with its hide](images/nature-reserve.jpg)
+
+![The botanical garden](images/botanical-garden.jpg)
+
+Check: `tools/nature-check.ts`.
+
+## 178. One country: tea house, relay race and regional express (`server/verbund.ts`)
+
+`sim.verbund`, numbers in `VERBUND`, texts in `server/text/verbund.ts`, also drawn by `VerbundFx`; the train itself runs in `werk3d.ts`.
+
+- **Project `teehaus`** (95 people, after `karawanserei`, 2 × 2 tiles, by the square): every caravan brings 90 cups of tea, a great one twice as many. A cup costs 2 coins. Without tea there are nettles, and less joy. `verderb` ×0.98 and `laune` ×1.01 while there is tea.
+- **Relay race** (70 people, two neighbour towns): once a year between day 100 and 125. Four runners between 15 and 45 stand at four posts on the road, the start is at two o'clock, the finish is the square. If a runner is held up for 70 minutes, the next one starts anyway. All towns like each other a little better afterwards.
+- **Project `express`** (170 people, after `bahnhof`, no building): every day to another neighbour town, 2 to 6 travellers and up to 4 guests. `handel` ×1.05, `zuzug` ×1.04. On the rails every second train is the red one.
+- **Stuck train** (gate `stuck_train`): one night, twice as likely in winter. With the plough (`express_pflug`, 60 coins) it is five times less likely on any day.
+- **Laws:** `gewuerz` (`verderb` ×0.96) and `ortszeit` (`handel` ×1.02), which softens the gate.
+
+![The regional express leaves the station](images/regional-express.jpg)
+
+![The tea house](images/tea-house.jpg)
+
+Check: `tools/country-check.ts`.

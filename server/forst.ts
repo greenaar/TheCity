@@ -87,7 +87,7 @@ export class Forst {
       const h = this.hut; if (!h) return;
       let best: Prop | undefined, bd = Infinity;
       for (const p of this.woods()) {
-        if (!isTree(p) || (p.g ?? 1) < 0.8) continue;
+        if (!isTree(p) || (p.g ?? 1) < 0.8 || this.s.natur.inside(p.x, p.y)) continue; // [Country] not in the nature reserve
         const d = Math.min(Math.hypot(p.x - a.x, p.y - a.y), 8 + Math.hypot(p.x - h.x, p.y - h.y));
         if (d < bd) { bd = d; best = p; }
       }

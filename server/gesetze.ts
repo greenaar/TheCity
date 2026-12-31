@@ -18,7 +18,7 @@ export const WHEN = {
   hermit: (s: Sim) => !!s.eremit.id, hut: (s: Sim) => done(s, "berghuette"), solved: (s: Sim) => s.raetsel.solved.length > 0, coffee: (s: Sim) => done(s, "kaffeehaus"), cup: (s: Sim) => s.kaffee.champions.length > 0,
   press: (s: Sim) => done(s, "kelterei"), post: (s: Sim) => done(s, "posthaus"), spring: (s: Sim) => !!s.therme.spring, pond: (s: Sim) => done(s, "fischteich"), dig: (s: Sim) => !!s.grabung.site, harbour: (s: Sim) => done(s, "hafen"),
   museum: (s: Sim) => done(s, "museum"), mine: (s: Sim) => (s.entw.built["tiefschacht"] ?? 0) > 0, show: (s: Sim) => s.garten.shows > 0, comet: (s: Sim) => (s.himmel.seen.comet ?? 0) > 0, bank: (s: Sim) => done(s, "bankhaus"), doctor: (s: Sim) => !!s.heiler.doctor,
-  workshop: (s: Sim) => done(s, "erfinderhaus"), bushes: (s: Sim) => s.strauch.known(), /** [Coast] */ shore: (s: Sim) => s.kueste.here(), pearls: (s: Sim) => s.kueste.dives > 0, /** [Mountains] */ rockfall: (s: Sim) => s.gebirge.falls > 0, /** [Plains] */ grassfire: (s: Sim) => s.weite.fires > 0, /** [Deep forest] */ syrup: (s: Sim) => s.tiefwald.all > 0,
+  workshop: (s: Sim) => done(s, "erfinderhaus"), bushes: (s: Sim) => s.strauch.known(), /** [Country] */ beds: (s: Sim) => s.natur.beds.length > 1, spices: (s: Sim) => s.verbund.drunk > 0, express: (s: Sim) => s.verbund.runs(), /** [Desert] */ desert: (s: Sim) => s.wueste.here(), /** [Far trade] */ camels: (s: Sim) => s.rast.came > 0, /** [Coast] */ shore: (s: Sim) => s.kueste.here(), pearls: (s: Sim) => s.kueste.dives > 0, /** [Mountains] */ rockfall: (s: Sim) => s.gebirge.falls > 0, /** [Plains] */ grassfire: (s: Sim) => s.weite.fires > 0, /** [Deep forest] */ syrup: (s: Sim) => s.tiefwald.all > 0,
   /** the new expansions */ academy: (s: Sim) => done(s, "akademie"), weather: (s: Sim) => done(s, "wetterwarte"), coach: (s: Sim) => done(s, "kutschstation"), alchemy: (s: Sim) => done(s, "alchemie"), studio: (s: Sim) => done(s, "malstube"), engine: (s: Sim) => done(s, "maschinenhaus"),
 };
 const W = (w: string) => w.split(" ") as Hyp["where"], words = (id: string) => { const [text, short, clause, anlass, test, last] = T.law[id]!; return { text, short, clause, anlass, test, last }; };
@@ -141,6 +141,9 @@ export const MORE: TreeHyp[] = [
   N("ahornsaft", 3, 320, "quellwasser", "forest", {}, { when: "syrup" }), // [Deep forest]
   N("mondflut", 3, 380, "quellwasser", "river", {}, { when: "shore", soft: { springtide: 0.6 } }), N("perlmuschel", 3, 340, "quellwasser", "river", {}, { when: "pearls" }), // [Coast]
   N("steinschlag", 3, 360, "eichenrinde", "hills", { weg: 1.01 }, { when: "rockfall", soft: { rockfall: 0.6 } }), // [Mountains]
+  N("wuestenglas", 3, 360, "eichenrinde", "hills", { glas: 1.15 }, { when: "desert" }), N("luftspiegel", 3, 340, "quellwasser", "hills", { weg: 1.01 }, { when: "desert", soft: { sandstorm: 0.7 } }), // [Desert]
+  N("hoecker", 3, 360, "brache", "field", { karawane: 1.05 }, { when: "camels", soft: { camels: 0.7 } }), // [Far trade]
+  N("artenvielfalt", 3, 360, "brache", "meadow forest", { feld: 1.02 }, { when: "beds", soft: { poacher: 0.7 } }), N("gewuerz", 3, 340, "eichenrinde", "home", { verderb: 0.96 }, { when: "spices" }), N("ortszeit", 5, 420, "oelpresse papier", "home hills", { handel: 1.02 }, { when: "express", soft: { stuck_train: 0.7 } }), // [Country]
 ];
 /** what a condition is called in the tree */
 export const whenName = (c: Cond): string => T.when[c]!;

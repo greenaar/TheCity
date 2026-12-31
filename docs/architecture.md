@@ -27,7 +27,7 @@ server/            simulation and server (Bun, TypeScript)
   land.ts          fields, clearing, expansion
   knowledge.ts     invented natural laws, experiments, sceptics vs. tradition
   wissensbaum.ts   tech tree, eras and council projects (data and tuning)
-  gesetze.ts       the 107 newer entries of the tree, with what each one also needs
+  gesetze.ts       the 113 newer entries of the tree, with what each one also needs
   entwicklung.ts   projects, apprentices, visitors, trade, tax, town rights
   geld.ts          upkeep, liege lord, festivals, consumables
   life.ts          life goals, marriage, children, moving, envy
@@ -37,6 +37,8 @@ server/            simulation and server (Bun, TypeScript)
   wesen.ts         the higher being and its altar
   reife.ts         the gates: which hardship a village can already bear
   ausdehnung.ts, straucher.ts   everything moves when the map grows north and west; bushes
+  wueste.ts, rast.ts      oasis, buried city, sandstorms; caravanserai, camels, far trade
+  natur.ts, verbund.ts    map-maker, nature reserve, botanical garden; tea house, relay race, regional express
   kueste.ts, gebirge.ts   tides, pearls, whales; eagles, ice cave, aqueduct, falling rocks
   weite.ts, tiefwald.ts   windmill, wild horses, shepherd's wagon, grass fires; baskets, syrup, truffles
   wachstum.ts, forst.ts   growing map, finds and dangers, explorers; living forest
