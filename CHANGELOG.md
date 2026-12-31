@@ -6,6 +6,22 @@ revision when it is deployed. Details of the mechanics are in [docs/](docs/).
 
 ## Unreleased
 
+### Fixed (desktop client 1.2.0, a new download)
+- **God mode and speed can be unlocked in the desktop client.** The question for the password never appeared there, on any system. It now has a small window of its own.
+- **Servers with a login can be reached**, for example behind the proxy with name and password. Before, the client claimed that nobody answers.
+- Reloading twice in quick succession no longer leads to the address page. When the server sends you on to another address, for example from `http` to `https`, the game no longer opens in the browser after a change of graphics.
+- The window no longer opens outside of every screen when a monitor is gone, and a broken settings file no longer prevents the start.
+- On macOS, copying and pasting works, also for the server address.
+- A server chosen in the window counts more than `THECITY_URL`.
+
+### Added (desktop client 1.2.0)
+- Larger and smaller with `Ctrl` `+` and `Ctrl` `-`; the client remembers this and a maximised window.
+- If the server is not running, the client keeps trying and enters the village by itself.
+- The village's own icon on all systems, and its name in the properties of the Windows program. The macOS packages contain the licences of Electron and Chromium.
+- CI starts the packed Linux client and uses it (`desktop/check.sh`), before anything is packed or published.
+
+## 2026-12-31 – movable town and changing land, moving day to steam shovel
+
 ### Added
 - **Buildings can be moved.** Empty houses are taken apart and their boards used again. By vote of the council a building moves to a better place, a large one takes the place of small houses, or a street gets a new line. The new place is finished before the old one closes, nobody loses a home without a new one and some money, and those concerned vote accordingly. Graves, church and shrines stay.
 - **The land can be shaped.** People dig garden ponds, pile up mounds, level plots and weave banks themselves. By vote the village digs a pond, makes the river wider or narrower, and flattens or raises a hill, step by step, with a crew you can watch. Earth is counted: a hill needs what a pond has left over. A wider river floods less often.

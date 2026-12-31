@@ -16,11 +16,26 @@ The ready-made zips are on the releases page of the repository (`desktop-v…`).
 
 ## Keys and menu
 
-`F11` toggles full screen; the application menu has the server address and the graphics card in use (on macOS the menu is in the menu bar, and F11 may need `Fn`).
+| Key | What it does |
+|---|---|
+| `Alt` | shows the menu: server address, size, graphics card in use (on macOS it is in the menu bar) |
+| `F11` | full screen (on macOS perhaps with `Fn`) |
+| `Ctrl` `+`, `Ctrl` `-`, `Ctrl` `0` | larger, smaller, normal size (`Cmd` on macOS) |
+| `Ctrl` `R` | reload (`Cmd` on macOS) |
+
+The client remembers the server, the size and the window, maximised or not.
+
+## Good to know
+
+- **Password for god mode and speed:** the client asks for it in a small window, like the browser does.
+- **Server with a login:** if a proxy in front of the game asks for a name and password, the client asks you for them, once after every start.
+- **Server not running:** the client keeps trying by itself and enters the village as soon as somebody answers.
+- **Certificate you made yourself:** your computer has to trust it first, otherwise the client says that nobody vouches for it.
+- **Another server for one start:** set the variable `THECITY_URL`. What you then choose in the window counts more.
 
 ## Building it yourself
 
-This packs the same zips into `desktop/dist/`, on Linux, macOS or WSL. It needs curl, unzip, zip and either sha256sum or shasum.
+This packs the same zips into `desktop/dist/`, on Linux, macOS or WSL. It needs curl, unzip, zip and either sha256sum or shasum; for Windows also Node or Bun, which put our icon and name into the program.
 
 ```bash
 desktop/build.sh win32-x64       # Windows x64 (win32-arm64 also works)
@@ -29,4 +44,6 @@ desktop/build.sh darwin-arm64    # macOS, Apple Silicon
 desktop/build.sh darwin-x64      # macOS, Intel
 ```
 
-CI packs `win32-x64`, `linux-x64`, `darwin-x64` and `darwin-arm64` whenever `desktop/` changes on `main`.
+CI packs `win32-x64`, `linux-x64`, `darwin-x64` and `darwin-arm64` whenever `desktop/` changes; on `main` they become a release.
+
+`desktop/check.sh desktop/dist/TheCity-linux-x64.zip` starts the packed Linux client on an invisible screen and uses it: password, login, reloading, window. It needs xvfb and, for the maximised window, openbox. CI does the same before it packs anything.
