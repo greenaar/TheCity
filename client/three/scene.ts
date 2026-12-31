@@ -193,13 +193,54 @@ export class World3D {
     } catch (e) { console.error("createProps failed", e); }
     try { this.detail = createVillageDetail(map, buildings, t); this.worldGroup.add(this.detail.root); } catch (e) { console.error("createVillageDetail failed", e); } // [Visuals]
     if (quality !== "niedrig") try {
-      this.grass = new Grass(t.grassInputs, [...buildings, ...(map.keep ?? []).map(([x, y, w, h]) => ({ x, y, w, h }))]);
-      const pond = this.detail?.stats().info.pond as { x: number; z: number; r: number } | null | undefined;
-      if (pond) this.grass.exclude(pond.x, pond.z, pond.r + 0.45);
-      for (const b of (this.detail?.stats().info.beds ?? []) as { x: number; z: number; w: number; d: number; rot: number }[]) this.grass.excludeRect(b.x, b.z, b.w, b.d, b.rot);
+      this.grass = this.makeGrass(map, buildings, t);
       this.worldGroup.add(this.grass.mesh);
     } catch (e) { console.error("grass failed", e); }
     this.applySeason(season, 1);
+  }
+
+  // [Small updates] one step per picture, so that nothing stutters; what is not finished yet still shows the old state
+  private todo: (() => void)[] = []; private addBuilding(b: Building) {
+    const m = createBuilding(b, this.ctx); m.setSeason(this.season ?? "spring"); this.buildings.set(b.id, m); this.worldGroup.add(m.root); m.root.userData.buildingId = b.id; m.root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(m.root), cx = b.x + b.w / 2, cz = b.y + b.h / 2; this.bInfo.get(b.id)?.frame?.dispose(); this.bInfo.set(b.id, { b, top: new THREE.Vector3(cx, isFinite(box.max.y) ? box.max.y + 0.15 : (this.terrain?.heightAt(cx, cz) ?? 0) + 2, cz) });
+  }
+  private dropBuilding(id: string) { const m = this.buildings.get(id); if (m) { if (this.house?.b.id === id) this.openHouse(null); this.worldGroup.remove(m.root); m.dispose(); this.buildings.delete(id); } this.bInfo.get(id)?.frame?.dispose(); this.bInfo.delete(id); }
+  /** the map or the buildings have changed in places */
+  change(map: WorldMap, buildings: Building[], d: { redo: Building[]; gone: string[]; ground: boolean; props: boolean; rest: string[] }) {
+    const rest = d.rest.filter((k) => k !== "known" && k !== "trodden"), ground = d.ground || rest.length > 0, old = this.terrain; if (!old) return; this.fineDirty = true;
+    if (!ground && !d.props) { if (d.rest.includes("known")) this.setKnown(map.known); if (d.rest.includes("trodden")) old.setTrodden(map); for (const b of d.redo) this.rebuildBuilding(b); return; }
+    // changes that come in quick succession are drawn once: what was still waiting is part of this one
+    const redo = new Set([...this.waiting, ...d.redo.map((b) => b.id)]), wasGround = this.groundDue || ground; this.todo = []; this.waiting = redo; this.groundDue = wasGround; for (const id of d.gone) { redo.delete(id); this.dropBuilding(id); }
+    const props = () => { const p = createProps(map.props, this.ctx, { map, buildings }); if (this.props) { this.worldGroup.remove(this.props.root); this.retired.push(this.props); } this.props = p; this.fieldCode = ""; p.setSeason(this.season ?? "spring"); const t = this.terrain!; if (map.known) p.setKnown?.((x, y) => t.isKnown(x, y)); this.worldGroup.add(p.root); still(p.root); };
+    const Q: (() => void)[] = []; let t = old;
+    if (wasGround) {
+      Q.push(() => { t = buildTerrain(map, buildings, this.maxAniso); });
+      Q.push(() => {
+        const w = buildWater(t), was = this.terrain!, u = was.uniforms; t.uniforms.uSnow.value = u.uSnow.value; t.uniforms.uWheat.value = u.uWheat.value; t.uniforms.uVegTint.value.copy(u.uVegTint.value); t.uniforms.uRoad.value.copy(u.uRoad.value); if (this.water) { w.uniforms.uIce.value = this.water.uniforms.uIce.value; this.worldGroup.remove(this.water.mesh); this.retired.push(this.water); }
+        this.worldGroup.remove(was.mesh, was.skirt, was.bridgeGroup); this.terrain = t; this.water = w; this.worldGroup.add(t.mesh, t.skirt, t.bridgeGroup, w.mesh); this.fieldCode = "";
+        // buildings under which the ground has moved stand anew as well
+        for (const b of buildings) { const x = b.x + b.w / 2, z = b.y + b.h / 2; if (!this.buildings.has(b.id) || Math.abs(t.heightAt(x, z) - was.heightAt(x, z)) > 0.015) redo.add(b.id); } this.retired.push(was);
+        for (const id of redo) { const b = buildings.find((q) => q.id === id); if (b) try { this.dropBuilding(id); this.addBuilding(b); } catch (e) { console.error("createBuilding failed", b.kind, e); } } this.waiting = new Set(); this.groundDue = false;
+      });
+    } else Q.push(() => { for (const id of redo) { const b = buildings.find((q) => q.id === id); if (b) this.rebuildBuilding(b); } this.waiting = new Set(); });
+    Q.push(props, () => { const v = createVillageDetail(map, buildings, this.terrain!); if (this.detail) { this.worldGroup.remove(this.detail.root); this.retired.push(this.detail); } this.detail = v; this.worldGroup.add(v.root); this.fineDirty = true; });
+    if (wasGround && quality !== "niedrig") Q.push(() => { const g = this.makeGrass(map, buildings, this.terrain!); if (this.grass) { this.worldGroup.remove(this.grass.mesh); this.retired.push(this.grass); } this.grass = g; this.worldGroup.add(g.mesh); this.fineDirty = true; });
+    Q.push(() => {}, () => this.retire()); this.todo = Q;
+  }
+  private waiting = new Set<string>(); private groundDue = false;
+  /** what has been replaced: thrown away only after the new parts have been drawn once, so that the graphics programs are kept */
+  private retired: { dispose(): void }[] = [];
+  private retire() { for (const x of this.retired.splice(0)) x.dispose(); }
+  /** [Moving day] a house on rollers is drawn where it is just now, not on the plot it belongs to */
+  private onLogs?: string;
+  carry(c?: { id: string; x: number; z: number; lift: number }) {
+    const set = (id: string, x: number, z: number, y: number) => { const m = this.buildings.get(id); if (!m) return; m.root.position.set(x, y, z); m.root.updateMatrix(); m.root.updateMatrixWorld(true); const i = this.bInfo.get(id); if (i) { i.top.x = x; i.top.z = z; } };
+    if (this.onLogs && this.onLogs !== c?.id) { const b = this.bInfo.get(this.onLogs)?.b; if (b && this.terrain) this.rebuildBuilding(b); this.onLogs = undefined; if (b) { const i = this.bInfo.get(b.id)!; i.top.x = b.x + b.w / 2; i.top.z = b.y + b.h / 2; } }
+    if (!c || !this.terrain) return; this.onLogs = c.id; set(c.id, c.x, c.z, this.terrain.heightAt(c.x, c.z) + c.lift);
+  }
+  private makeGrass(map: WorldMap, buildings: Building[], t: TerrainData) {
+    const g = new Grass(t.grassInputs, [...buildings, ...(map.keep ?? []).map(([x, y, w, h]) => ({ x, y, w, h }))]), pond = this.detail?.stats().info.pond as { x: number; z: number; r: number } | null | undefined;
+    if (pond) g.exclude(pond.x, pond.z, pond.r + 0.45); for (const b of (this.detail?.stats().info.beds ?? []) as { x: number; z: number; w: number; d: number; rot: number }[]) g.excludeRect(b.x, b.z, b.w, b.d, b.rot); return g;
   }
 
   // [Inside] the lifted roof
@@ -257,6 +298,7 @@ export class World3D {
   }
 
   private clearWorld() {
+    this.todo = []; this.waiting = new Set(); this.groundDue = false; this.retire();
     this.openHouse(null); // [Inside]
     for (const m of this.buildings.values()) { this.worldGroup.remove(m.root); m.dispose(); }
     this.buildings.clear();
@@ -426,6 +468,7 @@ export class World3D {
     this.renderer.info.reset();
     if (!this.terrain || !this.sky) { this.renderer.render(this.scene, this.camCtl.cam); return; }
 
+    { const f = this.todo.shift(); if (f) try { f(); } catch (e) { console.error("world change failed", e); } } // [Small updates]
     // season
     const dayInSeason = (f.day - 1) % (DAYS_PER_YEAR / 4);
     if (f.season !== this.season) {

@@ -424,6 +424,8 @@ export class Life {
   }
 
   // ------------------------------------------------------------ goals
+  /** [Talk] a goal somebody would tell others about */
+  wish(a: Agent): string | undefined { const g = this.ensure(a).goals.find((x) => x.kind !== "rache" && x.state === "aktiv"); return g && this.goalText(a, g); }
   private goalText(a: Agent, g: Goal): string {
     const s = this.sim;
     const tn = g.target ? s.agents.get(g.target)?.info.name : undefined;
@@ -1041,8 +1043,8 @@ export class Life {
     s.families.set(b.id, family);
     s.indexWorld();
     if (best >= 0) {
-      const p = astar(W, s.map.height, (i) => (s.blocked[i] || T[i] === "water" ? Infinity : T[i] === "road" || T[i] === "plaza" ? 1 : 3), door, best, 1);
-      for (const i of p ?? []) if (T[i] !== "plaza") T[i] = "road";
+      const p = astar(W, s.map.height, (i) => s.gelaende.price(i), door, best, 1);
+      s.gelaende.lay(p ?? [], true); // [Ground]
     }
     const inBox = (px: number, py: number) => px >= b.x - 0.3 && px < b.x + b.w + 0.3 && py >= b.y - 0.3 && py < b.y + b.h + 0.3;
     s.map.props = s.map.props.filter((p) => !inBox(p.x, p.y) && T[Math.floor(p.y) * W + Math.floor(p.x)] !== "road");
@@ -1240,7 +1242,7 @@ export class Life {
     const where: ArrivalWhere = empty ? { kind: "empty", name: empty.name } : host ? { kind: "host", name: host.name } : { kind: "tavern" };
     const odd = NEW_JOBS.includes(main.info.job) && !s.living().some((x) => x !== main && x.info.job === main.info.job);
     s.addChron("arrival", TX.arrival({ n: fam.length, names: fam.map((x) => x.info.name), kids: fam.length - 2, female: this.female(main), job: job0, where, odd }), fam.map((x) => x.info.id), 0);
-    s.ai?.stranger(main);
+    s.gespraech.stranger(main);
     (s as unknown as Record<string, any>).drama?.onArrival?.(main);
     this.cnt("arrivals"); this.cnt("arrivedPeople", fam.length);
     for (const a of s.living()) if (!fam.includes(a) && a.info.temperament.curiosity > 0.6) s.setEmotion(a, "curious", 0.4);

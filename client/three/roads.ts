@@ -18,6 +18,10 @@ export interface RoadMask {
   setTrodden(map: WorldMap): void;
 }
 
+/** [Small updates] the blurred layers of the last map: whichever has not changed is taken as it is */
+interface Layer { key: string; a: Uint8Array; /** the part of the mask it covers */ x: number; y: number; w: number; h: number }
+const LAYERS = new Map<string, Layer>();
+
 export function buildRoadMask(map: WorldMap, isBridgeTile: (x: number, y: number) => boolean): RoadMask {
   const W = map.width, H = map.height;
   const t = (x: number, y: number): Terrain | null => (x < 0 || y < 0 || x >= W || y >= H ? null : map.terrain[y * W + x]!);
@@ -107,11 +111,19 @@ export function buildRoadMask(map: WorldMap, isBridgeTile: (x: number, y: number
 
   // ---- rasterise
   const CW = W * MASK_PX, CH = H * MASK_PX;
-  const mk = () => { const c = document.createElement("canvas"); c.width = CW; c.height = CH; return c; };
-  const roadC = mk(), plazaC = mk();
-  {
-    const g = roadC.getContext("2d")!;
-    g.fillStyle = "#000"; g.fillRect(0, 0, CW, CH);
+  /** one layer, painted white on black and blurred; only the part of the map that has anything on it is worked on */
+  const layer = (name: string, key: string, tiles: number[], px: number, paint: (g: CanvasRenderingContext2D) => void): Layer => {
+    key = `${W},${H};${key}`; const had = LAYERS.get(name); if (had?.key === key) return had;
+    const keep = (q: Omit<Layer, "key">) => { const l = { key, ...q }; LAYERS.set(name, l); return l; }; if (!tiles.length) return keep({ a: new Uint8Array(0), x: 0, y: 0, w: 0, h: 0 });
+    let x0 = W, y0 = H, x1 = 0, y1 = 0; for (const i of tiles) { const x = i % W, y = Math.floor(i / W); if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    x0 = Math.max(0, x0 - 3) * MASK_PX; y0 = Math.max(0, y0 - 3) * MASK_PX; x1 = Math.min(W, x1 + 4) * MASK_PX; y1 = Math.min(H, y1 + 4) * MASK_PX; const w = x1 - x0, h = y1 - y0;
+    const src = document.createElement("canvas"), c = document.createElement("canvas"); src.width = c.width = w; src.height = c.height = h; const g = src.getContext("2d")!, o = c.getContext("2d", { willReadFrequently: true })!;
+    g.fillStyle = "#000"; g.fillRect(0, 0, w, h); g.translate(-x0, -y0); paint(g); o.filter = `blur(${px}px)`; o.drawImage(src, 0, 0);
+    const d = o.getImageData(0, 0, w, h).data; const a = new Uint8Array(w * h); for (let k = 0; k < a.length; k++) a[k] = d[k * 4]!; return keep({ a, x: x0, y: y0, w, h });
+  };
+  const roadT = [...nbrs.keys()].map((n) => n % PLAZA_BASE), plazaT: number[] = []; for (let i = 0; i < W * H; i++) if (map.terrain[i] === "plaza") plazaT.push(i);
+  const roadKey = [...nbrs.keys()].join(), plazaKey = plazaT.join();
+  const r = layer("road", roadKey, roadT, 0.16 * MASK_PX, (g) => {
     g.strokeStyle = "#fff"; g.fillStyle = "#fff";
     g.lineCap = "round"; g.lineJoin = "round";
     g.lineWidth = 0.72 * MASK_PX;
@@ -125,33 +137,21 @@ export function buildRoadMask(map: WorldMap, isBridgeTile: (x: number, y: number
     for (const j of junctions) { g.beginPath(); g.arc(j[0] * MASK_PX, j[1] * MASK_PX, 0.5 * MASK_PX, 0, Math.PI * 2); g.fill(); }
     // lone road tiles (no neighbours) → small patch
     for (const [n, ns] of nbrs) if (ns.length === 0) { const p = pos(n); g.beginPath(); g.arc(p[0] * MASK_PX, p[1] * MASK_PX, 0.4 * MASK_PX, 0, Math.PI * 2); g.fill(); }
-  }
-  {
-    const g = plazaC.getContext("2d")!;
-    g.fillStyle = "#000"; g.fillRect(0, 0, CW, CH);
-    g.fillStyle = "#fff";
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (isPlaza(x, y)) g.fillRect(x * MASK_PX, y * MASK_PX, MASK_PX, MASK_PX);
-  }
-  const blurred = (src: HTMLCanvasElement, px: number) => {
-    const c = mk(), g = c.getContext("2d", { willReadFrequently: true })!;
-    g.filter = `blur(${px}px)`;
-    g.drawImage(src, 0, 0);
-    return g.getImageData(0, 0, CW, CH).data;
-  };
-  const r = blurred(roadC, 0.16 * MASK_PX);
-  const p = blurred(plazaC, 0.45 * MASK_PX);
+  });
+  const p = layer("plaza", plazaKey, plazaT, 0.45 * MASK_PX, (g) => { g.fillStyle = "#fff"; for (const i of plazaT) g.fillRect((i % W) * MASK_PX, Math.floor(i / W) * MASK_PX, MASK_PX, MASK_PX); });
   // [Village life] gravelled roads to the villages: blue channel, soft edges so it blends along the ribbon
-  const gravel = map.gravel?.length ? (() => { const c = mk(), g = c.getContext("2d")!; g.fillStyle = "#000"; g.fillRect(0, 0, CW, CH); g.fillStyle = "#fff"; for (const i of map.gravel!) g.fillRect((i % W - 0.25) * MASK_PX, (Math.floor(i / W) - 0.25) * MASK_PX, 1.5 * MASK_PX, 1.5 * MASK_PX); return blurred(c, 0.3 * MASK_PX); })() : undefined;
+  const gravelT = map.gravel ?? [], v = layer("gravel", gravelT.join(), gravelT, 0.3 * MASK_PX, (g) => { g.fillStyle = "#fff"; for (const i of gravelT) g.fillRect((i % W - 0.25) * MASK_PX, (Math.floor(i / W) - 0.25) * MASK_PX, 1.5 * MASK_PX, 1.5 * MASK_PX); });
   const data = new Uint8Array(CW * CH * 4);
-  for (let i = 0; i < CW * CH; i++) { data[i * 4] = r[i * 4]!; data[i * 4 + 1] = p[i * 4]!; if (gravel) data[i * 4 + 2] = gravel[i * 4]!; }
+  const lay = (l: Layer, channel: number, wipe = false) => { for (let y = 0, k = 0; y < l.h; y++) for (let x = 0, q = ((y + l.y) * CW + l.x) * 4 + channel; x < l.w; x++, k++, q += 4) data[q] = wipe ? 0 : l.a[k]!; };
+  lay(r, 0); lay(p, 1); lay(v, 2); let worn: Layer | undefined;
   const tex = new THREE.DataTexture(data, CW, CH, THREE.RGBAFormat);
   tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.generateMipmaps = true;
   // [Paths] bare earth: ribbons between neighbouring trodden tiles (the fainter end decides), the playground as one worn patch
   const setTrodden = (m: WorldMap) => {
-    const c = mk(), g = c.getContext("2d")!, lv = new Map((m.trodden ?? []).map((k) => [k >> 2, k & 3]));
-    g.fillStyle = "#000"; g.fillRect(0, 0, CW, CH); g.lineCap = "round";
+    const lv = new Map((m.trodden ?? []).map((k) => [k >> 2, k & 3])), T = [...lv.keys()]; if (m.play) for (const d of [-3, 3]) for (const e of [-2, 2]) T.push(Math.max(0, Math.min(H - 1, m.play.y + e)) * W + Math.max(0, Math.min(W - 1, m.play.x + d)));
+    const l = layer("worn", `${(m.trodden ?? []).join()};${m.play ? `${m.play.x},${m.play.y}` : ""};${roadKey};${plazaKey}`, T, 0.09 * MASK_PX, (g) => { g.lineCap = "round";
     const at = (i: number): Pt => { const h = Math.imul(i + 7, 2654435761) >>> 0; return [(i % W + 0.5 + ((h & 255) / 255 - 0.5) * 0.34) * MASK_PX, (Math.floor(i / W) + 0.5 + (((h >> 8) & 255) / 255 - 0.5) * 0.34) * MASK_PX]; };
     const pathlike = (x: number, y: number) => isRoad(x, y) || isPlaza(x, y);
     for (const want of [1, 2, 3]) { // the clearest last, so it lies on top
@@ -168,8 +168,8 @@ export function buildRoadMask(map: WorldMap, isBridgeTile: (x: number, y: number
         if (!joined && l === want) { g.beginPath(); g.arc(p[0], p[1], 0.26 * MASK_PX, 0, Math.PI * 2); g.fill(); }
       }
     }
-    if (m.play) { g.fillStyle = "#fff"; g.beginPath(); g.ellipse((m.play.x + 0.5) * MASK_PX, (m.play.y + 0.5) * MASK_PX, 2.75 * MASK_PX, 1.6 * MASK_PX, 0, 0, Math.PI * 2); g.fill(); }
-    const a = blurred(c, 0.09 * MASK_PX); for (let i = 0; i < CW * CH; i++) data[i * 4 + 3] = a[i * 4]!;
+    if (m.play) { g.fillStyle = "#fff"; g.beginPath(); g.ellipse((m.play.x + 0.5) * MASK_PX, (m.play.y + 0.5) * MASK_PX, 2.75 * MASK_PX, 1.6 * MASK_PX, 0, 0, Math.PI * 2); g.fill(); } });
+    if (worn && worn !== l) lay(worn, 3, true); worn = l; lay(l, 3);
     tex.needsUpdate = true;
   };
   setTrodden(map);

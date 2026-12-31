@@ -212,8 +212,7 @@ export class Wohnen {
     if (p > 1) m *= 0.4; else if (p > 0.9) m *= 0.75;
     const fpc = s.food / pop;
     m *= fpc < 4 ? 0.3 : fpc < 10 ? 0.7 : 1;
-    const fields = s.land.view().fields;
-    const fph = fields / pop;
+    const fph = s.land.feeds() / pop;
     m *= fph < 2.2 ? 0.15 : fph < 2.6 ? 0.4 : fph < 3 ? 0.8 : 1.15;
     const kids = L.filter((k) => k.info.parents.includes(f.info.id) && s.age(k) < 15).length;
     m *= [1.5, 1.25, 0.9, 0.5, 0.3][Math.min(4, kids)]!;
@@ -224,7 +223,7 @@ export class Wohnen {
   /** land allows another household? (the village council gives no plots when the fields don't feed more people) */
   private landOk(extra: number) {
     const s = this.s;
-    return s.land.view().fields / (s.living().length + extra) >= 2.5;
+    return s.land.feeds() / (s.living().length + extra) >= 2.5;
   }
 
   // ------------------------------------------------------------ households
@@ -565,13 +564,15 @@ export class Wohnen {
     return spots.map((p) => ({ p, v: (p.n ? 6 + Math.min(p.n, 8) : 0) + p.pull + this.r.range(0, 8) - Math.hypot(p.x - c.x, p.y - c.y) * 0.05 })).sort((x, y) => y.v - x.v)[0]?.p;
   }
 
-  private findPlot(by?: Pt): Pt | undefined {
+  /** [Rebuilding] a plot for a house that moves; `no` = not there */
+  plot(no?: { x: number; y: number; w: number; h: number }, by?: Pt): Pt | undefined { return this.findPlot(by, no); }
+  private findPlot(by?: Pt, no?: { x: number; y: number; w: number; h: number }): Pt | undefined {
     const s = this.s, W = s.map.width, H = s.map.height, T = s.map.terrain;
     const homes = this.houses();
     const plaza = s.tiles.plaza[0] ?? { x: 26, y: 22 };
     const busy = (x: number, y: number) => {
       if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) return true;
-      if (s.blocked[y * W + x] || s.freizeit.onPlay(x, y)) return true;
+      if (s.blocked[y * W + x] || s.freizeit.onPlay(x, y) || no && x >= no.x - 1 && x <= no.x + no.w && y >= no.y - 1 && y <= no.y + no.h) return true;
       for (const b of s.buildings) if (x >= b.x - 1 && x <= b.x + b.w && y >= b.y - 1 && y <= b.y + b.h) return true;
       const lp = (s.life as unknown as { projects?: { x: number; y: number; w: number; h: number }[] }).projects ?? [];
       for (const p of lp) if (x >= p.x - 1 && x <= p.x + p.w && y >= p.y - 1 && y <= p.y + p.h) return true;
@@ -623,8 +624,8 @@ export class Wohnen {
       if ((T[i] === "road" || T[i] === "plaza") && i !== door) { const dd = Math.hypot(x - b.door.x, y - b.door.y); if (dd < bd) { bd = dd; best = i; } }
     }
     if (best >= 0) {
-      const p = astar(W, s.map.height, (i) => (s.blocked[i] || T[i] === "water" || s.freizeit.playTile(i) ? Infinity : T[i] === "road" || T[i] === "plaza" ? 1 : 3), door, best, 1);
-      for (const i of p ?? []) if (T[i] !== "plaza" && T[i] !== "field") T[i] = "road";
+      const p = astar(W, s.map.height, (i) => s.gelaende.price(i), door, best, 1);
+      s.gelaende.lay(p ?? []); // [Ground]
     }
     const inBox = (px: number, py: number) => px >= b.x - 0.3 && px < b.x + b.w + 0.3 && py >= b.y - 0.3 && py < b.y + b.h + 0.3;
     s.map.props = s.map.props.filter((p) => !inBox(p.x, p.y) && T[Math.floor(p.y) * W + Math.floor(p.x)] !== "road");

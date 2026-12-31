@@ -50,7 +50,7 @@ export class Wasser {
       const t = s.tiles.plaza; if (!t.length) return false;
       s.assign(a, { kind: "putzen", activity: "working", duration: this.r.range(90, 150), intentWalk: T.digWalk, intentDo: this.r.pick(T.digDo), dest: this.r.pick(t), wander: { tiles: t, next: 0 }, carryWalk: "tools", onDone: (x) => { this.dug.add(x.info.id); } }); return true;
     }
-    if (h >= WASSER.fetch[0] && h < WASSER.fetch[1] && age >= 10 && age < 75 && this.fetched[home.id] !== d) {
+    if (h >= WASSER.fetch[0] && h < WASSER.fetch[1] && age >= 10 && age < 75 && this.fetched[home.id] !== d && !s.wasserturm.tap(home.id) /* [Water tower] a tap at home */) {
       const w = this.well(a), t = w ? s.neighbourTiles(w.door, 1) : s.tiles.river; if (!t.length || (w && Math.hypot(w.x - home.x, w.y - home.y) > 26)) return false;
       this.fetched[home.id] = d; s.assign(a, { kind: "wasserholen", activity: "working", duration: this.r.range(5, 10), intentWalk: T.fetchWalk, intentDo: this.foul > WASSER.stink ? T.fetchFoul : T.fetchDo, dest: this.r.pick(t), onDone: (x) => { x.needs.social = Math.max(0, x.needs.social - 0.05); } }); return true;
     }

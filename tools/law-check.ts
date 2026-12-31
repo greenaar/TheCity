@@ -21,8 +21,8 @@ const days = (n: number, near: (d: number) => number, k: string) => { for (let i
   only(); set(a, b, -0.6); D.feuds[k] = { g: 0.5, st: 2, day: 0, fights: 0 }; const g0 = 0.5; days(40, () => 0, k); ok((D.feuds[k]?.g ?? 0) < g0 - 0.25, "a feud cools down as well");
 }
 // ---- constant contact
-{ let worse = 0; for (let q = 0; q < 6; q++) { const [a, b] = strangers(q), k = s.pair(a, b); only(); R.family = () => {}; set(a, b, -0.3); days(60, () => 6, k); if (rel(a, b) < -0.36) worse++; delete R.family; }
-  ok(worse >= 5, `who gets in each other's way every day hates more (${worse} of 6 pairs)`);
+{ let worse = 0, sum = 0; for (let q = 0; q < 12; q++) { const [a, b] = strangers(q), k = s.pair(a, b); only(); R.family = () => {}; set(a, b, -0.3); days(60, () => 6, k); if (rel(a, b) < -0.36) worse++; sum += rel(a, b); delete R.family; }
+  ok(worse >= 6 && sum / 12 < -0.34, `who gets in each other's way every day hates more (${worse} of 12 pairs, ${(sum / 12).toFixed(2)} on average)`);
   const [a, b] = strangers(), k = s.pair(a, b); only(); R.family = () => {}; set(a, b, -0.3); R.q[k] = { last: s.dayAbs(), heat: 0, apart: s.dayAbs() + 999 }; days(60, () => 6, k); delete R.family; ok(rel(a, b) > -0.31 && s.recht.apart(a, b), "an order to stay apart stops that");
   // the real look at who stands where
   only(); set(a, b, -0.5); R.q = {}; R.daily(); a.inside = b.inside = undefined; a.task = b.task = undefined; b.x = a.x + 1; b.y = a.y; R.nextLook = 0; R.step(); ok(R.met.get(k) === 1, "people standing next to each other count as meeting"); b.x = a.x + 9; R.nextLook = 0; R.step(); ok(R.met.get(k) === 1, "and nine tiles apart they do not"); R.met.clear(); }
@@ -41,11 +41,12 @@ const days = (n: number, near: (d: number) => number, k: string) => { for (let i
   D.record = {}; D.feuds = {}; a.coins = 500; D.record[a.info.id] = 1; let c = a.coins; D.court(a, v, "theft", 10); const first = c - a.coins; D.record[a.info.id] = 3; a.coins = 500; D.timers = []; D.court(a, v, "theft", 10); ok(500 - a.coins === 50 && D.timers.filter((t: any) => t.kind === "pranger").length === 2 && first <= 20, `the village court does that too (first ${first}, third ${500 - a.coins})`);
   (s.ordnung as any).suspects = () => [a, J]; D.record = {}; a.coins = 500; for (let i = 0; i < 40; i++) (s.ordnung as any).trial({ id: i, kind: "theft", culprit: a.info.id, victim: v.info.id, day: 0, clues: {} }, a, undefined); ok(D.record[a.info.id] > 5, "and so does the one the watch leads to"); }
 // ---- a verdict and the quarrel behind it
-{ const [a, v] = strangers(2); let better = 0, worse = 0; R.cnt = {};
-  for (let i = 0; i < 300; i++) { only(); set(a, v, -0.4); D.feuds[s.pair(a, v)] = { g: 0.5, st: 2, day: 0, fights: 0 }; R.aftermath(a, v, 1 + (i % 4), true); const g = D.feuds[s.pair(a, v)]?.g ?? 0; if (g < 0.4) better++; else if (g > 0.55) worse++; }
+{ const [a, v] = strangers(2); let better = 0, worse = 0; R.cnt = {}; const P = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(strangers); // many characters: one stubborn person alone would decide it
+  for (let i = 0; i < 300; i++) { const [a, v] = P[i % 10]!; only(); set(a, v, -0.4); D.feuds[s.pair(a, v)] = { g: 0.5, st: 2, day: 0, fights: 0 }; R.aftermath(a, v, 1 + (i % 4), true); const g = D.feuds[s.pair(a, v)]?.g ?? 0; if (g < 0.4) better++; else if (g > 0.55) worse++; }
   ok(better > 30 && worse > 30, `verdicts settle some feuds and feed others (${better} settled, ${worse} worse of 300)`);
   const wrong = (g: boolean) => { let n = 0; for (let i = 0; i < 300; i++) { only(); set(a, v, -0.4); D.feuds[s.pair(a, v)] = { g: 0.5, st: 2, day: 0, fights: 0 }; R.aftermath(a, v, 1, g); if ((D.feuds[s.pair(a, v)]?.g ?? 0) > 0.55) n++; } return n; };
   const w = wrong(false), g = wrong(true); ok(w > g * 1.5, `somebody convicted without guilt is far more bitter (${w} against ${g})`);
+  for (const c of [19.8, 0.6, 7.5]) { a.coins = c; (s.recht as any).sentence(a, 90, 1); ok(a.coins >= 0 && a.coins < 1, `a fine takes no more than somebody has (${c} coins)`); }
   const J = L.find((x) => x !== a && x !== v)!, out = { peace: 0, worse: 0, cells: 0, after: 0, apart: 0 }, fines: number[] = [];
   for (let i = 0; i < 200; i++) { only(); set(a, v, -0.5); for (let n = 0; n < 4; n++) { D.feuds[s.pair(a, v)] ??= { g: 0.9, st: 4, day: 0, fights: 2 }; a.coins = v.coins = 500; R.cnt = {}; a.inside = v.inside = undefined; R.feudVerdict(a, v, J); if (!i) fines.push(500 - a.coins); if (R.cnt.feud_settled) out.peace++; if (R.cnt.feud_worse) out.worse++; if (R.cnt.cells) { out.cells++; if (n < 2) fails++; s.T = R.cells[a.info.id].until; R.release(); if (R.cnt.cells_peace) out.after++; if (R.cnt.feud_apart) out.apart++; } } }
   ok(out.peace > 50 && out.worse > 50 && out.cells === 400 && out.after > 80 && out.apart > 80, `two fines, then the cells; afterwards peace or an order to stay apart (${JSON.stringify(out)})`); ok(fines[1]! > fines[0]! && fines[2] === 0 && fines[3] === 0, `the second fine is dearer, the third time costs no coins (${fines.join(", ")})`); }

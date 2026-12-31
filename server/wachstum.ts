@@ -7,6 +7,7 @@
 import type { Job, PlaceKind, Prop, Terrain, WorldMap } from "../shared/protocol.ts";
 import { Rng, clamp } from "./rng.ts";
 import { astar } from "./astar.ts";
+import { bench } from "./gelaende.ts"; // [Ground]
 import { riverX } from "./world.ts";
 import { shoreX } from "../shared/landscape.ts"; // [Beginnings]
 import { brookX, valueNoise, type Place } from "./land.ts";
@@ -22,7 +23,9 @@ export const GROW = {
   /** tiles around a dangerous place (beyond its radius) that do not count as subjugated */
   menace: 5,
   /** no more newcomers are sought above this population (births go on) */
-  people: 300,
+  people: 360,
+  /** fields per person (counted by what they yield) that a town needs to draw newcomers */ fields: 3.2,
+  /** from this size on the council takes the clearing of land seriously when bread is short */ town: 80,
 };
 /** size after the next step, undefined at the maximum */
 export function nextSize(w: number, h: number): { w: number; h: number } | undefined {
@@ -67,7 +70,7 @@ export function growWorld(map: WorldMap, seed: number, W: number, H: number, hav
     terrain[i] = t;
   }
   // ---- the roads that left the old map go on to the new edge
-  const cost = (i: number) => { if (old(i % W, (i / W) | 0)) return Infinity; switch (terrain[i]) { case "road": return 1; case "water": return 30; case "rock": return 14; case "forest": return 6; default: return 4; } };
+  const cost = (i: number) => { if (old(i % W, (i / W) | 0)) return Infinity; switch (terrain[i]) { case "road": return 1; case "water": return 30; case "rock": return 24; case "forest": return 6; default: return 4; } };
   const carve = (sx: number, sy: number, gx: number, gy: number) => { if (terrain[idx(gx, gy)] !== "road") terrain[idx(gx, gy)] = "grass"; for (const i of astar(W, H, cost, idx(sx, sy), idx(gx, gy), 1) ?? []) terrain[i] = "road"; };
   if (W > ow) for (let y = 0; y < oh; y++) if (terrain[idx(ow - 1, y)] === "road" && (y === 0 || terrain[idx(ow - 1, y - 1)] !== "road")) carve(ow, y, W - 1, clamp(y + rng.int(-4, 4), 1, H - 2));
   if (H > oh) for (let x = 0; x < ow; x++) if (terrain[idx(x, oh - 1)] === "road" && (x === 0 || terrain[idx(x - 1, oh - 1)] !== "road")) carve(x, oh, clamp(x + rng.int(-4, 4), 1, W - 2), H - 1);
@@ -85,7 +88,7 @@ export function growWorld(map: WorldMap, seed: number, W: number, H: number, hav
   map.width = W; map.height = H; map.terrain = terrain;
   map.elevation = elevation.map((e) => Math.round(e * 1000) / 1000);
   map.props = props.sort((a, b) => a.y - b.y);
-  mendRoads(map);
+  mendRoads(map); bench(map, (i) => !old(i % W, (i / W) | 0)); // [Ground]
   return rollFinds(map, rng, (x, y) => !old(x, y) && dist(x, y) >= 2, have, ["fertile"]);
 }
 

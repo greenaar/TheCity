@@ -1,0 +1,25 @@
+// Checks for the hillside stage: the hollow, the seats, Saturday evenings, the echo behind its gate, sounding boards, and the save (server/hangbuehne.ts).
+// Usage: bun run tools/openair-check.ts
+import "../server/config.ts";
+import { Sim } from "../server/sim.ts";
+const log = console.log; console.log = () => {};
+let fails = 0, c = Date.now(); const ok = (x: boolean, what: string) => { log(`  ${x ? "ok" : "FAIL"}: ${what}`); if (!x) fails++; };
+const run = (s: Sim, steps: number, each?: () => void) => { for (let i = 0; i < steps; i++) { s.advance(10, c += 1000); s.outbox.length = 0; each?.(); } };
+const gate = (s: Sim, g: string, v: () => number) => { const lv = s.reife.level.bind(s.reife); s.reife.level = (k) => (k === g ? v() : lv(k)); };
+const reload = (s: Sim) => { const z = new Sim(1); z.load(JSON.parse(JSON.stringify(s.save()))); return z; };
+const build = (s: Sim, id: string) => { const e = s.entw as any; s.treasury = Math.max(s.treasury, 9000); for (const g of ["bretter", "stein", "ziegel", "naegel", "eisen", "kalk", "glas", "werkzeug"]) s.economy.add(g, 900); e.projectVote(id, true); const p = e.projects.find((x: any) => x.id === id); if (p) { p.miss = {}; e.finishProject(p); } return p; };
+/** jump to a day of the year, at an hour, without living through the time between */
+const day = (s: Sim, doy: number, h = 0) => { const d = s.dayAbs(), y = Math.floor(d / 360) + (d % 360 >= doy ? 1 : 0); s.T = (y * 360 + doy) * 1440 + h * 60; (s as any).lastDay = s.dayAbs(); };
+const fresh = (a: any, b: any) => { const e = new Sim(3); e.initFresh(); const n = e.chronicle.length; e.god(a); e.god(b); ok(e.chronicle.length >= n + 2, "both events run in a new village"); return e; };
+/** people, however many there are: the check looks at rules, not at growth */
+const people = (s: Sim, n: number) => { s.reife.people = () => n; };
+/** a dry workday at an hour */
+const workday = (s: Sim, h: number) => { let d = s.dayAbs(); s.T = d * 1440 + h * 60; while (s.isSunday()) s.T = ++d * 1440 + h * 60; (s as any).lastDay = s.dayAbs(); s.stormUntil = 0; s.festivalUntil = 0; };
+import { HANG } from "../server/hangbuehne.ts";
+const idle = (s: Sim, x = 0, y = 0) => { for (const a of s.living()) { if (a.inside?.startsWith("@")) continue; if (a.convId !== undefined) s.endConv(a.convId); a.task = undefined; a.inside = undefined; a.needs.energy = 1; a.needs.hunger = 0.1; if (x) { a.x = x + 0.5; a.y = y + 0.5; } } s.krank.healAll(); };
+
+const s = new Sim(7); s.initFresh(); run(s, 3); people(s, 260); s.land.known.fill(1); const l0 = s.entw.law.bind(s.entw); s.entw.law = () => true; void l0; const f = s.hangbuehne as any, b0 = build(s, "hangbuehne"); ok(!!b0 && !!f.house(), "the stage is there"); { const b = f.house(), q = f.rows()[0]; b.construction = 0.4; f.seats = undefined; ok(!f.house() && f.kept(q.x, q.y), "its meadow is reserved while it is being built"); delete b.construction; f.seats = undefined; } let lv = 0; gate(s, "echo", () => lv); const saturday = (h: number) => { day(s, 120, 6); while (s.dayAbs() % 7 !== 5) s.T += 1440; s.T = s.dayAbs() * 1440 + h * 60; (s as any).lastDay = s.dayAbs(); s.stormUntil = 0; s.festivalUntil = 0; s.krank.healAll(); }; saturday(6); f.daily(); const R = f.rows(), W = s.map.width, b = f.house(); ok(f.shaped && R.length >= 8, `${R.length} places in the grass`); ok(R.every((p: any) => s.walkable(p.y * W + p.x)) && s.freizeit.onPlay(R[0].x, R[0].y), "nobody builds there"); { const d = (p: any) => Math.hypot(p.x + 0.5 - b.x - b.w / 2, p.y + 0.5 - b.y - b.h / 2), S = [...R].sort((p: any, q: any) => d(p) - d(q)), E = s.map.elevation, m = (L: any[]) => L.reduce((a, p) => a + E[p.y * W + p.x]!, 0) / L.length, k = Math.floor(S.length / 3); ok(m(S.slice(-k)) > m(S.slice(0, k)), "the last rows sit higher"); }
+ok(f.today() && f.cast.length >= 2, `tonight: ${f.view().today}`); s.T = s.dayAbs() * 1440 + 18.2 * 60; idle(s, R[0].x, R[0].y); for (const a of s.living()) a.coins = 10; for (let i = 0; i < 20; i++) for (const a of s.living()) if (!a.task && !a.inside) f.freeTime(a); const A = f.crowd(); ok(A.length > 5 && A.length <= Math.min(HANG.seats, R.length), `${A.length} people listen`); ok(f.cast.some((id: string) => s.agents.get(id)!.task?.kind === "hangspiel"), "somebody is on stage"); for (let h = 18.2; h < 20.2; h += 0.1) { s.T = s.dayAbs() * 1440 + h * 60; f.tick(); } ok(!f.echo, "gate closed: the hill is silent"); { const z = reload(s).hangbuehne as any; ok(z.kind === f.kind && z.cast.length === f.cast.length && z.shaped, "saved and loaded"); } s.T = s.dayAbs() * 1440 + 20.4 * 60; f.tick(); f.tick(); ok(f.n === 1 && f.guests === A.length && !f.on(), "an evening comes to an end once");
+s.T += 1440; f.daily(); ok(!f.today(), "not on Sundays"); saturday(6); f.daily(); s.T = s.dayAbs() * 1440 + 19 * 60; lv = 1; ok(f.answer() && f.echoes === 1 && s.drama.hasMotion("hang_bretter"), "gate open: the echo joins in"); s.treasury = 500; s.drama.extMotions.hang_bretter!.apply({} as any, true); ok(f.boards && s.treasury === 500 - HANG.cost, "sounding boards");
+fresh("echo_answers", "open_air");
+log(fails ? `${fails} FAILED` : "all ok"); process.exit(fails ? 1 : 0);

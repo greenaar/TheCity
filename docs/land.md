@@ -82,6 +82,7 @@ Offline (old code) the stock fell to about 36 by the end of spring and there wer
 
 **Clearing**
 
+- Large towns: see section 139.
 - The village council votes on the external motion `land_rodung`. Without the drama module, clearing starts directly.
 - Woodcutters and farmers clear: 950 work minutes per open tile, 1900 per forest tile.
 - Farmers clear mainly in winter and spring.
@@ -352,7 +353,7 @@ Vote `sage_stein`.
 Checks: `tools/{maturity,horses,generations,seasons,order,culture}-check.ts`.
 
 ## 20. River (`server/fluss.ts`, class `Fluss`, `sim.fluss`)
-Projects `anleger`, `faehre`, `kahn`. Crews are chosen each morning; people on the water are `inside = "@boat"`. Boats never fish past a bridge or the ferry rope (`crossings()`).
+Projects `anleger`, `faehre`, `kahn`. Crews are chosen each morning; people on the water are `inside = "@boat"`. Boats never fish past a bridge or the ferry rope (`crossings()`). The raft of the rope ferry has a place of its own (`drift`, once per step): `sim.move` asks `ferried`, which keeps people on the bank until the raft lies there. At most 4 step on, 1.5 minutes later it casts off, and they leave it only on the other bank; whoever gets a new errand in midstream starts from there (`lands`). It comes across empty when somebody waits on the other side, and it is saved with everybody on it.
 The stock of fish falls with every trip and grows back; below 30 % and in winter nobody goes out. The ferry makes the water tiles between its banks passable (`map.ferry`), slowly and never as a place to stop.
 Trips under way are only shown, not saved: after loading everybody is back on the bank. The barge is a boat journey in `nachbarn.ts` (load × 1.6, time × 0.7, no robbers, but it may run aground).
 
@@ -737,3 +738,271 @@ Project `zahnstube`, needs the village doctor. `aches` says since when a tooth h
 Project `flugfeld`, needs garage and inventors' workshop. An attempt every five days or so, on average a fifth longer than the best one so far, until it goes round the church tower; from then on a flight every Sunday in good weather, not in winter. Only the flight's data and its first minute are sent; server and browser compute the rest. A wreck lies on a roof or in a haystack for 8 to 14 days. Vote: `flug_helm`.
 
 The buildings are in `client/three/models/sommer.ts`, everything outside them in `client/three/sommer3d.ts`, drawn by `werk3d.ts` (`ninth`).
+
+## 123. The council's wish list (`server/wunsch.ts`, class `Wunsch`, `sim.wunsch`)
+Every villager from 14 on has at most one wish: a building that could be built now. They pick what suits them (the leaning of the later vote), what others talk about and what has been waiting for long. `order()` sorts all open plans by need, waiting time (one point per 60 days, at most 5), share of the wishes and how many other plans depend on them; `dailyProjects` takes the first one the chest can pay for. The Land tab shows the top of the list.
+
+`pace()` replaces the fixed wait between two building votes when there is money: 8 days if nothing is under construction, 12 days if there is one site and more than nine open plans. "Money" means at least 500 coins and five times the price of the plan. In a test game of 600 days the backlog fell from 19 open plans to 5, with 49 votes instead of 32 and the same number of people and the same mood.
+
+## 124. Tree house (`server/baumhaus.ts`, class `Baumhaus`, `sim.baumhaus`)
+![The tree house](images/tree-house.jpg)
+
+From 35 people and four children between 6 and 14 on, not in winter and not while food is rationed. It is not a council project: the children take two by two free tiles and build in their free time (1.6 to 3.4 % per visit). When it is finished there is a password, a new one every 16 to 38 days. **Gate `branch`:** a branch breaks, the house falls back to 55 %, nobody is hurt. Vote: `baumhaus_stuetze` (35 coins).
+
+## 125. Pumpkin night (`server/kuerbisnacht.ts`, class `Kuerbisnacht`, `sim.kuerbisnacht`)
+![Pumpkin night](images/pumpkin-night.jpg)
+
+One evening between day 256 and 268, from 45 people on and only with allotments, not in quarantine or hunger. `AgentInfo.look.mask` (1 ghost, 2 witch, 3 cat, 4 pumpkin) is set from 17:00 to 22:48 for at most 26 people. At eight there is a dare. **Gate `prank`:** a prank goes too far. Vote: `nacht_glocke`, everybody home at 22:00.
+
+## 126. Lending library (`server/leihbuch.ts`, class `Leihbuch`, `sim.leihbuch`)
+![The book cart](images/lending-library.jpg)
+
+From 65 people on; a cart in front of the school that moves to the scholars' library (`buecherei`) once that is built. At most 45 loans at a time; a book is finished after four sittings, overdue after 21 days, lost after 63. One finished book in seven leads to a new hobby. **Gate `book`:** a scandalous novel. Vote: `buch_schrank` (45 coins). In the statistics it is `books`, as `lending` is the credit business.
+
+## 127. Pastry shop (`server/konditorei.ts`, class `Konditorei`, `sim.konditorei`)
+![The baking contest](images/baking-contest.jpg)
+
+Project `konditorei`, 85 people, 150 coins. Six of ten birthdays bring a cake. The contest is on the first Sunday between day 62 and 80. `wedding()` is called by `sim.marry`; the cake stands on the square for that day (`view().show`). **Gate `cake`:** it collapses, at a wedding with a chance of up to 40 %. Vote: `torte_statik`.
+
+## 128. Town park (`server/stadtpark.ts`, class `Stadtpark`, `sim.stadtpark`)
+![The town park](images/town-park.jpg)
+
+Project `stadtpark`, 120 people, 420 coins, four by four tiles. Open from day 45 to 262. Three boats for two; whoever is in one is counted in `view().rowing` and drawn in it. The band plays on Sundays from 15:00 to 17:30. Two people on a bench like each other a little more afterwards. **Gate `boat`:** a boat tips over in water up to the hips. Vote: `park_westen` (90 coins).
+
+## 129. Ferris wheel (`server/riesenrad.ts`, class `Riesenrad`, `sim.riesenrad`)
+![The Ferris wheel](images/ferris-wheel.jpg)
+
+Project `riesenrad`, 240 people, after the dynamo, 1500 coins. It turns from 17:00 to 22:00, on Sundays from 12:30, between day 30 and 268, not in a storm. `view().in` holds the ids of up to eight riders; the browser puts them into the cabins with the colours they wear. **Gate `wheel`:** it stops for two to four hours, and whoever sits in it stays there. Vote: `rad_kurbel` (160 coins).
+
+The wheel (`Wheel` in `client/three/vergnuegen3d.ts`) takes five draw calls however many people ride: rim, bulbs, and one instanced mesh each for cabins, bodies and heads. The buildings are in `client/three/models/vergnuegen.ts`, everything outside them in `vergnuegen3d.ts`, drawn by `werk3d.ts` (`tenth`).
+
+## 130. Working the ground (`server/gelaende.ts`, class `Gelaende`, `sim.gelaende`)
+
+| before | the crew at work | afterwards |
+|---|---|---|
+| ![Rock between houses](images/rock-before.jpg) | ![Stakes, rubble and a wheelbarrow](images/rock-during.jpg) | ![Grass where the rock was](images/rock-after.jpg) |
+
+**Planning a road.** Every road builder (new houses, work sites, new fields, village roads) asks `price(i)`: grass 2.5, forest 3.5, field 6, rock 11, a big stone 5 more, a fenced yard 10 more. So a road takes a detour of about four tiles for every tile of rock it saves. `lay(path)` turns grass into road at once and marks rock in `cuts`; it becomes road when the crew is through. Map generation uses 22 to 24 for rock against 4 for grass and clears the edges of its roads (`bench`).
+
+**Jobs.** One at a time: `cut` (up to 8 tiles, 420 minutes each), `rock` (10 tiles, 360), `stone` (5 stones, 170), `slope` (9 tiles, 130). A cut always comes first and needs no gate. The others need 35 people, no rationing and no winter; a new one starts with 14 % per day, at least 6 days after the last. Order: rock within two tiles of houses, rock beside roads, fields and clear paths, big stones there, then road tiles whose heights differ by more than 0.075. Up to six people work at once: miners, smiths, woodcutters, carpenters, brickmakers, lime burners, charcoal burners and farmers, farmers mostly in winter. A tile of rock yields 3 stone. Quarry, ore vein, mine and ruins are never touched (`kept`).
+
+**Heights.** `level()` evens out the elevation along the road and takes the edges halfway with it. In the browser a road lies level across its width, and rock stands 0.2 to 0.5 out of the ground (`terrain3d.ts`). `client/three/boden3d.ts` draws the work site.
+
+**On foot.** A rock face costs 60 and a big stone 12, so both are crossed only if there is no other way at all. Whoever wants to go to a place on a rock face stops at its foot (`foot`). Quarry, vein and the crew's own place can be walked on (`site`). No trodden path forms over a big stone. Check: `tools/ground-check.ts`.
+
+## 131. Fences (`server/zaun.ts`, class `Zaun`, `sim.zaun`)
+
+Fences used to be drawn by the browser only, and people walked through them. Now the server decides where they stand: back gardens for about two houses in three, a pasture of 5 × 4 tiles for every farm, rails or dry stone walls at field edges with 22 % gaps. A fence stands on the line between two tiles. `wall` holds the closed edges, `astar()` takes it as its last argument and does not cut corners around a fence end. Carts use it too.
+
+After planning, a flood fill from the square opens a gate wherever a fence would shut something in; doors and clear paths stay free. A garden stays where it is until somebody builds on it. `WorldMap.fences` carries everything to the client. Planning takes 4 to 7 ms and runs once a day and after every change of the map.
+
+In the browser people also step aside for trunks, benches and stones (`Nav.aside`), in a soft arc and never through a fence. That is only what you see; the simulation does not know about these small things. Check: `tools/fence-check.ts`.
+
+## 132. Crossings (`server/stege.ts`, class `Stege`, `sim.stege`)
+![A footbridge beside the railway](images/footbridge.jpg)
+
+What people build where the ground is in the way. The crew of section 130 does the work, one job at a time; two crossings are at least 45 days and 12 tiles apart.
+
+**How a place is found.** `walked` sees every path somebody takes. If it is at least 16 tiles long and 1.8 times the straight line, it looks for the water or rock in between and gives that spot weight (`need`), up to 3 per walk; the weight fades by 1.5 % per day.
+
+| Job | People | Needs | What it does |
+|---|---|---|---|
+| `ford` stepping stones | 35 | weight 8, a stream up to 3 tiles wide | costs 2 per step, slow; boats turn round there |
+| `plank` footbridge | 60 | stones used 90 times, or weight 14 where the big river is 3 tiles wide; 5 planks per tile | costs 1.1 per step |
+| `steps` | 45 | a clear path that rises 0.055 or more per tile | walking on it is a little faster |
+| `terrace` | 45 | a field that drops 0.075 or more per tile | levels the ground; fields carry up to 6 % more |
+| `tunnel` | 90 and the law `grubenbau` | weight 40, a ridge 4 to 16 tiles thick | open from the last stroke on, yields 2 stone per tile |
+
+Roads ask for a tunnel from 5 tiles of rock on, rails from 2; the railway digs its own (`railOpen`). Shorter ridges are cut open as before. `WorldMap.cross`, `steps`, `terraces` and `tunnels` carry it to the client; `client/three/stege3d.ts` draws it.
+
+**Gates.** `ford`: 5 % per day at full strength that somebody slips, sometimes with a sprain. `tunnel`: rock comes down behind two or three people, who are dug out after four to nine hours. Check: `tools/crossing-check.ts`.
+
+![Tunnel](images/tunnel.jpg)
+
+**Loads keep to the road** (`sim.haulCost`). For whoever is 16 or older and carries anything except coins or tools, every tile that is not road, square or crossing costs four times as much. In three test worlds the share of these ways that is on a road rose from 61, 71 and 59 % to 83, 92 and 88 %; the ways became 2 to 5 tiles longer. Carts pay 5.4 per tile of grass and 9 in fields and woods.
+
+## 133. Wash day (`server/waschtag.ts`, class `Waschtag`, `sim.waschtag`)
+![Everything is pink](images/wash-day.jpg)
+
+From 45 people on, every 12 days, not on Sundays, in winter or in a storm. From 8:30 to 13:00 up to twelve people wash at the wash house, without one at the river near their home; `came` counts them. From 9:30 to 18:30 the lines hang on the nearest free ground (`dryGround` in `client/three/neustadt3d.ts`), never on rails or across a fence. **Gate `sock`:** after a wash day with 22 % at full strength everything is pink for 4 to 7 days. Vote: `wasch_regel` (30 coins), a second tub. Check: `tools/washday-check.ts`.
+
+## 134. Kite day (`server/drachentag.ts`, class `Drachentag`, `sim.drachentag`)
+![A kite in the church tower](images/kite-tower.jpg)
+
+From 50 people on, one afternoon a year between day 196 and 250. Up to 14 people fly, the browser shows nine kites; the others watch. In the evening two prizes: the highest flight and the finest crash. **Gate `kite`:** with 45 % at full strength a kite then hangs in the church tower for 8 to 18 days, until somebody climbs up. Vote: `drachen_wiese` (40 coins), a field away from the church. Check: `tools/kite-check.ts`.
+
+## 135. Chimney sweep (`server/feger.ts`, class `Feger`, `sim.feger`)
+
+From 60 people on, one person, one house per working day. A chimney counts as clean for 180 days. `fire()` = 1 − 0.45 × share of clean chimneys, used by `drama.ts` for house fires. People nearby may touch a button. **Gate `soot`:** 2 % per chimney at full strength that the brush gets stuck and the house is full of smoke for 3 to 6 hours. Vote: `feger_besen` (45 coins). Check: `tools/sweep-check.ts`.
+
+## 136. Observatory (`server/sternwarte.ts`, class `Sternwarte`, `sim.sternwarte`)
+
+Project `sternwarte`, 130 people, after the academy, needs the law `fernrohr`, 640 coins. Six nights in ten are clear; then it is open from 20:00 to 24:00, for up to nine people at a time. Research and exploring ×1.04. After a night with at least five looks a new star may be found (3.5 %), named after a villager. **Gate `lens`:** 2 % per such night that the great discovery is a fly. Vote: `stern_deckel` (60 coins). Check: `tools/observatory-check.ts`.
+
+## 137. Department store (`server/kaufhaus.ts`, class `Kaufhaus`, `sim.kaufhaus`)
+![The department store at night](images/department-store.jpg)
+
+Project `kaufhaus`, 180 people, after the dynamo, 1800 coins. Open from 9:00 to 19:00 except on Sundays, up to 14 people inside. A purchase costs 2 to 6 coins, a quarter of it goes to the village; on one day in twenty everything is half price. Trade ×1.05, newcomers ×1.03. **Gate `lift`:** the lift stops for 70 to 180 minutes with up to four people, who like each other better afterwards. Vote: `lift_seil` (180 coins). Check: `tools/store-check.ts`.
+
+## 138. Signal tower (`server/signalturm.ts`, class `Signalturm`, `sim.signalturm`)
+![The signal tower at night](images/signal-tower.jpg)
+
+Project `signalturm`, 100 people, 340 coins, inland only; by the sea the council builds the lighthouse instead. The keeper is up there from 18:00 on. As long as the lamp burns, fire and flood happen by themselves only 0.65 times as often (`warn()`), nights are a little safer and caravans more frequent. **Gate `lamp`:** a storm puts the lamp out with 30 % at full strength, for 4 to 8 hours. Vote: `turm_glas` (90 coins). Check: `tools/signal-check.ts`.
+
+The three buildings are in `client/three/models/neustadt.ts`; clotheslines, ladder, stuck kite and the beam in `client/three/neustadt3d.ts`, drawn by `werk3d.ts` (`eleventh`).
+
+## 139. Growth of large towns (`server/land.ts`, `wachstum.ts`, `wohnen.ts`)
+Large towns used to stop at about 235 people. Three limits depend on fields per head: births fall to 0.15 below 2.2, house plots stop below 2.5, newcomers stop below 3.2 (`GROW.fields`). More fields need the vote `land_rodung`, and with priority 2 it was pushed off the council's agenda of five for years.
+
+- `feeds()` is what the fields feed: tiles × max(1, 0.9 × yield lever `feld`). Births, plots and newcomers use it, so better farming counts.
+- `tight()`: at least 80 people (`GROW.town`) and less than 3.7 fields a head. Then `land_rodung` gets priority 5. A smaller village is treated as before.
+- Newcomers are sought up to 360 people (`GROW.people`), so that every gate can open fully; the last ones do at 290.
+
+Measured with the same worlds: villages of 70 and 85 people are identical after a year (115 and 132 people). A town of 200 reached 254 after 480 days, with the old rules 218. Check: `tools/bigtown-check.ts`.
+
+## 140. Message in a bottle (`server/flaschenpost.ts`, class `Flaschenpost`, `sim.flaschenpost`)
+From 35 people on a bottle washes up every 30 to 70 days, not in winter, and lies there for up to 9 days. Whoever finds it owes an answer and carries it to the water; the next letter comes 12 to 24 days later. From the fifth letter on the writer turns up with 22 % per letter (if there is room and strangers are allowed); after eleven letters the friendship ends. **Gate `letter`:** with 40 % at full strength the letter was meant for somebody else, who is angry and keeps the friend. Vote: `flasche_kasten` (18 coins). Check: `tools/bottle-check.ts`.
+
+## 141. Raft race (`server/flossrennen.ts`, class `Flossrennen`, `sim.flossrennen`)
+![Rafts on the river](images/raft-race.jpg)
+
+Once every summer (days 125 to 172), 50 people; three crews of two, four from 90 people on. `stretch()` finds 8 to 17 tiles of river without a bridge, stones or the ferry. They build from 8:30 to 13:00, start at 14:30 and need about 55 minutes. While they row, the crew is "inside" `@raft`, and the client moves the rafts from the start time and the speed, without extra messages. The winners get 20 coins. **Gate `raftwreck`:** one raft falls apart after 30 to 70 % of the way with 45 % at full strength; the crew swims and may catch a cold. Vote: `floss_seil` (40 coins). Check: `tools/raftrace-check.ts`.
+
+## 142. Day nursery (`server/kinderstube.ts`, class `Kinderstube`, `sim.kinderstube`)
+![The nursery on its rope](images/nursery.jpg)
+
+Project `kinderstube`, 75 people, 300 coins, near the school. Open on workdays from 8:00 to 15:30 for children from one to five; work goes 1.5 % faster. At 10:00 they walk along a fixed path towards the square and back (`out`), at most 14 children on the rope; the client draws them, the children themselves stay "inside". **Gate `headcount`:** with 3 % per walk at full strength one is missing for one to three hours, or there is one too many. Vote: `stube_muetzen` (55 coins). Check: `tools/nursery-check.ts`.
+
+## 143. Hedge maze (`server/irrgarten.ts`, class `Irrgarten`, `sim.irrgarten`)
+![The hedge maze](images/hedge-maze.jpg)
+
+Project `irrgarten`, 110 people, 220 coins, 3 × 3 tiles at the edge of town. The height grows from 22 % to 100 % in 1080 days and decides how long people walk in it (14 to 60 minutes). **Gate `hedge`:** once the hedge is half grown, somebody is late for supper with 6 % a day at full strength, at most every 40 days; family and neighbours shout directions. Vote: `irr_hocker` (45 coins). Check: `tools/maze-check.ts`.
+
+## 144. Sculptor and fountain (`server/bildhauer.ts`, class `Bildhauer`, `sim.bildhauer`)
+![The fountain](images/fountain.jpg)
+
+Project `springbrunnen`, 120 people, 520 coins. It may stand closer to its neighbours than other buildings, but never in front of a door, so it finds a place beside the square. Everybody from 16 on votes between the person of best name, the oldest, and somebody who is missed. Carving takes 1500 minutes or 60 days, then the statue is unveiled; after 1440 days there is a new vote. The water runs from 6:00 to 23:00, not in winter. Coins in the basin go to the treasury once a week. **Gate `likeness`:** with 55 % at full strength the statue looks like nobody in town. Vote: `statue_kopf` (90 coins). Check: `tools/fountain-check.ts`.
+
+## 145. Water tower and taps (`server/wasserturm.ts`, class `Wasserturm`, `sim.wasserturm`)
+![A burst pipe](images/burst-pipe.jpg)
+
+Project `wasserturm`, 150 people, 900 coins, after the engine house. The plumber lays pipes to the nearest house without a tap: 320 minutes and 6 coins each, not in winter. `tap(home)` is what `wasser.ts` asks before somebody goes for water. With all houses connected people are ill 5 % less and work 1.5 % faster. **Gate `pipe`:** with 1.2 % a day at full strength, three times that in winter, a pipe bursts; houses within 9 tiles are dry until 1100 minutes of work are done, and in winter the street is an ice rink. Vote: `rohr_stroh` (120 coins). Check: `tools/watertower-check.ts`.
+
+The four buildings are in `client/three/models/wasserspiel.ts`; bottle, rafts, the walk on the rope, hedges, statue, water jets, taps and ice in `client/three/wasserspiel3d.ts`, drawn by `werk3d.ts` (`twelfth`).
+
+## 146. Conversations and decisions without AI (`server/gespraech.ts`, class `Gespraech`, `sim.gespraech`)
+Used when no AI service is configured, and as the stand-in whenever a call fails or comes too late (`Brain.dialogue(…, instead)`).
+
+- `script(a, b)` picks one of 20 subjects by what the two have in common (news, a hunch, work, family, plans, the current motion of the council, building sites, weather, matters of opinion) and lays out three to seven lines in which one answers the other. Agreement, dispute and what is remembered follow from beliefs, temperament and friendship.
+- `freeTime` sends somebody to a person with an aim: peace, a visit, help, learning, meeting a newcomer, family. The other one may refuse.
+- `choose`, `faith`, `sharing` and `stranger` replace fixed chances by weights from belief, character, mood, friends and season.
+- The season report gets its section on talk from `talk()` with the status `"regel"`.
+
+The lines are in `server/text/gespraech.ts` (more than 430 per language), intents and memories in `server/text/entscheidung.ts`. Mood, food and population stay the same as before over a year. Check: `tools/talk-check.ts`.
+
+## 147. Stork nest (`server/storchennest.ts`, class `Storchennest`, `sim.storchennest`)
+![Storks on a chimney](images/storks.jpg)
+
+From 30 people on a pair comes between days 6 and 34, on the same roof as last year if it still stands. After 34 days two to four young hatch, after 64 they learn to fly, between days 182 and 204 all of them leave. Births rise by 3 % while they are there. **Gate `nest`:** with 45 % at full strength the nest sits on a chimney, the people below are a little less happy and catch colds; with 20 % nobody comes that year. Vote: `storch_rad` (35 coins), a cart wheel on a pole, never a chimney again. The client finds the place on the roof with `roofTop` (`client/three/buildings.ts`). Check: `tools/stork-check.ts`.
+
+## 148. Soapbox race (`server/seifenkiste.ts`, class `Seifenkiste`, `sim.seifenkiste`)
+![The starting line](images/soapbox-race.jpg)
+
+Once every spring (days 40 to 86), 55 people. `street()` follows the road from every tile near the square to the lowest neighbour, 8 to 18 tiles, and prefers steep, straight streets without tram tracks. Three or four children from 7 to 14 build from 8:30 to 13:00 and start at 15:00, or up to 40 minutes later if somebody is still climbing in. Whoever has not climbed in by then does not start, and with fewer than two carts the race is called off. In the cart they are "inside" `@kart`; the client moves the carts from start time and speed. **Gate `brakes`:** with 50 % at full strength one cart leaves the street after 35 to 80 % of the way and stops in the beds of the nearest house. Vote: `kiste_bremse` (25 coins). Check: `tools/soapbox-check.ts`.
+
+## 149. Lost property office (`server/fundbuero.ts`, class `Fundbuero`, `sim.fundbuero`)
+![The auction](images/lost-property.jpg)
+
+Project `fundbuero`, 70 people, 240 coins, near the square. Everybody loses something now and then, careful people less often; the shelf holds 24 things, each with its owner. What lies there for 120 days is auctioned on one day between days 236 and 262, from 15:00 to 18:00; the money goes to the treasury, and some people buy their own things. **Gate `umbrella`:** with 3 % a day at full strength, at most every 50 days, two people claim the same umbrella; it is decided after 3 to 9 days, sometimes by a third person. Vote: `fund_worte` (30 coins). Check: `tools/lostfound-check.ts`.
+
+## 150. Time capsule (`server/zeitkapsel.ts`, class `Zeitkapsel`, `sim.zeitkapsel`)
+![The capsule is open](images/time-capsule.jpg)
+
+From 90 people on a box is buried on a free tile near the square (days 95 to 260), with three letters, a guess at the population and two lines copied from the chronicle. After 1800 days it is opened: the guess is compared, a letter and a page are read out word for word; the next box follows at the earliest 330 days later. **Gate `buried`:** with 60 % at full strength nobody remembers the place; wrong holes appear until 420 minutes have been dug or 16 days have passed. Vote: `kapsel_stein` (60 coins). Check: `tools/capsule-check.ts`.
+
+## 151. Chocolate factory (`server/schokofabrik.ts`, class `Schokofabrik`, `sim.schokofabrik`)
+![A sticky street](images/chocolate-street.jpg)
+
+Project `schokofabrik`, 130 people, 760 coins. Every 12 days cocoa arrives: 30 sacks by train or ship, otherwise 12 by mule cart. A sack makes about three bars; a bar costs 2 coins, more than 12 left over go to other towns, and couples give each other boxes for 6 coins. **Gate `vat`:** with 1.2 % a day at full strength, at most every 50 days, a vat runs over; up to 12 tiles are sticky until 700 minutes of scrubbing are done, at most 9 days. Children count half. Vote: `schoko_glocke` (110 coins). Check: `tools/chocolate-check.ts`.
+
+## 152. Cable car (`server/seilbahn.ts`, class `Seilbahn`, `sim.seilbahn`)
+![The station on the hill](images/cable-car.jpg)
+
+Project `seilbahn`, 170 people, 1100 coins, after the engine house. `summit()` picks the best place for the upper station: high, 13 to 40 tiles away, on known land without water, road or field; trees and rocks there are cleared. It runs from 8:30 to 19:00, not in a storm or quarantine, and brings one to nine guests a day. **Gate `gondola`:** with 5 % a day at full strength, at most every 45 days, it stops for 60 to 170 minutes, but only with people in it; somebody climbs up to them. Vote: `seil_winde` (160 coins). Check: `tools/cablecar-check.ts`.
+
+The three buildings are in `client/three/models/schoko.ts`; storks, carts, auction table, box and holes, chocolate, rope, pylons, cabins and the inn on the hill in `client/three/schoko3d.ts`, drawn by `werk3d.ts` (`thirteenth`). `Line` lays the rope over the upper hull of the ground, so that it clears hills and houses.
+
+## 153. Village oven (`server/backofen.ts`, class `Backofen`, `sim.backofen`)
+![Baking day](images/village-oven.jpg)
+
+Project `backofen`, 30 people, 40 coins, near the square. Every 4 days the oven is lit at 6:00. From 7:12 to 11:30 one person per household brings dough, at most 14 loaves; from 13:00 to 19:00 they are fetched. 1.4 flour become 2.2 bread, a loaf stills hunger, and whoever comes meets people. What is still there the next day goes into the store. **Gate `loaves`:** with 20 % per baking day at full strength, at most every 28 days, the loaves are mixed up; pairs of neighbours fall out (60 %) or discover a better recipe. Vote: `ofen_stempel` (25 coins). Check: `tools/oven-check.ts`.
+
+## 154. Raft on a rope and fishing contest (`server/angeln.ts`, class `Angeln`, `sim.angeln`)
+![The fishing contest](images/fishing-contest.jpg)
+
+No building; it begins with 50 people. `find()` looks for the row of the river closest to the square with walkable banks and no bridge, stepping stones, rope ferry or landing stage; if something is built there later, the rope moves. At most three people at a time ride for 10 to 22 minutes, "inside" `@tug`. A trip (`trip`) begins 3 minutes after the first one steps on and ends for everybody when the raft is back; whoever comes in between waits for the next one, and the client draws the raft from the same two times. Once a year between days 176 and 232 five to eight people fish from 8:00, the fish are weighed at 12:30, the winner gets 18 coins and 60 % of the weight goes into the store as fish. **Gate `bought`:** with 40 % at full strength one fish was bought; it does not count, and the next one wins. Vote: `angel_waage` (35 coins). Check: `tools/angling-check.ts`.
+
+## 155. Clock tower (`server/uhrmacher.ts`, class `Uhrmacher`, `sim.uhrmacher`)
+![The clock tower](images/clock-tower.jpg)
+
+Project `uhrturm`, 80 people, 360 coins, near the square. While the clock is right and somebody winds it, work goes 2 % better. **Gate `wrongclock`:** with 2 % a day at full strength, at most every 50 days, it is 35 to 100 minutes slow (70 %) or fast for 2 to 6 days: `misled` keeps people at breakfast after 7:00 or sends them to locked doors too early, and work suffers by 2 %. The hands in the scene show what the clock says, not what time it is. Vote: `uhr_sonne` (45 coins). Check: `tools/clocktower-check.ts`.
+
+## 156. Palm house (`server/palmenhaus.ts`, class `Palmenhaus`, `sim.palmenhaus`)
+![The vine](images/palm-house.jpg)
+
+Project `palmenhaus`, 110 people, 620 coins, needs the law `glaswaerme`. It starts with two plants, and every 18 to 40 days one of 14 kinds is added. Open from 9:00 to 18:30 for one coin, twice as popular in winter; every 45 to 90 days a flower opens from 20:00 to 23:30. **Gate `vine`:** with 1.2 % a day at full strength, at most every 55 days, not in winter and only with three plants or more, one of them takes up to 12 tiles around the house until 800 minutes of cutting are done, at most 11 days. Vote: `palme_ziege` (60 coins). Check: `tools/palmhouse-check.ts`.
+
+## 157. Newspaper office (`server/redaktion.ts`, class `Redaktion`, `sim.redaktion`)
+![The newspaper office](images/newspaper-office.jpg)
+
+Project `redaktion`, 140 people, 520 coins, after the printing house. Every day the first sentence of an entry from yesterday's chronicle becomes the headline (festivals and quarrels before small talk), on quiet days one of seven stand-ins. Two children from 9 to 14 sell it on the square before school and in the afternoon. The weekly gazette of the chronicler is not affected. **Gate `falsehood`:** with 2 % a day at full strength, at most every 40 days, the headline is made up; for one or two days up to 16 people at a time pack, then the correction follows. Vote: `presse_lektor` (70 coins). Check: `tools/newspaper-check.ts`.
+
+## 158. Paddle steamer (`server/raddampfer.ts`, class `Raddampfer`, `sim.raddampfer`)
+![On a sandbank](images/paddle-steamer.jpg)
+
+Project `dampfersteg`, 180 people, 1400 coins, after the engine house, by the river. From day 20 to day 265 it sails at 10:00, 13:30 and 16:30 for 100 minutes: down, up and home, at most 24 rows each way. `range()` stops two rows before stepping stones and the rope ferry; bridges are no obstacle, the funnel folds. `steamerAt` (`shared/dampfer.ts`) gives the row for a share of the trip, on both sides. Up to 20 passengers are "inside" the landing until the trip is over; whoever arrives too late stays behind. **Gate `aground`:** with 1.2 % a day at full strength, at most every 45 days, it sits on a sandbank for 80 to 200 minutes, or until 300 minutes have been pulled from the bank; the rest of the trip moves back. Vote: `dampf_lot` (120 coins). Check: `tools/steamer-check.ts`.
+
+The five buildings are in `client/three/models/dampfer.ts`; embers, loaves, raft, rods, scale, hands, figures, vine, flower, goat, newspaper, ship, pier and sandbank in `client/three/dampfer3d.ts`, drawn by `werk3d.ts` (`fourteenth`, `sail`).
+
+## 159. How the program for the browser is split (`server/buendel.ts`, `client/spaeter.ts`)
+`bundle()` builds an entry and several parts. The page `client/index3d.html` lists the parts that the first picture needs (`@PARTS`) and loads them side by side with one progress bar. Two parts follow by themselves afterwards: the scenes of the expansions (`client/three/szenen.ts`, class `Scenes`) while the ground is being built, and the Land tab (`client/land.ts`) when it is opened, or when the browser has nothing else to do.
+
+- The name of a part contains a hash of its contents, so it can be cached for ever. After a deploy the old names are gone: `spaeter.ts` tries again after 1.5 and 5 seconds and then reloads the page once (`sessionStorage`, key `thecity.parts`). If it still fails, the village works without its fairs and ferris wheels.
+- Never import `szenen.ts`, `land.ts` or anything that only they need from the start program; otherwise it moves back into the first download. `tools/budget-check.ts` measures this: at most 530 KB packed for the first picture, 130 KB later, and the late parts may not be fetched at the start.
+
+## 160. Scarecrow contest (`server/vogelscheuche.ts`, class `Vogelscheuchen`, `sim.scheuchen`)
+![Scarecrows on the fields](images/scarecrows.jpg)
+
+No building; 30 people. Once a year between days 52 and 84 one person each from up to nine households puts up a scarecrow, on fields at least 4 tiles apart and as close to the square as possible. They are judged at 15:00, the winner gets 12 coins. Until day 262 they stay and fields carry 1.5 % more. **Gate `lookalike`:** with 45 % at full strength one of them is taken for the elder for 6 to 12 days, and people go there for advice (`strohrat`). Vote: `scheuche_schild` (20 coins). Check: `tools/scarecrow-check.ts`.
+
+## 161. Ice cream cart (`server/eiswagen.ts`, class `Eiswagen`, `sim.eiswagen`)
+![The ice cream cart](images/ice-cream-cart.jpg)
+
+No building; 55 people and an ice house with ice in it. Between days 88 and 184 the cart stops at up to five places a day from 12:00 to 19:00, always on to the nearest one; a scoop costs one coin, one per person and day. The flavour changes every seven days. **Gate `cartroll`:** with 2 % a day at full strength, at most every 30 days, it sets off by itself; `slope` always takes the lowest tile next door, at most 14, and stops in the river at the latest. It lies there for 120 to 260 minutes, less if people help. Vote: `eis_bremse` (40 coins). Check: `tools/icecart-check.ts`.
+
+## 162. Vet (`server/tierarzt.ts`, class `Tierarzt`, `sim.tierarzt`)
+![The waiting room](images/vet.jpg)
+
+Project `tierarztpraxis`, 85 people, 380 coins. One to four patients a day, not on Sundays, from 8:30 to 15:30, for two coins; farmers bring other animals than the rest. The herds do 2 % better. **Gate `mixup`:** with 3 % a day at full strength, at most every 40 days, two different animals go home with the wrong people for 2 to 5 days; in a quarter of the cases they want to keep it that way. Vote: `tier_schleife` (45 coins). Check: `tools/vet-check.ts`.
+
+## 163. Detective (`server/detektei.ts`, class `Detektei`, `sim.detektei`)
+![The detective's office](images/detective.jpg)
+
+Project `detektei`, 115 people, 460 coins. Every 5 to 14 days a riddle, never the same twice running, solved after 2 to 6 days for four coins. Up to 12 chalk marks lead from one door to another; the detective follows them, children too. The secret admirer is the person who likes the client best, and afterwards both know. **Gate `wrongman`:** with 28 % per riddle at full strength somebody innocent is accused, usually somebody the detective does not like; 3 to 7 days later there is an apology. Vote: `detektiv_beweis` (30 coins). Check: `tools/detective-check.ts`.
+
+## 164. Ski hill (`server/skihuette.ts`, class `Skihuette`, `sim.skihuette`)
+![The jumping contest](images/ski-hill.jpg)
+
+Project `skihuette`, 145 people, 640 coins, in the hills. `summit()` looks for the highest place 5 to 13 tiles away whose way down is free of houses, water, roads and fields; nobody builds on the slope (`kept`), and its trees are felled. With snow it is open from 9:30 to 17:00 for at most 12 people and two coins. On a Sunday between days 300 and 344 up to eight people jump from 12:30 to 15:00 for 25 coins. **Gate `avalanche`:** with 3 % a day at full strength, at most every 25 days, the slope is shut for 2 to 5 days or until it is dug free; at the contest the second best may end in a haystack. Vote: `ski_zaun` (110 coins). Check: `tools/ski-check.ts`.
+
+## 165. Tube mail (`server/rohrpost.ts`, class `Rohrpost`, `sim.rohrpost`)
+![Tubes over the roofs](images/tube-mail.jpg)
+
+Project `rohrpost`, 185 people, 1300 coins, after the engine house. Every 5 days a tube is laid to the next important building within 40 tiles (`FIRST` gives the order), at most nine; trade gains up to 3 %, work 1 %. **Gate `tubejam`:** with 3.5 % a day at full strength, at most every 30 days, a capsule gets stuck for 1 to 4 days, and nothing moves; or (40 %) a love letter is read out in the town hall. Vote: `rohr_buerste` (90 coins). Check: `tools/tubemail-check.ts`.
+
+The four buildings are in `client/three/models/rohr.ts`; scarecrows, crows, cart, patients, chalk marks, slope, skiers, avalanche, tubes and capsules in `client/three/rohr3d.ts`, drawn by `werk3d.ts` (`fifteenth`, `skiing`, `whizz`).
+
+## 166. Mill race (`server/muehlgraben.ts`, class `Muehlgraben`, `sim.muehlgraben`)
+![Water under the wheel](images/mill-race.jpg)
+
+Every mill with a wheel (the village mill, the watermill, the sawmill from stage 2) stands on a narrow ditch: out of the river, under the wheel, back into the river. `wheelOf` (`shared/muehlgraben.ts`) says where the wheel sits, for the server and the client alike. `lead` looks for the cheapest way to the water around houses, canal and railway, or into the ditch of another mill. It is there as soon as the mill stands, also in old saves, without a project or a cost; if there is no way, it tries again every 12 days. The tiles are kept in `map.races`; nobody builds or ploughs there, a road or a doorstep gets a small bridge, anywhere else wading takes time. Drawn by `client/three/graben3d.ts`. Check: `tools/millrace-check.ts`.

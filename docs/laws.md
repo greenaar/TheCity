@@ -1,6 +1,6 @@
-# The 90 newer entries of the knowledge tree
+# The 100 newer entries of the knowledge tree
 
-82 true laws and 8 superstitions (`server/gesetze.ts`, texts in `server/text/gesetze.ts`), on top of the 103 older laws.
+92 true laws and 8 superstitions (`server/gesetze.ts`, texts in `server/text/gesetze.ts`), on top of the 106 older laws.
 
 - **They change no pace.** Gates (`learned` in `server/reife.ts`) and the eras 1 to 7 count only the older laws, so hardships do not come earlier. People find and try out more as long as newer laws are open, so the older ones come only a little later (about 11 % fewer experiments on them in a 50-day comparison).
 - **"Also needs"** is the field `when`: nobody thinks about the law before the village has that thing. Once discovered it stays known, even if the building burns down.
@@ -95,6 +95,16 @@ The table is written by `tools/laws-table.ts` from the code.
 | **The dark chamber** | 6 | Ground glass magnifies; Lines that meet far away | Research +1 %; pictures turn out better, 15 % faster (maler.ts) | the painter's studio | `dunkelkammer` |
 | **Steam pushes** | 6 | The piston pump; Hardened steel | Research +2 %; opens the engine house and era 7 | the inventors' workshop | `dampfdruck` |
 | **The governor** | 6 | Steam pushes; The escapement measures the hours | Work in general +2 %; hardships of gate `steam` −50 %; belts pull 5 % more (maschine.ts) | the engine house | `fliehkraftregler` |
+| **Spade and basket** | 2 | Resting fields bear double | Fieldwork +2 %; small mounds; with clay, ponds (erdbau.ts) | – | `spaten` |
+| **Taking apart without breaking** | 2 | Oak bark hardens iron | Building progress +2 %; hardships of gate `wall` −20 %; empty houses are taken apart, twice as many boards are kept; buildings can move (umbau.ts) | – | `abbau` |
+| **Clay holds water** | 2 | Airy granaries keep grain | Spoilage of stores −1 %; hardships of gate `leak` −25 %; garden ponds, with the spade large ones (erdbau.ts) | – | `lehmdicht` |
+| **Stakes and cord** | 3 | Spade and basket; Lime mortar binds stone | Building progress +2 %; hardships of gate `boundary` −15 %; level plots, straighter lanes (erdbau.ts, umbau.ts) | – | `pflockschnur` |
+| **Woven banks** | 3 | Spade and basket; Fish traps against the current | Fishing +1 %; hardships of gate `leak` −20 %; banks that hold (erdbau.ts) | – | `flechtufer` |
+| **Rollers and levers** | 4 | Spoked wheels run lighter; Taking apart without breaking | Building progress +2 %; hardships of gate `stuck` −30 %; a whole house rolls to a new plot (umbau.ts) | – | `rollenhebel` |
+| **The coffer dam** | 4 | Clay holds water; Woven banks | Building progress +1 %; hardships of gate `leak` −20 %; the river can be made wider or narrower (erdbau.ts) | – | `fangdamm` |
+| **A plan of the town** | 5 | The plumb line and square; Stakes and cord | Roads +1 %; hardships of gate `boundary` −25 %; large buildings replace small ones, streets get a new line (umbau.ts) | – | `stadtplan` |
+| **Walls against the hill** | 5 | The stone arch bears; Spade and basket | Building progress +2 %; hardships of gate `wall` −20 %; hills can be flattened or raised (erdbau.ts) | – | `stuetzmauer` |
+| **Digging with steam** | 6 | Steam pushes; Walls against the hill | Building progress +2 %; hardships of gate `wrongdig` −25 %; the steam shovel (bagger.ts) | the engine house | `dampfbaggern` |
 
 ### Superstitions
 

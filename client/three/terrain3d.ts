@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { TileMesh } from "./tiles.ts"; // [Performance]
 import type { Building, Terrain, WorldMap } from "../../shared/protocol.ts";
 import { HEIGHT_SCALE } from "./api.ts";
-import { LAYER, noiseTexture, terrainArrays } from "./texlib.ts";
+import { groundArrays, groundNoise, LAYER } from "./texlib.ts";
 import { quality } from "./quality.ts";
 import type { GrassInputs } from "./grass.ts";
 import { getTexture } from "./texlib.ts";
@@ -86,6 +86,10 @@ export interface TerrainUniforms {
 const FIELD_CODE: Record<string, number> = { b: 1, p: 2, s: 3, g: 4, h: 5, r: 6, v: 7, f: 8, x: 9, w: 10 };
 
 const sstep = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+/** [Small updates] the gentle waves of the open land depend on the place alone: worked out once per map size, not again for every new road */
+let waves: { key: string; f: Float32Array } | undefined;
+const wavesFor = (W: number, H: number, VW: number, VH: number) => { const key = `${W},${H},${VW}`; if (waves?.key !== key) { const f = new Float32Array(VW * VH); for (let j = 0; j < VH; j++) for (let i = 0; i < VW; i++) f[j * VW + i] = (fbm(i / R * 0.35, j / R * 0.35, 7, 3) - 0.5) * 0.35; waves = { key, f }; } return waves.f; };
 
 export function buildTerrain(map: WorldMap, buildings: Building[], maxAniso: number): TerrainData {
   const W = map.width, H = map.height;
@@ -251,6 +255,10 @@ export function buildTerrain(map: WorldMap, buildings: Building[], maxAniso: num
   const hv = new Float32Array(VW * VH), lv = new Float32Array(VW * VH), mv = new Float32Array(VW * VH);
   const roadish = new Float32Array(VW * VH);
   const roadF = Float32Array.from(map.terrain, (t) => (t === "road" || t === "plaza" ? 1 : 0));
+  // [Ground] a road lies level across its width: its height is taken along the road, not from the slope beside it. Rock stands out of the ground.
+  const rockF = Float32Array.from(map.terrain, (t) => (t === "rock" ? 1 : 0)), level = hb.slice();
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (roadF[ti(x, y)]) { let s = 0, n = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < W && yy < H && roadF[ti(xx, yy)]) { s += hb[ti(xx, yy)]!; n++; } } level[ti(x, y)] = s / n; }
+  const wave = wavesFor(W, H, VW, VH);
   for (let j = 0; j < VH; j++) for (let i = 0; i < VW; i++) {
     const X = i / R, Z = j / R;
     let h = sampleT(hb, X, Z);
@@ -259,11 +267,12 @@ export function buildTerrain(map: WorldMap, buildings: Building[], maxAniso: num
     const d = sampleT(dist, X, Z);
     roadish[vi(i, j)] = sampleT(roadF, X, Z);
     // gentle painterly undulation on open land
-    h += (fbm(X * 0.35, Z * 0.35, 7, 3) - 0.5) * 0.35 * (1 - roadish[vi(i, j)]! * 0.7);
+    h += wave[vi(i, j)]! * (1 - roadish[vi(i, j)]! * 0.7);
+    const rk = sampleT(rockF, X, Z), rd = sstep(0.05, 0.6, roadish[vi(i, j)]!); if (rd > 0) h += (sampleT(level, X, Z) - sampleT(hb, X, Z)) * rd;
+    if (rk > 0) h += sstep(0.25, 0.95, rk) * (1 - rd) * (0.16 + fbm(X * 1.1, Z * 1.1, 23, 2) * 0.42);
     if (d < 3.5) h = Math.max(h, L + 0.14 * (1 - sstep(0.3, 0.7, m)) + 0.03 * Math.max(0, 3.5 - d));
     const t = sstep(0.28, 0.72, m);
-    const bed = L - 0.42 - (fbm(X * 0.7, Z * 0.7, 9, 2) - 0.5) * 0.15;
-    hv[vi(i, j)] = h * (1 - t) + bed * t;
+    hv[vi(i, j)] = t > 0 ? h * (1 - t) + (L - 0.42 - (fbm(X * 0.7, Z * 0.7, 9, 2) - 0.5) * 0.15) * t : h;
     lv[vi(i, j)] = L;
     mv[vi(i, j)] = m;
   }
@@ -383,9 +392,9 @@ export function buildTerrain(map: WorldMap, buildings: Building[], maxAniso: num
   const fieldTex = new THREE.DataTexture(fieldData, W, H, THREE.RedFormat, THREE.UnsignedByteType);
   fieldTex.magFilter = fieldTex.minFilter = THREE.NearestFilter;
   fieldTex.needsUpdate = true;
-  const arrays = terrainArrays(maxAniso);
+  const arrays = groundArrays(maxAniso);
   const layers = arrays.albedo;
-  const noise = noiseTexture();
+  const noise = groundNoise();
   const HQ = quality === "niedrig" ? 0 : 1;
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.94, metalness: 0 });
   mat.onBeforeCompile = (sh) => {
@@ -804,7 +813,7 @@ vec3 tNrmW = normalize(vWNrm);
     setTrodden(m) { roads.setTrodden(m); },
     setBridgeGrade(grade) { rebuildBridges(Math.max(1, Math.min(3, grade | 0))); },
     dispose() {
-      mesh.dispose(); mat.dispose(); arrays.dispose(); fieldTex.dispose(); roads.tex.dispose(); noise.dispose(); typeTex.dispose(); knownTex.dispose();
+      mesh.dispose(); mat.dispose(); fieldTex.dispose(); roads.tex.dispose(); typeTex.dispose(); knownTex.dispose();
       skirt.geometry.dispose(); (skirt.material as THREE.Material).dispose();
       bridgeGroup.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
     },

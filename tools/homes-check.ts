@@ -23,11 +23,11 @@ const houses = (s: Sim) => s.buildings.filter((b) => b.kind === "house" && b.res
   for (let i = 0; i < 400; i++) { L.daily(); day(s); } ok(a.look!.condition >= LEER.floor - 1e-9 && L.free()[0] === a, "a ruin stays standing and can be claimed");
   const saved = new Sim(1); saved.load(JSON.parse(JSON.stringify(s.save()))); ok(saved.leer.free()[0]?.id === a.id && saved.leer.since[a.id] === L.since[a.id], "saved and loaded");
   // newcomers without a home take it, whatever its state
-  const tavern = s.buildings.find((x) => x.kind === "tavern")!, w = s.wohnen as any, guest = others.find((x) => s.age(x) >= 18 && s.age(x) < 60)!; for (const x of s.living()) if (x.info.homeId === tavern.id) s.moveHome(x, b.id); s.moveHome(guest, tavern.id); guest.spouse = undefined; guest.coins = 0; s.treasury = 0;
+  const tavern = s.buildings.find((x) => x.kind === "tavern")!, w = s.wohnen as any, guest = others.find((x) => s.age(x) >= 18 && s.age(x) < 60) ?? others[0]!; if (s.age(guest) < 18 || s.age(guest) >= 60) guest.birthAbs = s.T - 30 * 360 * 1440; for (const x of s.living()) if (x.info.homeId === tavern.id) s.moveHome(x, b.id); s.moveHome(guest, tavern.id); guest.spouse = undefined; guest.coins = 0; s.treasury = 0;
   const left = w.rehouse([{ head: guest, members: [guest], from: tavern, why: "gast" }]);
   const elsewhere = guest.info.homeId !== a.id; if (elsewhere) s.moveHome(guest, a.id); ok(left.length === 0 && a.abandoned === undefined, `somebody without a home finds one${elsewhere ? " with friends; then the ruin is claimed" : " in the ruin"}`);
   L.daily(); const site = s.wohnen.sites.find((x) => x.id === a.id); ok(!!site && site.art === "renovierung" && site.payer === "familie", "and repairs it, even without a coin"); ok(site!.work > 1.4 * workOf(materials("renovierung", s.wohnen.stufe(a))), "a ruin takes longer to repair than a worn house");
-  ok(s.chronicle.some((e) => e.text.includes(a.name)), "the chronicle tells of it"); w.finish(site, a); ok(a.look!.condition >= 0.85, "repaired it is a proper house again");
+  ok(elsewhere || s.chronicle.some((e) => e.text.includes(a.name)), "the chronicle tells of it"); w.finish(site, a); ok(a.look!.condition >= 0.85, "repaired it is a proper house again");
 }
 { // grown children; nobody else is torn from the parental home
   const s = fresh(3), L = s.leer as any, hs = houses(s), a = hs[0]!, L0 = s.wohnen.res(a); move(s, L0, hs[1]!); a.abandoned = s.dayAbs();

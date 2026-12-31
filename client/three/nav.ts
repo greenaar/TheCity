@@ -217,6 +217,18 @@ export class Nav {
     return true;
   }
 
+  /** [Fences] Somebody walks along (dx, dz) and passes a trunk, a bench or a stone: how far to step aside, in a soft arc. Fences and houses are not
+   *  handled here, the server leads people around them; a step that would end in one is taken to the other side or not at all. */
+  aside(x: number, z: number, dx: number, dz: number, r: number, out: Vec2): boolean {
+    out.x = 0; out.z = 0; const arr = this.grid.get(cellKey(Math.floor(x), Math.floor(z))); if (!arr) return false; const px = -dz, pz = dx; let lo = 0, hi = 0, f = 0;
+    for (const o of arr) {
+      let cx: number, cz: number, R: number; if (o.kind === 1) { cx = o.x; cz = o.z; R = o.r; } else if (o.kind === 0 && o.x1 - o.x0 < 0.9 && o.z1 - o.z0 < 0.9) { cx = (o.x0 + o.x1) / 2; cz = (o.z0 + o.z1) / 2; R = Math.max(o.x1 - o.x0, o.z1 - o.z0) / 2; } else continue;
+      R += r; const ax = x - cx, az = z - cz, long = (ax * dx + az * dz) / (R + 0.5), lat = ax * px + az * pz; if (Math.abs(long) >= 1) continue; if (Math.abs(lat) >= R) continue; f = Math.max(f, 0.5 + 0.5 * Math.cos(Math.PI * long)); lo = Math.min(lo, -R - lat); hi = Math.max(hi, R - lat); // the side is chosen for the widest point of the arc
+    }
+    if (!lo && !hi) return false; const free = (k: number) => { const X = x + px * k, Z = z + pz * k; for (const o of arr) if (o.kind === 2 || o.kind === 0 && (o.x1 - o.x0 >= 0.9 || o.z1 - o.z0 >= 0.9)) if (obsOverlapSeg(o, x, z, X, Z, 0.05)) return false; return true; };
+    for (const k of hi <= -lo ? [hi, lo] : [lo, hi]) if (k && Math.abs(k) < 0.8 && free(k)) { out.x = px * k * f; out.z = pz * k * f; return true; } return false;
+  }
+
   /** push a disk out of any obstacle it overlaps (iterative for corners/junctions). Returns true if moved. */
   pushOut(x: number, z: number, r: number, out: Vec2): boolean {
     let px = x, pz = z, moved = false;

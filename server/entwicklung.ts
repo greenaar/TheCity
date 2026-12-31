@@ -156,7 +156,7 @@ export class Entwicklung {
     if (this.enabled) {
       for (const id of this.act) { const h = TREE_BY.get(id); apply(h?.mods); for (const [g, v] of Object.entries(h?.soft ?? {}) as [GateName, number][]) this.soft[g] = (this.soft[g] ?? 1) * v; }
       for (const [id, n] of Object.entries(this.built)) { const p = PROJECT.get(id); if (p && n > 0) apply(p.mods, (this.s.geld?.eff(id) ?? 1) * (this.s.geld?.lvlFactor(id) ?? 1)); } // [Money] decayed works help less; extended works help more
-      for (const mm of [...this.s.fremde.mods(), ...this.s.rivale.mods(), ...this.s.heiler.mods(), ...this.s.gefaehrten.mods(), ...this.s.grabung.mods(), ...this.s.erfinder.mods(), ...this.s.heilige.mods(), ...this.s.wasserbau.mods(), ...this.s.museum.mods(), ...this.s.therme.mods(), ...this.s.musik.mods(), ...this.s.mode.mods(), ...this.s.garten.mods(), ...this.s.eremit.mods(), ...this.s.kaffee.mods(), ...this.s.akademie.mods(), ...this.s.wetterwarte.mods(), ...this.s.kutsche.mods(), ...this.s.alchemie.mods(), ...this.s.maler.mods(), ...this.s.maschine.mods(), ...this.s.falken.mods(), ...this.s.eisenbahn.mods(), ...this.s.gaslicht.mods(), ...this.s.theater.mods(), ...this.s.kasse.mods(), ...this.s.telegraf.mods(), ...this.s.photo.mods(), ...this.s.ballspiel.mods(), ...this.s.hotel.mods(), ...this.s.imker.mods(), ...this.s.zoo.mods(), ...this.s.strom.mods(), ...this.s.kaeserei.mods(), ...this.s.spielzeug.mods(), ...this.s.telefon.mods(), ...this.s.kino.mods(), ...this.s.tram.mods(), ...this.s.lauben.mods(), ...this.s.barbier.mods(), ...this.s.radio.mods(), ...this.s.auto.mods(), ...this.s.tischler.mods(), ...this.s.badestelle.mods(), ...this.s.eiskeller.mods(), ...this.s.zahn.mods(), ...this.s.flieger.mods()]) apply(mm); // [Newcomers] [Rival town] [Medicine]
+      for (const mm of [...this.s.fremde.mods(), ...this.s.rivale.mods(), ...this.s.heiler.mods(), ...this.s.gefaehrten.mods(), ...this.s.grabung.mods(), ...this.s.erfinder.mods(), ...this.s.heilige.mods(), ...this.s.wasserbau.mods(), ...this.s.museum.mods(), ...this.s.therme.mods(), ...this.s.musik.mods(), ...this.s.mode.mods(), ...this.s.garten.mods(), ...this.s.eremit.mods(), ...this.s.kaffee.mods(), ...this.s.akademie.mods(), ...this.s.wetterwarte.mods(), ...this.s.kutsche.mods(), ...this.s.alchemie.mods(), ...this.s.maler.mods(), ...this.s.maschine.mods(), ...this.s.falken.mods(), ...this.s.eisenbahn.mods(), ...this.s.gaslicht.mods(), ...this.s.theater.mods(), ...this.s.kasse.mods(), ...this.s.telegraf.mods(), ...this.s.photo.mods(), ...this.s.ballspiel.mods(), ...this.s.hotel.mods(), ...this.s.imker.mods(), ...this.s.zoo.mods(), ...this.s.strom.mods(), ...this.s.kaeserei.mods(), ...this.s.spielzeug.mods(), ...this.s.telefon.mods(), ...this.s.kino.mods(), ...this.s.tram.mods(), ...this.s.lauben.mods(), ...this.s.barbier.mods(), ...this.s.radio.mods(), ...this.s.auto.mods(), ...this.s.tischler.mods(), ...this.s.badestelle.mods(), ...this.s.eiskeller.mods(), ...this.s.zahn.mods(), ...this.s.flieger.mods(), ...this.s.konditorei.mods(), ...this.s.leihbuch.mods(), ...this.s.stadtpark.mods(), ...this.s.riesenrad.mods(), ...this.s.seilbahn.mods(), ...this.s.backofen.mods(), ...this.s.uhrmacher.mods(), ...this.s.palmenhaus.mods(), ...this.s.redaktion.mods(), ...this.s.raddampfer.mods(), ...this.s.scheuchen.mods(), ...this.s.eiswagen.mods(), ...this.s.tierarzt.mods(), ...this.s.detektei.mods(), ...this.s.skihuette.mods(), ...this.s.erdbau.mods(), ...this.s.altbauhof.mods(), ...this.s.vermesser.mods(), ...this.s.hangbuehne.mods(), ...this.s.rohrpost.mods(), ...this.s.schokofabrik.mods(), ...this.s.fundbuero.mods(), ...this.s.storchennest.mods(), ...this.s.wasserturm.mods(), ...this.s.bildhauer.mods(), ...this.s.irrgarten.mods(), ...this.s.kinderstube.mods(), ...this.s.signalturm.mods(), ...this.s.kaufhaus.mods(), ...this.s.sternwarte.mods(), ...this.s.waschtag.mods(), ...this.s.stege.mods()]) apply(mm); // [Newcomers] [Rival town] [Medicine]
       for (const mm of this.s.geld?.leverMods() ?? []) apply(mm); // [Money] privileges of the liege lord, endowments
       // goods with an effect: leather straps make tools last; a market town attracts people
       if ((this.s.economy?.stock().leder ?? 0) >= 5) m.werkzeug = (m.werkzeug ?? 1) * 0.92;
@@ -307,7 +307,7 @@ export class Entwicklung {
   private yearVal(k: string, back = 0) { return this.years[String(this.s.year() - back)]?.[k] ?? 0; }
   private pop() { return this.s.living().filter((a) => !this.isVisitor(a)).length; }
 
-  private projectLean(a: Agent, p?: ProjectDef): number {
+  projectLean(a: Agent, p?: ProjectDef): number {
     if (!p) return -0.3;
     const b = a.beliefs, t = a.info.temperament, s = this.s;
     const rich = a.coins > 300 ? 1 : a.coins > 80 ? 0.4 : 0;
@@ -372,6 +372,32 @@ export class Entwicklung {
       case "badestelle": v += t.sociability * 0.4 - t.anxiety * 0.3 + (s.age(a) < 30 ? 0.3 : 0); break; // [Swimming hole]
       case "eiskeller": v += t.curiosity * 0.2 + 0.1 + (["innkeeper", "fisher", "hunter", "shepherd"].includes(a.info.job) ? 0.4 : 0); break; // [Ice house]
       case "zahnstube": v += (s.zahn.aches[a.info.id] !== undefined ? 1 : 0.15) - t.anxiety * 0.2; break; // [Dentist]
+      case "konditorei": v += t.sociability * 0.3 + (kids ? 0.25 : 0.1) + (["baker", "miller"].includes(a.info.job) ? 0.3 : 0); break; // [Pastry shop]
+      case "stadtpark": v += t.sociability * 0.35 + (kids ? 0.15 : 0) + (s.age(a) > 55 ? 0.3 : 0.05) - (a.info.job === "farmer" ? 0.15 : 0); break; // [Town park]
+      case "sternwarte": v += t.curiosity * 0.5 - (a.info.job === "farmer" ? 0.15 : 0) + (["scholar", "mathematician", "teacher"].includes(a.info.job) ? 0.4 : 0); break; // [Observatory]
+      case "kaufhaus": v += t.curiosity * 0.35 + (["merchant", "innkeeper", "weaver"].includes(a.info.job) ? 0.35 : 0) - (["elder", "priest"].includes(a.info.job) ? 0.15 : 0) + (kids ? 0.05 : 0.1); break; // [Department store]
+      case "signalturm": v += t.anxiety * 0.4 + a.info.conscience * 0.2 + (["watchman", "merchant", "hunter"].includes(a.info.job) ? 0.35 : 0); break; // [Signal tower]
+      case "kinderstube": v += a.info.conscience * 0.2 + t.sociability * 0.2 + (kids ? 0.6 : 0) - (["monk", "hunter"].includes(a.info.job) ? 0.15 : 0); break; // [Day nursery]
+      case "irrgarten": v += t.curiosity * 0.45 - t.anxiety * 0.2 + (["farmer", "woodcutter"].includes(a.info.job) ? 0.15 : 0) + (s.age(a) < 30 ? 0.15 : 0); break; // [Hedge maze]
+      case "springbrunnen": v += t.sociability * 0.4 + (["miner", "merchant", "innkeeper"].includes(a.info.job) ? 0.25 : 0) - (["farmer", "elder"].includes(a.info.job) ? 0.1 : 0); break; // [Sculptor and fountain]
+      case "wasserturm": v += t.curiosity * 0.3 + a.info.conscience * 0.15 + (kids ? 0.2 : 0) + (["smith", "healer", "innkeeper"].includes(a.info.job) ? 0.3 : 0); break; // [Water tower]
+      case "fundbuero": v += a.info.conscience * 0.35 + (s.age(a) > 55 ? 0.2 : 0) + (["weaver", "merchant"].includes(a.info.job) ? 0.15 : 0) - t.stubbornness * 0.1; break; // [Lost property]
+      case "schokofabrik": v += 0.15 + t.sociability * 0.25 + (s.age(a) < 30 ? 0.25 : 0) + (["baker", "innkeeper", "merchant"].includes(a.info.job) ? 0.25 : 0); break; // [Chocolate factory]
+      case "backofen": v += t.sociability * 0.4 + (["baker", "miller", "farmer"].includes(a.info.job) ? 0.3 : 0); break; // [Village oven]
+      case "uhrturm": v += a.info.conscience * 0.3 - t.sociability * 0.1 + (["smith", "merchant", "teacher"].includes(a.info.job) ? 0.3 : 0); break; // [Clockmaker]
+      case "palmenhaus": v += t.curiosity * 0.5 + (["farmer", "healer", "scholar"].includes(a.info.job) ? 0.3 : 0) - 0.05; break; // [Palm house]
+      case "redaktion": v += t.curiosity * 0.4 - t.stubbornness * 0.1 + (["scholar", "teacher", "merchant"].includes(a.info.job) ? 0.3 : 0); break; // [Newspaper office]
+      case "tierarztpraxis": v += a.info.conscience * 0.4 + (["farmer", "shepherd", "hunter"].includes(a.info.job) ? 0.35 : 0) - 0.05; break; // [Vet]
+      case "detektei": v += t.curiosity * 0.5 + (["scholar", "teacher"].includes(a.info.job) ? 0.2 : 0) - 0.05; break; // [Detective]
+      case "altbauhof": v += t.curiosity * 0.3 + (["carpenter", "merchant", "innkeeper"].includes(a.info.job) ? 0.3 : 0); break; // [Salvage yard]
+      case "vermessung": v += a.info.conscience * 0.4 - t.stubbornness * 0.2 + (["scholar", "carpenter"].includes(a.info.job) ? 0.3 : 0); break; // [Surveyor]
+      case "hangbuehne": v += t.sociability * 0.5 + (["innkeeper", "scholar"].includes(a.info.job) ? 0.2 : 0); break; // [Hillside stage]
+      case "baggerhalle": v += t.curiosity * 0.4 - t.anxiety * 0.3 + (["smith", "miner"].includes(a.info.job) ? 0.3 : 0); break; // [Steam shovel]
+      case "skihuette": v += t.curiosity * 0.4 - t.anxiety * 0.3 + (["innkeeper", "hunter", "carpenter"].includes(a.info.job) ? 0.3 : 0); break; // [Ski hill]
+      case "rohrpost": v += t.curiosity * 0.4 - t.stubbornness * 0.1 + (["smith", "merchant", "scholar"].includes(a.info.job) ? 0.3 : 0); break; // [Tube mail]
+      case "dampfersteg": v += t.curiosity * 0.4 - t.anxiety * 0.2 + (["innkeeper", "smith", "merchant"].includes(a.info.job) ? 0.3 : 0); break; // [Paddle steamer]
+      case "seilbahn": v += t.curiosity * 0.4 - t.anxiety * 0.3 + (["innkeeper", "smith", "miner"].includes(a.info.job) ? 0.3 : 0); break; // [Cable car]
+      case "riesenrad": v += t.curiosity * 0.45 - t.anxiety * 0.35 + (s.age(a) < 35 ? 0.25 : 0) + (["innkeeper", "merchant"].includes(a.info.job) ? 0.25 : 0); break; // [Ferris wheel]
       case "flugfeld": v += t.curiosity * 0.6 - t.anxiety * 0.3; break; // [Flying machine]
       case "remise": v += t.curiosity * 0.35 - t.anxiety * 0.1 + (["merchant", "smith", "innkeeper"].includes(a.info.job) ? 0.3 : 0.05); break; // [Tram]
       case "zoo": v += t.curiosity * 0.3 + t.sociability * 0.15 - t.anxiety * 0.15 + (kids ? 0.3 : 0); break; // [Little zoo]
@@ -386,7 +412,7 @@ export class Entwicklung {
     return v;
   }
   private builtN(id: string) { return this.built[id] ?? 0; }
-  private projectOpen(p: ProjectDef): boolean {
+  projectOpen(p: ProjectDef): boolean {
     const s = this.s;
     if (this.projects.some((x) => x.id === p.id)) return false;
     if (this.builtN(p.id) >= (p.repeat ?? 1)) return false;
@@ -407,6 +433,7 @@ export class Entwicklung {
     if (id === "faehre" && !s.fluss.ferrySite()) return T.needFarBank;
     if (id === "kloster" && !s.kloster.asked) return T.needOrder;
     if (id === "hafen" && !s.hafen.coast()) return T.needSea; // [Harbour]
+    if (id === "signalturm" && s.hafen.coast()) return T.needInland; // [Signal tower]
     if (id === "tiefschacht" && !s.schacht.mine()) return T.needPit; // [Deep mine]
     if (id === "obstgarten" && !s.obst.ready()) return T.needSeeds; // [Craft]
     if (id === "kanal" && !s.wasserbau.possible()) return T.needRiver; // [Water works]
@@ -439,14 +466,14 @@ export class Entwicklung {
   }
   /** [What comes next] naechste.ts; nothing for what is built, being built or impossible here */
   waiting(id: string, build?: (x: string) => string, know?: (x: string) => string): { people: number; more: string[]; taler: number } | undefined {
-    const p = PROJECT.get(id); if (!p || this.builtN(id) > 0 || this.projects.some((x) => x.id === id) || (id === "hafen" && !this.s.hafen.coast())) return undefined; return { ...this.wants(p, build, know), taler: p.taler };
+    const p = PROJECT.get(id); if (!p || this.builtN(id) > 0 || this.projects.some((x) => x.id === id) || (id === "hafen" && !this.s.hafen.coast()) || (id === "signalturm" && this.s.hafen.coast())) return undefined; return { ...this.wants(p, build, know), taler: p.taler };
   }
   projectName(id: string): string { return PROJECT.get(id)?.name ?? id; }
   /** council projects that are still locked and what each one waits for (nearest first) */
   private projectsLocked(): { name: string; needs: string[] }[] {
     const out: { name: string; needs: string[] }[] = [];
     for (const p of PROJECTS) {
-      if (this.builtN(p.id) > 0 || this.projects.some((x) => x.id === p.id) || (p.id === "schotterwege" && this.builtN("steinwege") > 0) || (!this.s.hafen.coast() && (p.id === "hafen" || p.id === "leuchtturm")) /* never, far from the sea */) continue;
+      if (this.builtN(p.id) > 0 || this.projects.some((x) => x.id === p.id) || (p.id === "schotterwege" && this.builtN("steinwege") > 0) || (!this.s.hafen.coast() && (p.id === "hafen" || p.id === "leuchtturm")) || (p.id === "signalturm" && this.s.hafen.coast()) /* never, far from the sea */) continue;
       const w = this.wants(p), needs = [...w.more, ...(this.pop() < w.people ? [T.needPop(w.people)] : [])];
       if (needs.length && (!p.stadt || this.stadt)) out.push({ name: p.name, needs }); // town projects have their own card
     }
@@ -464,7 +491,16 @@ export class Entwicklung {
     if (!this.enabled || !this.muddy()) return 1;
     return road ? TUNING.matschWeg[this.roadGrade()]! : TUNING.matschLand;
   }
-  private projectNeed(p: ProjectDef): number {
+  /** [Wish list] the council said no less than two months ago */
+  refused(id: string): boolean { return this.day() - (this.rejected[id] ?? -999) < 60; }
+  /** … since how many days it could have been built */
+  openFor(id: string): number { const d = this.asked[`frei:${id}`]; return d === undefined ? 0 : this.day() - d; }
+  /** buildings the village is working on, without the great works that take years */
+  /** [Talk] a building site people can talk about */
+  siteName(): string | undefined { const p = this.projects.find((x) => GREAT[x.id] === undefined && x.done > 0); return p && PROJECT.get(p.id)?.name; }
+  sites(): number { return this.projects.filter((p) => GREAT[p.id] === undefined).length; }
+  underWay(id: string): boolean { return this.projects.some((x) => x.id === id); }
+  projectNeed(p: ProjectDef): number {
     const s = this.s, P = Math.max(1, this.pop());
     switch (p.id) {
       case "felder": { const f = s.land.view().fields / P; return f < 2.6 ? 3 : f < 3.2 ? 2 : 0.6; }
@@ -480,15 +516,14 @@ export class Entwicklung {
   }
   private dailyProjects(d: number) {
     const s = this.s, dr = this.dr();
+    for (const x of PROJECTS) if (this.projectOpen(x)) this.asked[`frei:${x.id}`] ??= d; // [Pacing] since when it has been possible
     // progress of the running projects: materials, finish
     for (const p of [...this.projects]) this.tickProject(p, d);
     // proposals: at most 2 running, one question at a time, every ~12 days
     if (this.projects.filter((p) => GREAT[p.id] === undefined).length /* [Great works] take their own time */ >= (s.treasury > 2500 ? TUNING.projMax : this.pop() > 140 ? 2 : 1) || !dr?.motion || dr.hasMotion?.("entw_projekt")) return;
     if (d - (this.asked["_last"] ?? -99) < TUNING.projGap) return;
-    const cands = PROJECTS.filter((p) => this.projectOpen(p) && d - (this.rejected[p.id] ?? -999) >= 60 && s.treasury >= p.taler + 80);
-    if (!cands.length) return;
-    for (const x of cands) this.asked[`frei:${x.id}`] ??= d; // [Pacing] what has been possible for long becomes more urgent, so that nothing waits for years
-    const p = this.r.weighted(cands, (x) => this.projectNeed(x) * (1 + (d - this.asked[`frei:${x.id}`]!) / 90));
+    // [Wish list] what most people miss, what has been possible for long, what other plans wait for: the first on the list that can be paid
+    const p = s.wunsch.order().find((o) => s.treasury >= o.p.taler + 80)?.p; if (!p) return;
     this.asked["_last"] = d; this.asked[p.id] = d;
     // the mayor (or a scholar / merchant / the oldest respected adult) files it
     const by = this.ag(this.stadt?.mayor) ?? this.r.pick(this.adults(25).sort((x, y) => (this.dr().repOf(y) - this.dr().repOf(x))).slice(0, 6));
@@ -498,7 +533,7 @@ export class Entwicklung {
   private projectVote(id: string, pass: boolean, byId?: string): string {
     const p = PROJECT.get(id), s = this.s;
     if (!p) return "";
-    if (!pass) { this.rejected[id] = this.day(); this.addLog("rat", T.projectRejectedLog(p.name), "minus", 2); return ""; }
+    if (!pass) { this.rejected[id] = this.day(); s.wunsch.refused(id); this.addLog("rat", T.projectRejectedLog(p.name), "minus", 2); return ""; }
     if (s.treasury < p.taler) return T.projectNoFunds;
     s.treasury -= p.taler;
     this.ycnt("projekt_taler", p.taler); // [Money] ledger
@@ -555,6 +590,7 @@ export class Entwicklung {
     this.projects.splice(this.projects.indexOf(p), 1);
     this.built[p.id] = this.builtN(p.id) + 1;
     this.builtDay[p.id] = this.day();
+    s.wunsch.built(p.id, this.openFor(p.id)); delete this.asked[`frei:${p.id}`]; // [Wish list]
     this.ycnt("projekte_fertig");
     const b = p.bid ? s.bById.get(p.bid) : undefined;
     if (b) { delete b.construction; delete b.site; s.outbox.push({ type: "building", building: b }); }
@@ -800,36 +836,42 @@ export class Entwicklung {
   }
   /** [Watch room] also for buildings that are no council project */
   placeBuilding(p: { id: string; name: string; bld?: { kind: string; w: number; h: number; near: string } }): Building | undefined {
-    const s = this.s, bd = p.bld!;
+    const s = this.s, bd = p.bld!, tr = s.transport as unknown as { addBuilding(b: Building): void; carveTrack(b: Building): void; revealSites(b: Building[]): void }, at = this.spot(bd, p.id); if (!at) return undefined;
+    const b: Building = { id: `bEntw_${p.id}`, kind: bd.kind as Building["kind"], name: p.name.replace(/^(.)/, (m) => m.toUpperCase()), x: at.x, y: at.y, w: bd.w, h: bd.h, door: at.door, construction: 0 };
+    tr.addBuilding(b); tr.carveTrack(b); s.indexWorld(); tr.revealSites([b]);
+    s.outbox.push(s.initMsg());
+    return b;
+  }
+  /** the best place for a building of this kind and size; `v`: the lower, the better ([Rebuilding] compares it with where something stands now) */
+  spot(bd: { kind: string; w: number; h: number; near: string }, id: string): { x: number; y: number; v: number; door: Pt } | undefined {
+    const s = this.s;
     const tr = s.transport as unknown as { groundOk(x: number, y: number, f?: boolean): boolean; nearBuilding(x: number, y: number, w: number, h: number, m: number): boolean; sideDoor(x: number, y: number, w: number, h: number, t: Pt): Pt | undefined; nearestRoad(c: Pt): Pt | undefined; addBuilding(b: Building): void; carveTrack(b: Building): void; revealSites(b: Building[]): void };
     if (!tr?.addBuilding) return undefined;
     const W = s.map.width, H = s.map.height;
     const c = this.center();
     const ref: Pt[] = bd.near === "stream" ? s.fluss.bank() : bd.near === "sea" ? s.hafen.shore() /* [Harbour] */ : bd.near === "river" ? s.tiles.river : bd.near === "hills" ? s.tiles.hills : bd.near === "forest" ? s.tiles.forest
-      : bd.near === "well" ? [this.byKind("well")?.door ?? c] /* [Watch room] */ : bd.near === "spring" && s.therme.spring ? [{ x: s.therme.spring.x + 1, y: s.therme.spring.y + 1 }] /* [Hot springs] */ : bd.near === "peak" ? (s.eremit.hut() ? [s.eremit.hut()!.door] : s.tiles.hills) /* [Hermit] */ : bd.near === "school" ? [this.byKind("school")?.door ?? c] : bd.near === "mill" ? [(p.id === "muehlteich" ? this.byKind("wassermuehle") : undefined)?.door /* [Water works] */ ?? this.byKind("mill")?.door ?? c] : [c];
+      : bd.near === "well" ? [this.byKind("well")?.door ?? c] /* [Watch room] */ : bd.near === "spring" && s.therme.spring ? [{ x: s.therme.spring.x + 1, y: s.therme.spring.y + 1 }] /* [Hot springs] */ : bd.near === "peak" ? (s.eremit.hut() ? [s.eremit.hut()!.door] : s.tiles.hills) /* [Hermit] */ : bd.near === "school" ? [this.byKind("school")?.door ?? c] : bd.near === "mill" ? [(id === "muehlteich" ? this.byKind("wassermuehle") : undefined)?.door /* [Water works] */ ?? this.byKind("mill")?.door ?? c] : [c];
+    const tight = bd.kind === "springbrunnen"; // [Sculptor and fountain] squeezes in beside the square, but not in front of a door
     let best: { x: number; y: number; v: number } | undefined;
     for (let pass = 0; pass < 3 && !best; pass++) for (let y = 2; y < H - bd.h - 2; y++) for (let x = 2; x < W - bd.w - 2; x++) {
       const dc = Math.hypot(x - c.x, y - c.y);
       if (dc < (bd.near === "plaza" || bd.near === "well" ? 3 : 5) || (bd.near === "peak" ? dc > 60 : pass === 2 ? !s.land.canBuild(x, y) : dc > (pass || bd.near === "sea" || bd.near === "spring" ? 34 : 22))) continue; // [Growth] third pass: anywhere next to the settled land
       let ok = true;
       for (let yy = y; yy < y + bd.h && ok; yy++) for (let xx = x; xx < x + bd.w; xx++) if (!tr.groundOk(xx, yy, pass > 0) || s.map.terrain[yy * W + xx] === "field") { ok = false; break; }
-      if (!ok || tr.nearBuilding(x, y, bd.w, bd.h, 1)) continue;
+      if (!ok || tr.nearBuilding(x, y, bd.w, bd.h, tight ? 0 : 1) || tight && s.buildings.some((q) => q.door.x >= x - 1 && q.door.x <= x + bd.w && q.door.y >= y - 1 && q.door.y <= y + bd.h)) continue;
       if (bd.near === "spring" && !s.land.isKnown(y * W + x)) continue; // [Hot springs] beside the water, wherever that is
       if (bd.near === "peak" && (dc < 13 - pass || !s.land.isKnown(y * W + x) || (bd.kind === "klause" && s.buildings.some((q) => Math.max(q.x - x, x - q.x - q.w + 1, q.y - y, y - q.y - q.h + 1) < 9 - pass * 2)))) continue; // [Hermit] far from every house, but on known land
       if (!pass && bd.near !== "sea" && bd.near !== "spring" && bd.near !== "peak" && s.land.inHome && !s.land.inHome(x, y)) continue;
       let dref = 99;
       for (const q of ref) { const dd = Math.abs(q.x - x) + Math.abs(q.y - y); if (dd < dref) dref = dd; if (dref <= 1) break; }
-      const v = dref * 1.3 + dc * (bd.near === "peak" ? 0.05 : 0.25) + (bd.near === "river" && dref < 1 ? 3 : 0);
+      const v = dref * 1.3 + dc * (bd.near === "peak" ? 0.05 : 0.25) + (bd.near === "river" && dref < 1 ? 3 : 0) + (bd.kind === "hangbuehne" ? Math.max(0, 32 - s.hangbuehne.room(x, y, bd.w, bd.h).n) * 1.2 : 0) /* [Hillside stage] the audience wants grass, not houses */;
       if (!best || v < best.v) best = { x, y, v };
     }
-    if (!best) { this.cnt("platzfehler:" + p.id); return undefined; }
+    if (!best) { this.cnt("platzfehler:" + id); return undefined; }
     const road = tr.nearestRoad(best) ?? { x: Math.round(c.x), y: Math.round(c.y) };
-    const door = tr.sideDoor(best.x, best.y, bd.w, bd.h, road);
-    if (!door) { this.cnt("platzfehler:" + p.id); return undefined; }
-    const b: Building = { id: `bEntw_${p.id}`, kind: bd.kind as Building["kind"], name: p.name.replace(/^(.)/, (m) => m.toUpperCase()), x: best.x, y: best.y, w: bd.w, h: bd.h, door, construction: 0 };
-    tr.addBuilding(b); tr.carveTrack(b); s.indexWorld(); tr.revealSites([b]);
-    s.outbox.push(s.initMsg());
-    return b;
+    const door = bd.kind === "hangbuehne" ? s.hangbuehne.room(best.x, best.y, bd.w, bd.h).door : tr.sideDoor(best.x, best.y, bd.w, bd.h, road);
+    if (!door) { this.cnt("platzfehler:" + id); return undefined; }
+    return { ...best, door };
   }
 
   /** free time: a hand at the community project */
@@ -1212,7 +1254,7 @@ export class Entwicklung {
     this.ycnt("zugezogen");
     this.addLog("volk", T.stayedLog(this.name(a), this.jobName(job, a), v.from), "neu", 3);
     s.outbox.push({ type: "agentAdded", agent: a.info });
-    s.ai?.stranger(a);
+    s.gespraech.stranger(a);
     this.dr().onArrival(a);
     for (const x of s.living()) if (x !== a && x.info.temperament.curiosity > 0.65 && r.chance(0.3)) s.setEmotion(x, "curious", 0.4);
   }

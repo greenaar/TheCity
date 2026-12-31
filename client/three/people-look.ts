@@ -117,7 +117,7 @@ function ageBucket(age: number, job: Job): number {
   return 18 + Math.floor((age - 18) / 6);
 }
 export function lookKey(info: AgentInfo, season: Season): string {
-  return `${ageBucket(ageOf(info), info.job)}|${season}|${PEOPLE_ENV.tierOf(info.homeId) ?? -1}|${info.job}|${info.look.hat ?? ""}|${info.look.shirt}|${info.look.hair}|${info.look.cut ?? 0}|${info.look.ache ? 1 : 0}`;
+  return `${ageBucket(ageOf(info), info.job)}|${season}|${PEOPLE_ENV.tierOf(info.homeId) ?? -1}|${info.job}|${info.look.hat ?? ""}|${info.look.shirt}|${info.look.hair}|${info.look.cut ?? 0}|${info.look.ache ? 1 : 0}|${info.look.mask ?? 0}`;
 }
 
 const EYES = [0x4a2e1e, 0x3a2416, 0x5a7aa0, 0x4f6f8f, 0x6a7a4a, 0x7a5a30, 0x3a4a5a];
@@ -373,7 +373,7 @@ function buildFigure0(info: AgentInfo, season: Season): FigureSpec {
   };
   const partLine = (x: number) => fine(head, [cap(0.0022, hr * 0.7, 4), hairD, M(x, hr * 2.07, -0.01, Math.PI / 2 + 0.25, 0, 0)]);
   const sideVol = (back = 0.35) => head.push([new THREE.SphereGeometry(hr * 1.1, LITE ? 8 : 14, LITE ? 6 : 10, Math.PI * (0.92 - back), Math.PI * (1.16 + back * 2), Math.PI * 0.25, Math.PI * 0.55), hair, M(0, hr + 0.002, -0.006)]);
-  const hatJob = !!L.hat;
+  const hatJob = !!L.hat && !L.mask;
   type Style = "short" | "fringe" | "tousled" | "curly" | "long" | "ponytail" | "bowl" | "receding" | "bald"
     | "bun" | "braid" | "twoBraids" | "crown" | "loose" | "bonnet" | "kerchief" | "tuft"
     | "sidePart" | "spiky" | "bob" | "puffs" | "wavy" | "topknot" /* [Residents] */ | "awful"; // [Barber]
@@ -441,6 +441,15 @@ function buildFigure0(info: AgentInfo, season: Season): FigureSpec {
     }
   }
   if (L.ache) { const w = 0xf4efe2, s = 1; head.push([new THREE.TorusGeometry(hr * 1.09, 0.0115, 7, 26), w, M(0, hr + 0.002, 0.008, 0, 0, 0, 1, 1.04, 1.9)], [sph(0.03, 9, 7), skin, M(s * hr * 0.66, hr * 0.62, hr * 0.62), SKIN]); for (const k of [-1, 1]) head.push([new THREE.ConeGeometry(0.014, 0.046, 6), w, M(k * 0.022, hr * 2.2, 0.008, 0, 0, k * 0.9)]); } // [Dentist] a scarf round the head, one cheek is bigger
+
+  // [Pumpkin night] 1 a ghost under a bed sheet, 2 a witch, 3 a cat, 4 a pumpkin
+  if (L.mask === 1) { // one sheet from the crown to below the shoulders, with two holes for the eyes
+    const w = 0xf6f4ee; head.push([new THREE.SphereGeometry(hr * 1.24, 18, 9, 0, Math.PI * 2, 0, Math.PI * 0.5), w, M(0, hr * 0.98, 0)], [new THREE.CylinderGeometry(hr * 1.24, hr * 1.95, 0.26, 18, 1, true), w, M(0, hr * 0.98 - 0.13, 0)]); for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; head.push([sph(0.034, 8, 6), w, M(Math.sin(a) * hr * 1.86, hr * 0.98 - 0.262, Math.cos(a) * hr * 1.86)]); }
+    for (const s of [-1, 1]) head.push([sph(0.019, 10, 8), 0x1c1a20, M(s * 0.031, hr * 0.94, hr * 1.19, 0, s * 0.3, 0, 0.85, 1.35, 0.4)]); head.push([sph(0.011, 8, 6), 0x1c1a20, M(0, hr * 0.45, hr * 1.36, 0, 0, 0, 0.9, 1.2, 0.4)]);
+  }
+  if (L.mask === 2) { const k = 0x2a2432; head.push([new THREE.CylinderGeometry(hr * 1.75, hr * 1.75, 0.01, 18), k, M(0, hr * 1.62, 0, -0.08)], [new THREE.ConeGeometry(hr * 0.98, 0.17, 14), k, M(0, hr * 1.62 + 0.08, -0.008, -0.16)], [new THREE.CylinderGeometry(hr * 0.99, hr * 1.0, 0.022, 14), 0xe87a20, M(0, hr * 1.62 + 0.012, 0, -0.08)], [sph(0.0085, 7, 5), 0x7a9a4a, M(0.014, hr * 0.62, hr * 1.02)]); }
+  if (L.mask === 3) { const k = 0x26242a; for (const s of [-1, 1]) { head.push([new THREE.ConeGeometry(0.03, 0.06, 4), k, M(s * hr * 0.6, hr * 1.98, 0.004, 0, 0, -s * 0.28)], [new THREE.ConeGeometry(0.016, 0.036, 4), 0xe8a0a8, M(s * hr * 0.6, hr * 1.95, 0.016, 0, 0, -s * 0.28)]); for (const y of [-0.012, 0, 0.012]) head.push([new THREE.CylinderGeometry(0.0013, 0.0013, 0.055, 4), k, M(s * 0.045, hr * 0.68 + y, hr * 0.96, 0, 0, Math.PI / 2 + s * y * 14)]); } head.push([new THREE.TorusGeometry(hr * 1.05, 0.006, 5, 22, Math.PI), k, M(0, hr * 1.02, 0)], [sph(0.0085, 7, 5), k, M(0, hr * 0.78, hr * 1.02)]); }
+  if (L.mask === 4) { for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; head.push([new THREE.SphereGeometry(hr * 0.62, 9, 6, 0, Math.PI * 2, 0, Math.PI * 0.5), i % 2 ? 0xe07a20 : 0xf0963a, M(Math.sin(a) * hr * 0.52, hr * 1.28, Math.cos(a) * hr * 0.52, 0, 0, 0, 1, 1.35, 1)]); } head.push([new THREE.CylinderGeometry(0.01, 0.017, 0.05, 6), 0x5a7a3a, M(0.004, hr * 2.2, 0, 0, 0, -0.3)]); }
 
   // ---- hats: job hats first (keep every trade recognizable), then seasonal ones
   let top = 0.33 + hr * 2 + (style === "tousled" || style === "curly" ? 0.012 : 0);
@@ -545,7 +554,7 @@ function buildFigure0(info: AgentInfo, season: Season): FigureSpec {
     }
   }
 
-  if (head.length === nHead) head.push(...lumps); else for (const [g] of lumps) g.dispose();
+  if (L.mask) for (const [g] of [...head.splice(nHead), ...lumps]) g.dispose(); else if (head.length === nHead) head.push(...lumps); else for (const [g] of lumps) g.dispose();
 
   // ================================================================ arms (shoulder pivot → elbow pivot at -ELB)  [Residents] split at the elbow
   const handCol = winter && (kid || rs() < 0.5) ? pick(rs, WOOL) : skin;

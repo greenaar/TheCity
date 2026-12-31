@@ -3,20 +3,18 @@
 import { join, normalize } from "node:path";
 import { WS_PATH } from "../shared/protocol.ts";
 import { LANG } from "../shared/i18n.ts";
+import { bundle, type Bundle } from "../server/buendel.ts";
 
 const PORT = Number(process.env.DEV_PORT ?? 8422);
 const UP = process.env.DEV_WS ?? "ws://localhost:8421/ws";
 const ROOT = join(import.meta.dir, "..");
 const CLIENT = join(ROOT, "client");
 
-async function bundle(): Promise<Response> {
-  const r = await Bun.build({ entrypoints: [join(CLIENT, "main3d.ts")], target: "browser", minify: false, sourcemap: "inline" });
-  if (!r.success) {
-    const msg = r.logs.map((l) => String(l)).join("\n");
-    console.error(msg);
-    return new Response(`console.error(${JSON.stringify("Build failed:\n" + msg)})`, { status: 503, headers: { "content-type": "text/javascript" } });
-  }
-  return new Response(await r.outputs[0]!.text(), { headers: { "content-type": "text/javascript", "cache-control": "no-store" } });
+let parts: Bundle["parts"] = new Map(); // [Smaller download] the parts main3d.ts asks for
+async function program(): Promise<Response> {
+  const r = await bundle(join(CLIENT, "main3d.ts"), LANG, { split: true, minify: false });
+  if ("error" in r) { console.error(r.error); return new Response(`console.error(${JSON.stringify("Build failed:\n" + r.error)})`, { status: 503, headers: { "content-type": "text/javascript" } }); }
+  parts = r.parts; return new Response(r.entry.js, { headers: { "content-type": "text/javascript", "cache-control": "no-store" } });
 }
 
 type Data = { up?: WebSocket; queue: string[] };
@@ -31,10 +29,11 @@ Bun.serve<Data, never>({
     }
     if (url.pathname === "/" || url.pathname === "/index.html") {
       // like the real server: tell the client the language of the world (THECITY_LANG, default en) before any script runs
-      const html = (await Bun.file(join(CLIENT, "index3d.html")).text()).replace(/<html[^>]*>/i, `<html lang="${LANG}">`).replace(/<head>/i, `<head>\n<script>window.__THECITY_LANG__=${JSON.stringify(LANG)};</script>`).replaceAll("@PROGRAM", "/main.js");
+      const html = (await Bun.file(join(CLIENT, "index3d.html")).text()).replace(/<html[^>]*>/i, `<html lang="${LANG}">`).replace(/<head>/i, `<head>\n<script>window.__THECITY_LANG__=${JSON.stringify(LANG)};</script>`).replaceAll("@PROGRAM", "/main.js").replaceAll("@PARTS", "");
       return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     }
-    if (url.pathname === "/main.js") return bundle();
+    if (url.pathname === "/main.js") return program();
+    if (parts.has(url.pathname.slice(1))) return new Response(parts.get(url.pathname.slice(1))!.js, { headers: { "content-type": "text/javascript", "cache-control": "no-store" } });
     if (url.pathname === "/style3d.css") return new Response(Bun.file(join(CLIENT, "style3d.css")), { headers: { "cache-control": "no-store" } });
     if (url.pathname.startsWith("/assets/")) {
       const p = normalize(join(CLIENT, url.pathname));

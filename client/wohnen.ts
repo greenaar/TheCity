@@ -13,7 +13,7 @@ function progressBar(p: number, col = "#d8b060") {
 /** building panel block (houses and construction sites) */
 export function wohnenHtml(b: Building, residents: number): string {
   const pct = b.umbau ?? (b.wohnen ? undefined : b.construction), o = b.site; // [Building time]
-  if (pct !== undefined) return `<div class="wsite"><div class="wsh">🏗 ${b.umbau !== undefined ? T.umbau : T.neubau}</div>${progressBar(pct)}${o?.miss ? `<div class="wneed bad">${T.missing(esc(o.miss))}</div>` : ""}<div class="dim">${o?.days ? T.daysLeft(o.days) : T.daysOpen} · ${T.hands(o?.hands ?? 0)}</div></div>`;
+  if (pct !== undefined) return `<div class="wsite"><div class="wsh">🏗 ${b.down ? T.down : b.umbau !== undefined ? T.umbau : T.neubau}</div>${progressBar(b.down ? 1 - pct : pct)}${o?.miss ? `<div class="wneed bad">${T.missing(esc(o.miss))}</div>` : ""}<div class="dim">${o?.days ? T.daysLeft(o.days) : T.daysOpen} · ${T.hands(o?.hands ?? 0)}</div></div>`;
   if (b.kind !== "house" && b.kind !== "baustelle") return "";
   let h = "";
   if (b.abandoned !== undefined) h += `<div class="wneed bad">🏚 ${T.abandoned}</div>`;

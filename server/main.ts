@@ -6,8 +6,9 @@
 //     explicitly empty (e.g. Compose default) = that backend disabled, "off" (dialogue only)
 //     = disabled. If all three URLs are empty, no AIBrain is created at all.
 import { Slim } from "../shared/takt.ts";
+import { Patcher } from "../shared/karte.ts"; // [Small updates]
 import { ROOT, args, DATA, SAVE, FRESH_FLAG, port, savedWorld, saveError, WORLD_LANG, newGame, NEWGAME_FILE } from "./config.ts"; // must stay the first import: it fixes the world language
-import { oneLanguage } from "./einsprachig.ts";
+import { bundle, type Part } from "./buendel.ts"; // [Smaller download]
 import { copyFileSync, mkdirSync, existsSync, readFileSync, writeFileSync, renameSync, unlinkSync, statSync, readdirSync } from "node:fs";
 import { createHash, timingSafeEqual } from "node:crypto"; // [password hardening]
 import { promisify } from "node:util";
@@ -138,7 +139,8 @@ function save() {
 // browser reload re-fetch it. Now the minified bundle (plus gzip) is built once per source
 // fingerprint, versioned by content hash in the HTML, and served with immutable caching; the
 // linked source map is a separate lazy request only devtools asks for.
-type BuiltClient = { js: string; jsGz: Buffer; jsBr?: Uint8Array; map?: string; mapGz?: Buffer; hash: string };
+type BuiltFile = { js: string; jsGz: Buffer; jsBr?: Uint8Array; map?: string; mapGz?: Buffer; hash: string };
+type BuiltClient = BuiltFile & { parts: Map<string, BuiltFile>; first: string[] };
 /** the whole village as text. Positions of trees and stones to a thousandth of a tile (always rounded down, so nothing changes its tile): saves half of the message */
 const down = (x: number) => Math.floor(x * 1000) / 1000;
 function initText(m: ServerMsg): string { return JSON.stringify(m.type === "init" ? { ...m, map: { ...m.map, props: m.map.props.map((q) => ({ ...q, x: down(q.x), y: down(q.y), ...(q.v === undefined ? {} : { v: down(q.v) }) })) } } : m); }
@@ -172,27 +174,20 @@ function buildClientBundle(file: string): Promise<BuildResult> {
   const hit = clientCache.get(file);
   if (hit && hit.fp === fp) return hit.promise;
   const promise = (async (): Promise<BuildResult> => {
-    try {
-      const out = await Bun.build({ entrypoints: [entry], target: "browser", sourcemap: "linked", minify: process.env.THECITY_MINIFY !== "0", plugins: [oneLanguage(WORLD_LANG)] }); // [Performance] one language
-      if (!out.success) return { error: out.logs.map((l) => String(l)).join("\n") };
-      const jsOut = out.outputs.find((o) => o.path.endsWith(".js")) ?? out.outputs[0];
-      if (!jsOut) return { error: "Bun.build produced no JavaScript output" };
-      let js = await jsOut.text();
-      const mapOut = out.outputs.find((o) => o.path.endsWith(".map"));
-      const map = mapOut ? await mapOut.text() : undefined;
-      const mapUrl = file === "main3d.ts" ? "/main.js.map" : "/main2d.js.map";
-      js = js.replace(/\/\/# sourceMappingURL=.*$/m, `//# sourceMappingURL=${mapUrl}`);
-      const hash = createHash("sha256").update(js).digest("hex").slice(0, 12);
-      const res: BuildResult = { js, jsGz: gzipSync(Buffer.from(js), { level: 6 }), map, mapGz: map ? gzipSync(Buffer.from(map), { level: 6 }) : undefined, hash };
+    const out = await bundle(entry, WORLD_LANG, { split: file === "main3d.ts", maps: true, minify: process.env.THECITY_MINIFY !== "0" }); if ("error" in out) return out; // [Smaller download]
+    const pack = (p: Part, name: string): BuiltFile => {
+      const js = p.js.replace(/\/\/# sourceMappingURL=.*$/m, `//# sourceMappingURL=/${name}.map`), res: BuiltFile = { js, jsGz: gzipSync(Buffer.from(js), { level: 6 }), map: p.map, mapGz: p.map ? gzipSync(Buffer.from(p.map), { level: 6 }) : undefined, hash: createHash("sha256").update(js).digest("hex").slice(0, 12) };
       addBrotli(res); return res;
-    } catch (e) {
-      return { error: e instanceof AggregateError ? e.errors.map(String).join("\n") : String(e) };
-    }
+    };
+    return { ...pack(out.entry, file === "main3d.ts" ? "main.js" : "main2d.js"), parts: new Map([...out.parts].map(([name, p]) => [name, pack(p, name)])), first: out.first };
   })();
   clientCache.set(file, { fp, promise });
   promise.then((r) => { if ("error" in r) clientCache.delete(file); }); // retry on the next request after a build error
   return promise;
 }
+
+/** [Smaller download] packed bytes of what the start needs, or of what comes later */
+const size = (b: BuiltClient, start: boolean) => (start ? b.jsGz.length : 0) + [...b.parts].reduce((n, [name, p]) => n + (b.first.includes(name) === start ? p.jsGz.length : 0), 0);
 
 /** Brotli takes a few seconds for the large bundle, so it is made in the background and used from then on */
 function addBrotli(b: { js: string; jsBr?: Uint8Array }) { void promisify(brotliCompress)(Buffer.from(b.js), { params: { [zc.BROTLI_PARAM_QUALITY]: 11, [zc.BROTLI_PARAM_SIZE_HINT]: b.js.length } }).then((x) => { b.jsBr = x; }).catch(() => { /* gzip does as well */ }); }
@@ -236,6 +231,14 @@ async function serveClientBundle(req: Request, file: "main3d.ts" | "main.ts"): P
   return sendPayload(req, built.js, built.jsGz, "text/javascript; charset=utf-8", cache, `"${built.hash}"`);
 }
 
+/** [Smaller download] a part of the 3D program; its name carries the hash of its content, so it may stay in the cache for good */
+async function servePart(req: Request, name: string): Promise<Response> {
+  const built = await buildClientBundle("main3d.ts"), wantsMap = name.endsWith(".map"), p = "error" in built ? undefined : built.parts.get(name.replace(/\.map$/, "")), old = { status: 404, headers: { "cache-control": "no-store" } };
+  if (!p) return new Response("not found", old); const keep = "public, max-age=31536000, immutable", type = "text/javascript; charset=utf-8";
+  if (wantsMap) return p.map ? sendPayload(req, p.map, p.mapGz, "application/json; charset=utf-8", "public, max-age=3600", `"${p.hash}-map"`) : new Response("not found", old);
+  return p.jsBr && acceptsBrotli(req) ? sendPayload(req, p.js, p.jsBr, type, keep, `"${p.hash}"`, "br") : sendPayload(req, p.js, p.jsGz, type, keep, `"${p.hash}"`);
+}
+
 async function serveClientMap(req: Request, file: "main3d.ts" | "main.ts"): Promise<Response> {
   const built = await buildClientBundle(file);
   if ("error" in built || !built.map) return new Response("not found", { status: 404 });
@@ -256,9 +259,9 @@ async function serveHtml(req: Request, path: string, entry: "main3d.ts" | "main.
     console.error("[build] Error:\n" + built.error);
   } else {
     const script = entry === "main3d.ts" ? "/main.js" : "/main2d.js";
-    html = html.replace(`src="${script}"`, `src="${script}?v=${built.hash}"`).replace("@PROGRAM", `${script}?v=${built.hash}`);
+    html = html.replace(`src="${script}"`, `src="${script}?v=${built.hash}"`).replace("@PROGRAM", `${script}?v=${built.hash}`).replace("@PARTS", built.first.map((n) => `/${n}`).join(" "));
   }
-  html = html.replace("@PROGRAM", "/main.js"); // build error: the script itself reports it
+  html = html.replace("@PROGRAM", "/main.js").replace("@PARTS", ""); // build error: the script itself reports it
   const etag = `"${createHash("sha256").update(html).digest("hex").slice(0, 12)}"`;
   const gz = gzipSync(Buffer.from(html), { level: 6 });
   return sendPayload(req, html, gz, "text/html; charset=utf-8", "no-cache", etag);
@@ -370,7 +373,7 @@ function gameMsg(ws: { send(s: string): unknown }, msg: ClientMsg, ip: string) {
 
 const GODS: GodEvent[] = ["harvest_fail", "harvest_bless", "storm", "fair_weather", "festival", "plague", "healing", "stranger", "new_priest", "found_purse", "romance_friend", "romance_date_now", "romance_night", ...DRAMA_GODS, ...FIG_GODS /* [Figures] */, ...SEELEN_GODS /* [Angel/Demon] */, ...WESEN_GODS /* [Being] */, ...GILDEN_GODS /* [Guilds] */, ...ENTW_GODS /* [Development] */, ...GELD_GODS /* [Money] */];
 
-const server = Bun.serve<{ ip: string; slim?: boolean }, never>({
+const server = Bun.serve<{ ip: string; slim?: boolean; patch?: boolean }, never>({
   hostname: "0.0.0.0",
   port,
   async fetch(req, srv) {
@@ -378,7 +381,7 @@ const server = Bun.serve<{ ip: string; slim?: boolean }, never>({
     const p = url.pathname;
     try { decodeURIComponent(p); } catch { return new Response("bad request", { status: 400 }); } // malformed %-escapes
     if (p === WS_PATH) {
-      if (srv.upgrade(req, { data: { ip: clientIp(req, srv.requestIP(req)?.address), slim: url.searchParams.get("slim") === "1" } })) return undefined; // [Password hardening] ip for lockout
+      if (srv.upgrade(req, { data: { ip: clientIp(req, srv.requestIP(req)?.address), slim: !!url.searchParams.get("slim"), patch: url.searchParams.get("slim") === "2" } })) return undefined; // [Password hardening] ip for lockout
       return new Response("WebSocket expected", { status: 400 });
     }
     // 3D client is the default; the old 2D client stays reachable at /2d
@@ -393,6 +396,7 @@ const server = Bun.serve<{ ip: string; slim?: boolean }, never>({
     }
     if (p === "/main.js") return serveClientBundle(req, "main3d.ts");
     if (p === "/main.js.map" || p === "/main3d.js.map") return serveClientMap(req, "main3d.ts");
+    if (/^\/chunk-[\w-]+\.js(\.map)?$/.test(p)) return servePart(req, p.slice(1));
     if (p === "/main2d.js") return serveClientBundle(req, "main.ts");
     if (p === "/main2d.js.map") return serveClientMap(req, "main.ts");
     if (p === "/style.css" || p === "/style3d.css") {
@@ -437,7 +441,7 @@ const server = Bun.serve<{ ip: string; slim?: boolean }, never>({
     maxPayloadLength: 16 * 1024, // [Password hardening] client messages are tiny
     open(ws) {
       ws.subscribe("world");
-      ws.subscribe(ws.data?.slim ? "slim" : "full");
+      ws.subscribe(ws.data?.slim ? "slim" : "full"); ws.subscribe(ws.data?.patch ? "patch" : "whole"); // [Small updates]
       ws.send(initText(sim.initMsg()), true); // compress the ~0.8 MB init payload when the client negotiated permessage-deflate
       if (ws.data?.slim) ws.send(JSON.stringify(sim.tickMsg()), true); // [Performance] where everybody is; from now on only changes
     },
@@ -486,11 +490,12 @@ const server = Bun.serve<{ ip: string; slim?: boolean }, never>({
         }
       }
     },
-    close(ws) { ws.unsubscribe("world"); ws.unsubscribe("slim"); ws.unsubscribe("full"); },
+    close(ws) { ws.unsubscribe("world"); ws.unsubscribe("slim"); ws.unsubscribe("full"); ws.unsubscribe("patch"); ws.unsubscribe("whole"); },
   },
 });
 
 const slim = new Slim(); // [Performance] shared/takt.ts
+const patcher = new Patcher(); { const m = sim.initMsg(); if (m.type === "init") patcher.step(m); } // [Small updates] shared/karte.ts
 
 // ---------------------------------------------------------------- loop
 let last = performance.now();
@@ -500,7 +505,8 @@ setInterval(() => {
   last = now;
   const minutes = (dtReal / REAL_SECONDS_PER_VILLAGE_MINUTE) * sim.nightSpeed(); // [Night fast-forward] quiet nights run fast
   sim.advance(minutes, Date.now());
-  for (const m of sim.outbox.splice(0)) { if (m.type === "init") slim.reset(); server.publish("world", m.type === "init" ? initText(m) : JSON.stringify(m)); }
+  let changed = false; for (const m of sim.outbox.splice(0)) { if (m.type === "init") changed = true; else server.publish("world", JSON.stringify(m)); }
+  if (changed) { const m = sim.initMsg(); if (m.type === "init") { const p = patcher.step(m); slim.reset(); const all = !p || server.subscriberCount("whole") ? initText(m) : ""; if (all) server.publish("whole", all); if (server.subscriberCount("patch")) server.publish("patch", p ? JSON.stringify(p) : all); } } // [Small updates] only what is new; the whole village when the map has grown
   const some = server.subscriberCount("slim"), all = server.subscriberCount("full"); if (!some && !all) return; // nobody is watching: nothing to send
   const tick = sim.tickMsg(); if (some && tick.type === "tick") server.publish("slim", slim.encode(tick, performance.now())); if (all) server.publish("full", JSON.stringify(tick));
 }, 1000 / TICKS_PER_SECOND);
@@ -513,7 +519,7 @@ for (const sig of ["SIGINT", "SIGTERM"] as const) {
 // Warm the client bundle cache at startup so the first page load does not wait for Bun.build.
 void buildClientBundle("main3d.ts").then((b) => {
   if ("error" in b) console.error("[build] client warmup failed:\n" + b.error);
-  else console.log(`[build] client bundle cached hash=${b.hash} raw=${(b.js.length / 1024).toFixed(0)} KiB gzip=${(b.jsGz.length / 1024).toFixed(0)} KiB`);
+  else console.log(`[build] client bundle cached hash=${b.hash} start=${(size(b, true) / 1024).toFixed(0)} KiB, later=${(size(b, false) / 1024).toFixed(0)} KiB (gzip)`);
 });
 
 console.log(`[server] TheCity running on http://0.0.0.0:${server.port}  (WebSocket ${WS_PATH}, language ${WORLD_LANG})`);

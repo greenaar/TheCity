@@ -5,6 +5,7 @@ export { riverX };
 import type { Building, BuildingKind, Prop, Terrain, WorldMap } from "../shared/protocol.ts";
 import { Rng, clamp } from "./rng.ts";
 import { astar } from "./astar.ts";
+import { bench } from "./gelaende.ts"; // [Ground]
 import { HOUSE_SURNAMES } from "./speech.ts";
 import { T } from "./text/world.ts";
 
@@ -205,7 +206,7 @@ export function generateWorld(seed = 1337, land: Landscape = "valley"): Generate
       case "water": return Infinity;
       case "field": return 7;
       case "forest": return 6;
-      case "rock": return 12;
+      case "rock": return 22;
       default: return 4;
     }
   };
@@ -259,5 +260,6 @@ export function generateWorld(seed = 1337, land: Landscape = "valley"): Generate
   // sort by y so the client can draw back-to-front without sorting
   props.sort((a, b) => a.y - b.y);
 
-  return { map: { ...(land === "valley" ? {} : { land }), width: W, height: H, terrain, elevation: elevation.map((e) => Math.round(e * 1000) / 1000), props }, buildings, bridgeRow, families };
+  const map: WorldMap = { ...(land === "valley" ? {} : { land }), width: W, height: H, terrain, elevation: elevation.map((e) => Math.round(e * 1000) / 1000), props }; bench(map, () => true); // [Ground]
+  return { map, buildings, bridgeRow, families };
 }

@@ -1,0 +1,20 @@
+// Checks for the shared wash day: who comes, the lines, the red sock behind its gate, the second tub, and the save (server/waschtag.ts).
+// Usage: bun run tools/washday-check.ts
+import "../server/config.ts";
+import { Sim } from "../server/sim.ts";
+const log = console.log; console.log = () => {};
+let fails = 0, c = Date.now(); const ok = (x: boolean, what: string) => { log(`  ${x ? "ok" : "FAIL"}: ${what}`); if (!x) fails++; };
+const run = (s: Sim, steps: number, each?: () => void) => { for (let i = 0; i < steps; i++) { s.advance(10, c += 1000); s.outbox.length = 0; each?.(); } };
+const gate = (s: Sim, g: string, v: () => number) => { const lv = s.reife.level.bind(s.reife); s.reife.level = (k) => (k === g ? v() : lv(k)); };
+const reload = (s: Sim) => { const z = new Sim(1); z.load(JSON.parse(JSON.stringify(s.save()))); return z; };
+const build = (s: Sim, id: string) => { const e = s.entw as any; s.treasury = Math.max(s.treasury, 9000); for (const g of ["bretter", "stein", "ziegel", "naegel", "eisen", "kalk", "glas", "werkzeug"]) s.economy.add(g, 900); e.projectVote(id, true); const p = e.projects.find((x: any) => x.id === id); if (p) { p.miss = {}; e.finishProject(p); } return p; };
+/** jump to a day of the year, at an hour, without living through the time between */
+const day = (s: Sim, doy: number, h = 0) => { const d = s.dayAbs(), y = Math.floor(d / 360) + (d % 360 >= doy ? 1 : 0); s.T = (y * 360 + doy) * 1440 + h * 60; (s as any).lastDay = s.dayAbs(); };
+const fresh = (a: any, b: any) => { const e = new Sim(3); e.initFresh(); const n = e.chronicle.length; e.god(a); e.god(b); ok(e.chronicle.length >= n + 2, "both events run in a new village"); return e; };
+/** people, however many there are: the check looks at rules, not at growth */
+const people = (s: Sim, n: number) => { s.reife.people = () => n; };
+
+const s = new Sim(9); s.initFresh(); run(s, 60); let open = 0; gate(s, "sock", () => open); const k = s.waschtag as any; day(s, 120, 1); people(s, 30); k.next = 0; k.daily(); ok(!k.view(), "nothing below 45 people"); people(s, 50); const wash = () => { while (s.isSunday() || s.season() === "winter") s.T += 1440; s.T = s.dayAbs() * 1440 + 60; (s as any).lastDay = s.dayAbs(); s.stormUntil = 0; k.next = 0; k.day = undefined; k.came = 0; k.daily(); s.T = s.dayAbs() * 1440 + 8.6 * 60; };
+wash(); ok(!!k.view().on, "a wash day"); let top = 0, line = false; const seen = new Set<string>(); run(s, 40, () => { let n = 0; for (const a of s.living()) if (a.task?.kind === "waschtag") { n++; seen.add(a.info.id); if (s.age(a) < 12) top = 99; } top = Math.max(top, n); line ||= !!k.view().line; }); ok(seen.size > 2 && top <= 12, `${seen.size} people wash, at most ${top} at once`); ok(line, "the lines are full"); s.T = s.dayAbs() * 1440 + 19 * 60; ok(!k.view().line, "in the evening they are taken down"); const came = k.came; s.T += 12 * 60; k.daily(); ok(came > 2 && k.n === 1 && !k.socks, "counted; gate shut: no red sock");
+open = 1; let i = 0; for (; i < 60 && !k.socks; i++) { wash(); k.came = 5; k.last = -999; s.T += 1440; k.daily(); } ok(k.socks === 1 && k.view().pink >= 1, `a red sock after ${i} wash days: pink for ${k.view().pink} days`); ok(s.drama.hasMotion("wasch_regel"), "the council talks about a second tub"); const z = reload(s); ok(z.waschtag.pink === k.pink && z.waschtag.n === k.n, "saved while everything is pink"); s.T = k.pink * 1440 + 60; k.daily(); ok(k.view().pink === undefined, "and white again"); s.treasury = 200; (s.drama as any).extMotions.wasch_regel.apply({}, true); ok(k.rule && s.treasury < 200, "a second tub, paid by the village"); let hit = 0; for (let q = 0; q < 200; q++) { const n = k.socks; k.day = s.dayAbs() - 1; k.came = 5; k.last = -999; k.daily(); if (k.socks > n) hit++; } ok(hit < 16, `with it red socks are rare (${hit} in 200 wash days)`); day(s, 330, 1); k.day = undefined; k.next = 0; k.daily(); ok(k.day === undefined, "none in winter"); s.god("red_sock"); s.god("soap_day"); fresh("red_sock", "soap_day");
+log(fails ? `${fails} FAILED` : "all ok"); process.exit(fails ? 1 : 0);

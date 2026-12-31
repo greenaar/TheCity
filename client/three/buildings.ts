@@ -15,6 +15,17 @@ import { buildAltar } from "./models/altar.ts"; // [Being] stone pile / shrine /
 import { buildKollegium } from "./models/kollegium.ts"; // [Guilds] tower of the "Kollegium im Nebel"
 import { buildEntw, isEntwKind } from "./models/entw.ts"; // [Development] schoolhouse, granary, tannery, watermill, bathhouse, library, infirmary, town hall
 
+/** [Stork nest] every building that is on screen right now, with its chimneys */
+const ROOFS = new Map<string, { root: THREE.Object3D; flues: THREE.Vector3[] }>(), RAY = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0);
+/** changes when the building was built anew */ export const roofOf = (id: string) => ROOFS.get(id)?.root.id;
+/** the highest place in the middle of a roof, or the top of its first chimney; `v` changes when the building was built anew */
+export function roofTop(id: string, flue: boolean): { x: number; y: number; z: number; v: number } | undefined {
+  const R = ROOFS.get(id); if (!R) return undefined; R.root.updateWorldMatrix(true, true); const c = flue ? R.flues[0] : undefined; if (c) { const p = c.clone().applyMatrix4(R.root.matrixWorld); return { x: p.x, y: p.y, z: p.z, v: R.root.id }; }
+  const at = new THREE.Vector3().setFromMatrixPosition(R.root.matrixWorld), y0 = at.y; let best: { x: number; y: number; z: number; v: number } | undefined;
+  for (const [dx, dz] of [[0, 0], [0.12, 0], [-0.12, 0], [0, 0.12], [0, -0.12], [0.24, 0], [-0.24, 0], [0, 0.24], [0, -0.24]] as const) { RAY.set(new THREE.Vector3(at.x + dx, y0 + 12, at.z + dz), DOWN); const h = RAY.intersectObject(R.root, true).find((q) => (q.object as THREE.Mesh).isMesh && q.object.visible); if (h && (!best || h.point.y > best.y + 0.01)) best = { x: h.point.x, y: h.point.y, z: h.point.z, v: R.root.id }; }
+  return best;
+}
+
 /** Rotation so that the local front (+Z) faces the door tile. */
 export function doorRotation(b: Building): number {
   const { door } = b;
@@ -73,6 +84,7 @@ export function createBuilding(b: Building, ctx: ModelCtx): BuildingModel {
     root.add(e);
   }
 
+  ROOFS.set(b.id, { root, flues: c.chimneys }); // [Stork nest]
   let smoke: Smoke | null = null;
   if (c.chimneys.length) {
     smoke = new Smoke(c.chimneys);
@@ -97,6 +109,6 @@ export function createBuilding(b: Building, ctx: ModelCtx): BuildingModel {
       for (const a of c.anims) a(dt, t);
       smoke?.update(dt, t);
     },
-    dispose() { disposeObject(root); smoke?.dispose(); },
+    dispose() { if (ROOFS.get(b.id)?.root === root) ROOFS.delete(b.id); disposeObject(root); smoke?.dispose(); },
   };
 }

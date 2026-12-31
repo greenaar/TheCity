@@ -8,6 +8,7 @@
 // Static parts are rebuilt only when their key changes.
 import * as THREE from "three";
 import type { Building, EntwView, GeldView, WorldMap } from "../../shared/protocol.ts";
+import { melt } from "./bits.ts";
 import { rathausClockSpot } from "./models/entw.ts"; // [Visuals2]
 
 const hash = (x: number, y: number) => { const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); };
@@ -48,11 +49,11 @@ export class GeldFx {
     // decay: bucket the condition so the scene is rebuilt only on visible changes
     const worn = Object.entries(fx.wear).map(([id, c]) => [id, c < 0.3 ? 2 : c < 0.6 ? 1 : 0] as const).filter(([, l]) => l > 0);
     const wkey = worn.map(([id, l]) => `${id}:${l}`).join(",");
-    this.part("wear", wkey ? `${wkey}|${buildings.length}|${cx},${cy},${R}` : "", () => (wkey ? this.wear(map, buildings, worn, cx, cy, R) : undefined));
-    this.part("stift", fx.stift.length ? `${fx.stift.join(",")}|${buildings.length}|${cx},${cy}` : "", () => (fx.stift.length ? this.stift(buildings, fx.stift, cx, cy) : undefined));
+    this.part("wear", wkey ? `${wkey}|${buildings.length}|${cx},${cy},${R}` : "", () => (wkey ? melt(this.wear(map, buildings, worn, cx, cy, R)) : undefined));
+    this.part("stift", fx.stift.length ? `${fx.stift.join(",")}|${buildings.length}|${cx},${cy}` : "", () => (fx.stift.length ? melt(this.stift(buildings, fx.stift, cx, cy)) : undefined));
     this.part("fest", fx.fest ? `${fx.fest}|${cx},${cy}` : "", () => (fx.fest ? this.bunting(map, cx, cy) : undefined));
     const inn = buildings.find((b) => b.kind === "tavern");
-    this.part("tents", fx.soldiers && inn ? `${Math.min(4, Math.ceil(fx.soldiers / 2))}|${inn.id}` : "", () => (fx.soldiers && inn ? this.tents(inn, Math.min(4, Math.ceil(fx.soldiers / 2))) : undefined));
+    this.part("tents", fx.soldiers && inn ? `${Math.min(4, Math.ceil(fx.soldiers / 2))}|${inn.id}` : "", () => (fx.soldiers && inn ? melt(this.tents(inn, Math.min(4, Math.ceil(fx.soldiers / 2)))) : undefined));
     const glow = Math.max(0, Math.min(1, (night - 0.2) * 2));
     this.glassMat.emissiveIntensity = 0.15 + glow * 1.6;
     for (let i = 0; i < this.flags.length; i++) { const f = this.flags[i]!; f.rotation.x = Math.sin(t * 3 + i * 0.7) * 0.25; }

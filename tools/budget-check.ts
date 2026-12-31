@@ -4,7 +4,7 @@
 import "../server/config.ts";
 import { gzipSync } from "node:zlib";
 import { readdirSync, statSync } from "node:fs";
-import { oneLanguage } from "../server/einsprachig.ts";
+import { bundle } from "../server/buendel.ts";
 import { LANG } from "../shared/i18n.ts";
 import { Sim } from "../server/sim.ts";
 import { Slim } from "../shared/takt.ts";
@@ -17,7 +17,10 @@ const s = new Sim(9); s.initFresh(); let c = Date.now(); const run = (n: number)
 const n = s.living().length; under("a village minute, per person, against the pace of this computer", Math.min(...times) / n / unit * 1e4, 4, "points");
 type Tick = Extract<ServerMsg, { type: "tick" }>; const slim = new Slim(); let bytes = 0; for (let i = 0; i < 100; i++) { run(1); const j = slim.encode(s.tickMsg() as Tick, i * 200); if (i) bytes += j.length; }
 under("an update for the browser, per person", bytes / 99 / n, 110, "bytes"); under("the whole village for a new visitor, packed", gzipSync(JSON.stringify(s.initMsg())).length / 1024, 280, "KB");
-const out = await Bun.build({ entrypoints: [`${import.meta.dir}/../client/main3d.ts`], target: "browser", minify: true, plugins: [oneLanguage(LANG)] }); const js = await out.outputs[0]!.text(); under("the program, packed", gzipSync(js).length / 1024, 590, "KB");
+// The program comes in parts since the village oven (server/buendel.ts): what the first picture needs, and the scenes and the tab "Land", which follow by themselves.
+const made = await bundle(`${import.meta.dir}/../client/main3d.ts`, LANG, { split: true }); if ("error" in made) { log(made.error); process.exit(1); } const kb = (p: { js: string }[]) => p.reduce((n, x) => n + gzipSync(x.js).length, 0) / 1024, later = [...made.parts].filter(([n]) => !made.first.includes(n)).map(([, p]) => p);
+const js = [made.entry, ...made.parts.values()].map((p) => p.js).join("\n"), start = [made.entry, ...made.first.map((n) => made.parts.get(n)!)]; under("the program the first picture needs, packed", kb(start), 530, "KB"); under("the parts that follow, packed", kb(later), 130, "KB");
+under("parts that follow, but are fetched at the start", later.length >= 2 && !start.some((p) => p.js.includes("lgroup")) ? 0 : 1, 0, "");
 under("languages in the program", ["maturity: \"Hardships", "maturity:\"Hardships", "maturity:\"Härten", "maturity:\"Przeciwno"].filter((x) => js.includes(x)).length, 1, "");
 const dir = `${import.meta.dir}/../client/assets/tex`; let tex = 0; try { for (const f of readdirSync(dir, { recursive: true }) as string[]) if (f.endsWith(".webp")) tex += statSync(`${dir}/${f}`).size; } catch { /* no textures here */ } under("all textures together", tex / 1048576, 9, "MB");
 log(fails ? `${fails} FAILED` : "all ok"); process.exit(fails ? 1 : 0);

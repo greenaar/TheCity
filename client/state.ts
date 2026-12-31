@@ -7,7 +7,7 @@ export interface AgentView {
   info: AgentInfo;
   st: AgentState;
   // interpolation (tile coords)
-  fx: number; fy: number; tx: number; ty: number; t0: number;
+  fx: number; fy: number; /** [Fences] a step aside */ sx?: number; sy?: number; tx: number; ty: number; t0: number;
   x: number; y: number;  // current display position (tile coords)
   phase: number;         // walk cycle
   born: number;          // performance.now() when added (fade-in)

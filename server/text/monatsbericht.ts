@@ -232,6 +232,7 @@ const en = {
 
   // --- markdown
   tagMd: { neu: "**New:** ", weg: "**Gone:** ", plus: "▲ ", minus: "▼ ", info: "" } as Record<string, string>,
+  mdTalkTitle: "What the village talked about",
   mdGossipTitle: "What the village talks about (only in talk, not in the simulation)",
   mdTalkEntry: (term: string, art: string | undefined, was: string, n: number, example: string | undefined) =>
     `- **${term}**${art ? ` (${art})` : ""} – ${was} *(in ${n} conversation${n === 1 ? "" : "s"})*${example ? `\n  > ${example}` : ""}`,
@@ -441,6 +442,7 @@ const de: typeof en = {
   },
 
   tagMd: { neu: "**Neu:** ", weg: "**Weg:** ", plus: "▲ ", minus: "▼ ", info: "" },
+  mdTalkTitle: "Worüber das Dorf gesprochen hat",
   mdGossipTitle: "Worüber das Dorf spricht (nur im Gerede, nicht in der Simulation)",
   mdTalkEntry: (term, art, was, n, example) =>
     `- **${term}**${art ? ` (${art})` : ""} – ${was} *(in ${n} Gespräch${n === 1 ? "" : "en"})*${example ? `\n  > ${example}` : ""}`,
@@ -649,6 +651,7 @@ const pl: typeof en = {
   },
 
   tagMd: { neu: "**Nowe:** ", weg: "**Zniknęło:** ", plus: "▲ ", minus: "▼ ", info: "" },
+  mdTalkTitle: "O czym mówiła wieś",
   mdGossipTitle: "O czym mówi wieś (tylko w gadaniu, nie w symulacji)",
   mdTalkEntry: (term, art, was, n, example) =>
     `- **${term}**${art ? ` (${art})` : ""} – ${was} *(w ${n} ${n === 1 ? "rozmowie" : "rozmowach"})*${example ? `\n  > ${example}` : ""}`,

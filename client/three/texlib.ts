@@ -339,6 +339,11 @@ export function terrainArray(maxAniso = 8): THREE.DataArrayTexture {
   return t.albedo;
 }
 
+/** [Small updates] the pictures of the ground are the same for every map: painted and uploaded once per page, never disposed of */
+let shared: ReturnType<typeof terrainArrays> | undefined, clouds: THREE.DataTexture | undefined;
+export const groundArrays = (maxAniso: number) => (shared ??= terrainArrays(maxAniso));
+export const groundNoise = () => (clouds ??= noiseTexture());
+
 /** Small tileable value-noise texture (R = noise, G = second octave) used for organic blending in shaders. */
 export function noiseTexture(): THREE.DataTexture {
   const S = 256;

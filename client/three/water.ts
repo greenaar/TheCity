@@ -4,7 +4,7 @@
 // sparkles, soft animated shoreline foam, cloud shadows, moonlight at night, ice in deep winter.
 import * as THREE from "three";
 import { R, type TerrainData } from "./terrain3d.ts";
-import { noiseTexture } from "./texlib.ts";
+import { groundNoise } from "./texlib.ts";
 import { CLOUD } from "./sky.ts";
 import { quality } from "./quality.ts";
 
@@ -85,7 +85,7 @@ export function buildWater(t: TerrainData): { mesh: THREE.Mesh; uniforms: WaterU
   g.setIndex(idx);
   g.computeBoundingSphere();
 
-  const noise = noiseTexture();
+  const noise = groundNoise();
   const uniforms: WaterUniforms = {
     uTime: { value: 0 },
     uSunDir: { value: new THREE.Vector3(0.3, 0.8, 0.4).normalize() },
@@ -103,7 +103,7 @@ export function buildWater(t: TerrainData): { mesh: THREE.Mesh; uniforms: WaterU
     depthWrite: false,
     fog: true,
     defines: { HQ: quality === "niedrig" ? 0 : 1 },
-    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uNoise: { value: noise }, uMapSize: { value: new THREE.Vector2(t.W, t.H) } }]),
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uNoise: { value: null }, uMapSize: { value: new THREE.Vector2(t.W, t.H) } }]),
     vertexShader: /* glsl */ `
       attribute float depth;
       attribute vec2 flow;
@@ -236,7 +236,7 @@ export function buildWater(t: TerrainData): { mesh: THREE.Mesh; uniforms: WaterU
         #include <fog_fragment>
       }`,
   });
-  const MU = mat.uniforms as Record<string, { value: unknown }>;
+  const MU = mat.uniforms as Record<string, { value: unknown }>; MU.uNoise!.value = noise; // shared by every map, so not cloned by merge()
   MU.uTime = uniforms.uTime;
   MU.uKnown = { value: t.knownTex }; // [Land] (shared texture, not cloned)
   MU.weltCloud = { value: CLOUD };
@@ -244,5 +244,5 @@ export function buildWater(t: TerrainData): { mesh: THREE.Mesh; uniforms: WaterU
   const mesh = new THREE.Mesh(g, mat);
   mesh.renderOrder = 2;
   mesh.name = "water";
-  return { mesh, uniforms, dispose() { g.dispose(); mat.dispose(); noise.dispose(); } };
+  return { mesh, uniforms, dispose() { g.dispose(); mat.dispose(); } };
 }

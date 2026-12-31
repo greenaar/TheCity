@@ -24,6 +24,13 @@ import { berghuette, faerberei, glashaus, kaffeehaus, klause, musikpavillon } fr
 import { akademie, alchemie, kutschstation, malstube, maschinenhaus, wetterwarte } from "./akademie.ts"; // [Academy] [Weather house] [Coach] [Alchemy] [Studio] [Steam]
 import { bahnhof, gaswerk, spritzenhaus, taubenhaus, theater } from "./bahnhof.ts"; // [Fire crew] [Working animals] [Railway] [Gas light] [Theatre]
 import { barbierstube, garage, kleingarten, sendehaus } from "./zuhause.ts"; // [Allotments] [Barber] [Radio] [Motor car]
+import { kaufhaus, signalturm, sternwarte } from "./neustadt.ts"; // [Observatory] [Department store] [Signal tower]
+import { backofen, dampfersteg, palmenhaus, redaktion, uhrturm } from "./dampfer.ts"; // [Village oven] [Clockmaker] [Palm house] [Newspaper office] [Paddle steamer]
+import { altbauhof, baggerhalle, hangbuehne, vermessung } from "./umbau.ts"; // [Salvage yard] [Steam shovel] [Hillside stage] [Surveyor]
+import { detektei, rohrpost, skihuette, tierarztpraxis } from "./rohr.ts"; // [Vet] [Detective] [Ski hill] [Tube mail]
+import { fundbuero, schokofabrik, seilbahn } from "./schoko.ts"; // [Lost property] [Chocolate factory] [Cable car]
+import { irrgarten, kinderstube, springbrunnen, wasserturm } from "./wasserspiel.ts"; // [Day nursery] [Hedge maze] [Sculptor and fountain] [Water tower]
+import { konditorei, riesenrad, stadtpark } from "./vergnuegen.ts"; // [Pastry shop] [Town park] [Ferris wheel]
 import { badestelle, eiskeller, flugfeld, tischlerei, zahnstube } from "./sommer.ts"; // [Furniture] [Swimming hole] [Ice house] [Dentist] [Flying machine]
 import { fernsprechamt, kaeserei, kino, remise, spielzeug } from "./neuzeit.ts"; // [Dairy] [Toys] [Telephone] [Moving pictures] [Tram]
 import { dynamo, imkerei, zoo } from "./tiergarten.ts"; // [Beekeeper] [Little zoo] [Electric light]
@@ -39,8 +46,8 @@ import {
 } from "./civic.ts";
 
 /** low houses: their building site has one storey, so nothing shrinks when the finished walls appear */
-const LOW = new Set<BuildingKind>(["wachstube", "faerberei", "kaffeehaus", "berghuette", "klause", "waschhaus", "forsthaus", "toepferei", "badehaus", "kutschstation", "alchemie", "malstube", "taubenhaus", "spritzenhaus", "bahnhof", "gaswerk", "badestelle", "eiskeller", "flugfeld"]);
-const KINDS: BuildingKind[] = ["wachstube", "schulhaus", "kornhaus", "gerberei", "wassermuehle", "badehaus", "steinbruecke", "buecherei", "spital", "rathaus", "saegewerk", "forsthaus", "anleger", "obstgarten", "toepferei", "kloster", "waschhaus", "brauhaus", "hafen", "leuchtturm", "bankhaus", "druckerei", "dom", "hochschule", "kraeutergarten", "erfinderhaus", "fischteich", "muehlteich", "kelterei", "weinberg", "posthaus", "museum", "therme", "musikpavillon", "faerberei", "glashaus", "klause", "berghuette", "kaffeehaus", "akademie", "wetterwarte", "kutschstation", "alchemie", "malstube", "maschinenhaus", "spritzenhaus", "taubenhaus", "bahnhof", "gaswerk", "theater", "kassenhaus", "telegrafenamt", "fotoatelier", "kleingarten", "barbierstube", "sendehaus", "garage", "tischlerei", "badestelle", "eiskeller", "zahnstube", "flugfeld", "kaeserei", "spielzeug", "fernsprechamt", "kino", "remise", "imkerei", "zoo", "sportplatz", "hotel"];
+const LOW = new Set<BuildingKind>(["altbauhof", "hangbuehne", "wachstube", "tierarztpraxis", "skihuette", "backofen", "dampfersteg", "faerberei", "kaffeehaus", "berghuette", "klause", "waschhaus", "forsthaus", "toepferei", "badehaus", "kutschstation", "alchemie", "malstube", "taubenhaus", "spritzenhaus", "bahnhof", "gaswerk", "badestelle", "eiskeller", "flugfeld", "stadtpark", "riesenrad"]);
+const KINDS: BuildingKind[] = ["altbauhof", "vermessung", "hangbuehne", "baggerhalle", "wachstube", "schulhaus", "kornhaus", "gerberei", "wassermuehle", "badehaus", "steinbruecke", "buecherei", "spital", "rathaus", "saegewerk", "forsthaus", "anleger", "obstgarten", "toepferei", "kloster", "waschhaus", "brauhaus", "hafen", "leuchtturm", "bankhaus", "druckerei", "dom", "hochschule", "kraeutergarten", "erfinderhaus", "fischteich", "muehlteich", "kelterei", "weinberg", "posthaus", "museum", "therme", "musikpavillon", "faerberei", "glashaus", "klause", "berghuette", "kaffeehaus", "akademie", "wetterwarte", "kutschstation", "alchemie", "malstube", "maschinenhaus", "spritzenhaus", "taubenhaus", "bahnhof", "gaswerk", "theater", "kassenhaus", "telegrafenamt", "fotoatelier", "kleingarten", "barbierstube", "sendehaus", "garage", "tischlerei", "badestelle", "eiskeller", "zahnstube", "flugfeld", "konditorei", "stadtpark", "riesenrad", "seilbahn", "backofen", "uhrturm", "palmenhaus", "redaktion", "dampfersteg", "tierarztpraxis", "detektei", "skihuette", "rohrpost", "schokofabrik", "fundbuero", "wasserturm", "springbrunnen", "irrgarten", "kinderstube", "signalturm", "kaufhaus", "sternwarte", "kaeserei", "spielzeug", "fernsprechamt", "kino", "remise", "imkerei", "zoo", "sportplatz", "hotel"];
 export function isEntwKind(k: BuildingKind): boolean { return KINDS.includes(k); }
 
 export function buildEntw(c: BCtx, b: Building, W: number, D: number) {
@@ -116,6 +123,32 @@ export function buildEntw(c: BCtx, b: Building, W: number, D: number) {
     case "eiskeller": eiskeller(c, W, D); break; // [Ice house]
     case "zahnstube": zahnstube(c, W, D); break; // [Dentist]
     case "flugfeld": flugfeld(c, W, D); break; // [Flying machine]
+    case "konditorei": konditorei(c, W, D); break; // [Pastry shop]
+    case "stadtpark": stadtpark(c, W, D); break; // [Town park]
+    case "riesenrad": riesenrad(c, W, D); break; // [Ferris wheel]
+    case "seilbahn": seilbahn(c, W, D); break; // [Cable car]
+    case "backofen": backofen(c, W, D); break; // [Village oven]
+    case "uhrturm": uhrturm(c, W, D); break; // [Clockmaker]
+    case "palmenhaus": palmenhaus(c, W, D); break; // [Palm house]
+    case "redaktion": redaktion(c, W, D); break; // [Newspaper office]
+    case "dampfersteg": dampfersteg(c, W, D); break; // [Paddle steamer]
+    case "tierarztpraxis": tierarztpraxis(c, W, D); break; // [Vet]
+    case "detektei": detektei(c, W, D); break; // [Detective]
+    case "skihuette": skihuette(c, W, D); break; // [Ski hill]
+    case "altbauhof": altbauhof(c, W, D); break; // [Salvage yard]
+    case "vermessung": vermessung(c, W, D); break; // [Surveyor]
+    case "hangbuehne": hangbuehne(c, W, D); break; // [Hillside stage]
+    case "baggerhalle": baggerhalle(c, W, D); break; // [Steam shovel]
+    case "rohrpost": rohrpost(c, W, D); break; // [Tube mail]
+    case "schokofabrik": schokofabrik(c, W, D); break; // [Chocolate factory]
+    case "fundbuero": fundbuero(c, W, D); break; // [Lost property]
+    case "wasserturm": wasserturm(c, W, D); break; // [Water tower]
+    case "springbrunnen": springbrunnen(c, W, D); break; // [Sculptor and fountain]
+    case "irrgarten": irrgarten(c, W, D); break; // [Hedge maze]
+    case "kinderstube": kinderstube(c, W, D); break; // [Day nursery]
+    case "signalturm": signalturm(c, W, D); break; // [Signal tower]
+    case "kaufhaus": kaufhaus(c, W, D); break; // [Department store]
+    case "sternwarte": sternwarte(c, W, D); break; // [Observatory]
     case "hotel": hotel(c, W, D); break;
     default: kornhaus(c, deco, W, D);
   }
@@ -301,11 +334,6 @@ function wassermuehle(c: BCtx, deco: Deco, W: number, D: number) {
   c.extra.push(pivot);
   c.anims.push((dt) => { wg.rotation.x -= dt * 0.7; });
   kit.add("ashlar", box(0.14, 0.14, 0.14), { pos: [cx + w / 2 + 0.03, 0.44, cz], color: CIV.stone2 });
-  // stone race wall + flume to the top of the wheel + sluice board
-  kit.add("ashlar", box(0.1, 0.26, D * 0.95), { pos: [wx + 0.22, 0.13, 0], color: CIV.stone2 });
-  kit.add("wood", box(0.3, 0.06, 0.9), { pos: [wx, 0.44 + R + 0.12, cz - 0.5], color: 0x7a5232 });
-  kit.add("water", box(0.22, 0.02, 0.88), { pos: [wx, 0.44 + R + 0.155, cz - 0.5], color: 0x5f8fa8 });
-  for (const s of [-1, 1]) kit.add("wood", box(0.04, 0.44 + R + 0.1, 0.04), { pos: [wx + s * 0.14, (0.44 + R + 0.1) / 2, cz - 0.9], color: 0x5e3f26 });
   crate(kit, cx - w / 2 + 0.1, 0.06, cz + d / 2 + 0.2, 0.12, 0.3);
 }
 

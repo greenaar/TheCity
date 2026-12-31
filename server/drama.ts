@@ -23,7 +23,7 @@ const BELIEFS: Belief[] = ["Glaube", "Teilen", "Fremde", "Neues", "Obrigkeit"];
 
 /** god-mode events handled by this module (new ones) */
 import type { Gate } from "./reife.ts"; // [Maturity]
-export const DRAMA_GODS: GodEvent[] = ["frost", "thaw", "drought", "rain", "robbers", "robbers_gone", /* [Seasons] [Order] */ "boat_accident", "big_catch", "blight", "fruit_year", /* [River] [Craft] */ "scandal", "trusted", "foul_water", "clean_spring", "sour_beer", "good_brew", "boars", "game_returns", /* [Election] [Water] [Table] [Wild] */ "runaway", "homecoming", "grave_matter", "comfort", "unrest", "great_market", "war", "peace", "shipwreck", "rich_voyage", "cave_in", "rich_vein", "bank_run", "debt_relief", "banned_book", "good_read", "hungry_daughter", "daughter_feast", "prejudice", "welcome_feast", "sabotage", "fair_play", "scaffold_falls", "masterstroke", "heresy", "great_debate", "quack", "wonder_doctor", "burglary", "quiet_night", "mad_dog", "litter", "old_curse", "golden_find", "cutpurses", "fair_days", "explosion", "breakthrough", "false_relic", "saints_day", "dam_break", "full_ponds", "vinegar", "grand_vintage", "lost_mail", "good_news", "thin_ice", "first_snow", "false_prophet", "star_shower", "museum_theft", "great_exhibition", "spring_dries", "spring_gushes", "band_splits", "grand_concert", "moths", "new_fashion", "slugs", "blossom_year", "mountain_fog", "mountain_rescue", "false_suspicion", "riddle_solved", "coffee_ban", "grandmaster", "faked_results", "proof_found", "wrong_forecast", "perfect_forecast", "highwaymen", "noble_guest", "gold_swindler", "grand_fireworks", "scandal_portrait", "masterpiece", "boiler_bursts", "steam_holiday", "frame_falls", "helping_hands", "crew_asleep", "crew_heroes", "falcon_lost", "falcon_queen", "derailment", "royal_train", "gas_leak", "balloon_day", "stage_flop", "standing_ovation", "cashbox_empty", "golden_year", "garbled_telegram", "good_wire", "ghost_picture", "picture_day", "match_brawl", "cup_win", "bed_bugs", "famous_guest", "lion_loose", "grand_gala", "lost_on_trip", "great_find", "angry_swarm", "honey_year", "lantern_fire", "night_of_wishes", "bike_crash", "record_ride", "zoo_escape", "zoo_birth", "blackout", "festival_of_lights", "wrong_mushroom", "mushroom_year", "spoiled_cellar", "golden_wheel", "insulted_guest", "toy_day", "overheard_call", "far_call", "film_fire", "box_office_hit", "tram_crash", "free_rides", "roof_leak", "mended_roofs", "night_raid", "giant_pumpkin", "lost_heirloom", "attic_treasure", "bad_haircut", "new_hairdo", "false_report", "golden_hour", "car_in_pond", "grand_tour", "broken_chair", "new_furniture", "river_rescue", "perfect_dive", "ice_melts", "ice_cream_day", "camp_storm", "campfire_night", "wrong_tooth", "golden_smile", "crash_landing", "loop_flight", /* [Harbour] [Deep mine] [Lending] [Printing] [Daughter village] [Youth] [Petitions] [Town] [War] */ "fire", "house_rebuilt", "wolves", "good_hunt", "flood", "flood_silt", "traders", "tax_collector", "tax_relief", "preacher", "unity_sermon", "inheritance", "inheritance_settled", "missing_child", "child_found", "theft", "thief_repents", "council", "gilde_frieden"];
+export const DRAMA_GODS: GodEvent[] = [/* [Rebuilding] [Earthworks] */ "wall_falls", "many_hands", "house_stuck", "moving_day", "pond_leaks", "good_earth", "own_door", "good_find", "ducks_away", "duck_race", "two_maps", "new_map", "echo_answers", "open_air", "wrong_garden", "big_dig", "frost", "thaw", "drought", "rain", "robbers", "robbers_gone", /* [Seasons] [Order] */ "boat_accident", "big_catch", "blight", "fruit_year", /* [River] [Craft] */ "scandal", "trusted", "foul_water", "clean_spring", "sour_beer", "good_brew", "boars", "game_returns", /* [Election] [Water] [Table] [Wild] */ "runaway", "homecoming", "grave_matter", "comfort", "unrest", "great_market", "war", "peace", "shipwreck", "rich_voyage", "cave_in", "rich_vein", "bank_run", "debt_relief", "banned_book", "good_read", "hungry_daughter", "daughter_feast", "prejudice", "welcome_feast", "sabotage", "fair_play", "scaffold_falls", "masterstroke", "heresy", "great_debate", "quack", "wonder_doctor", "burglary", "quiet_night", "mad_dog", "litter", "old_curse", "golden_find", "cutpurses", "fair_days", "explosion", "breakthrough", "false_relic", "saints_day", "dam_break", "full_ponds", "vinegar", "grand_vintage", "lost_mail", "good_news", "thin_ice", "first_snow", "false_prophet", "star_shower", "museum_theft", "great_exhibition", "spring_dries", "spring_gushes", "band_splits", "grand_concert", "moths", "new_fashion", "slugs", "blossom_year", "mountain_fog", "mountain_rescue", "false_suspicion", "riddle_solved", "coffee_ban", "grandmaster", "faked_results", "proof_found", "wrong_forecast", "perfect_forecast", "highwaymen", "noble_guest", "gold_swindler", "grand_fireworks", "scandal_portrait", "masterpiece", "boiler_bursts", "steam_holiday", "frame_falls", "helping_hands", "crew_asleep", "crew_heroes", "falcon_lost", "falcon_queen", "derailment", "royal_train", "gas_leak", "balloon_day", "stage_flop", "standing_ovation", "cashbox_empty", "golden_year", "garbled_telegram", "good_wire", "ghost_picture", "picture_day", "match_brawl", "cup_win", "bed_bugs", "famous_guest", "lion_loose", "grand_gala", "lost_on_trip", "great_find", "angry_swarm", "honey_year", "lantern_fire", "night_of_wishes", "bike_crash", "record_ride", "zoo_escape", "zoo_birth", "blackout", "festival_of_lights", "wrong_mushroom", "mushroom_year", "spoiled_cellar", "golden_wheel", "insulted_guest", "toy_day", "overheard_call", "far_call", "film_fire", "box_office_hit", "tram_crash", "free_rides", "roof_leak", "mended_roofs", "night_raid", "giant_pumpkin", "lost_heirloom", "attic_treasure", "bad_haircut", "new_hairdo", "false_report", "golden_hour", "car_in_pond", "grand_tour", "broken_chair", "new_furniture", "river_rescue", "perfect_dive", "ice_melts", "ice_cream_day", "camp_storm", "campfire_night", "wrong_tooth", "golden_smile", "crash_landing", "loop_flight", "branch_breaks", "secret_club", "prank_too_far", "lantern_parade", "scandal_novel", "reading_fever", "cake_collapses", "cake_for_all", "boat_tips", "park_concert", "wheel_stops", "night_of_lights", "gondola_stops", "summit_day", "loaves_mixed", "cake_day", "bought_fish", "fishing_contest", "clock_wrong", "gift_hour", "vine_takes_over", "night_bloom", "false_headline", "exclusive", "steamer_aground", "moonlight_trip", "wrong_elder", "scarecrow_day", "cart_rolls", "free_ice", "wrong_patient", "all_healthy", "wrong_culprit", "case_closed", "snow_slide", "ski_cup", "capsule_stuck", "express_day", "vat_overflows", "chocolate_day", "capsule_lost", "capsule_open", "one_umbrella", "lost_found", "runaway_cart", "cart_race", "nest_on_chimney", "stork_luck", "pipe_bursts", "free_water", "wrong_face", "fountain_day", "lost_in_maze", "maze_prize", "one_too_few", "nursery_song", "raft_breaks", "raft_race", "wrong_letter", "pen_friend", "lamp_out", "bright_lamp", "lift_stops", "sale_day", "fly_on_lens", "new_star", "brush_stuck", "lucky_button", "kite_in_tower", "good_wind", "red_sock", "soap_day", "tunnel_caves_in", "bridge_day", /* [Harbour] [Deep mine] [Lending] [Printing] [Daughter village] [Youth] [Petitions] [Town] [War] */ "fire", "house_rebuilt", "wolves", "good_hunt", "flood", "flood_silt", "traders", "tax_collector", "tax_relief", "preacher", "unity_sermon", "inheritance", "inheritance_settled", "missing_child", "child_found", "theft", "thief_repents", "council", "gilde_frieden"];
 
 interface Feud { g: number; st: number; day: number; fights: number; why?: string; court?: boolean; fightAt?: number; again?: boolean }
 
@@ -104,6 +104,9 @@ const EVENTS: { ev: GodEvent; tier: 1 | 2 | 3; gap: number; s: Record<Season, nu
   { ev: "plague", tier: 3, gap: 240, s: { spring: 0.4, summer: 0.5, autumn: 0.4, winter: 0.3 } },
 ];
 
+/** [Rebuilding] what is to be built, moved or dug: it has a turn of its own and does not use up the questions of the season */
+const WORKS = ["entw_projekt", "umbau", "erdbau"];
+
 export class Drama {
   tension = 0.35;
   nextEventDay = -1;
@@ -132,6 +135,9 @@ export class Drama {
   extMotions: Record<string, ExtMotion> = {};
   /** [Figures] put a question on the village council agenda (e.g. a motion by a special figure) */
   motion(q: Question) { this.ask(q); }
+  /** [Talk] what the council is talking about just now, and how somebody leans */
+  pendingTitle(): string | undefined { const q = this.pending ?? this.agenda[0]; return q && !(q.kind === "ext" && !this.extMotions[q.ext ?? ""]) ? this.qText(q).title : undefined; }
+  leanOf(a: Agent): number { const q = this.pending ?? this.agenda[0]; return q ? this.lean(a, q) : 0; }
   /** [Figures] is a question of this ext kind (and subject) already pending? */
   hasMotion(ext: string, key?: string) { const m = (q?: Question) => !!q && q.kind === "ext" && q.ext === ext && (key === undefined || q.subject === key || q.arg === key); return this.agenda.some(m) || m(this.pending); }
   private councilBusy = false;
@@ -382,6 +388,7 @@ export class Drama {
     const cands = EVENTS.filter((e) => d - lastDay(e.ev) >= e.gap && e.s[season] > 0).filter((e) => {
       const gate = EVENT_GATE[e.ev]; if (gate && !this.s.reife.open(gate)) return false; // [Maturity]
       if (e.ev === "missing_child" && !kids) return false;
+      if (e.ev === "fire" || e.ev === "flood") { const k = this.s.signalturm.warn() * (e.ev === "fire" ? this.s.feger.fire() : this.s.erdbau.flood()); if (k < 1 && !this.r.chance(k)) return false; } // [Chimney sweep] [Signal tower]
       if (e.ev === "plague" && (!this.s.krank.seriousPossible() || this.s.plagueUntil > this.T() || sinceCrisis < 70)) return false;
       if (e.ev === "harvest_fail" && this.s.food < pop * 40) return false;
       if (e.ev === "preacher" && this.preacher) return false;
@@ -451,7 +458,7 @@ export class Drama {
     if (ev !== "council" && ev !== "theft") this.note(ev, auto || this.autoFlag);
     switch (ev) {
       case "new_priest": this.newPriest("gott"); return true;
-      case "fire": this.fireEvent(); return true;
+      case "fire": this.fireEvent(); this.s.signalturm.seen("fire"); return true;
       case "frost": case "thaw": case "drought": case "rain": this.s.jahr.god(ev); return true; // [Seasons]
       case "robbers": case "robbers_gone": this.s.ordnung.god(ev); return true; // [Order]
       case "boat_accident": case "big_catch": this.s.fluss.god(ev); return true; // [River]
@@ -535,8 +542,52 @@ export class Drama {
       case "camp_storm": case "campfire_night": this.s.zeltlager.god(ev); return true;
       case "wrong_tooth": case "golden_smile": this.s.zahn.god(ev); return true;
       case "crash_landing": case "loop_flight": this.s.flieger.god(ev); return true;
+      case "branch_breaks": case "secret_club": this.s.baumhaus.god(ev); return true;
+      case "prank_too_far": case "lantern_parade": this.s.kuerbisnacht.god(ev); return true;
+      case "scandal_novel": case "reading_fever": this.s.leihbuch.god(ev); return true;
+      case "cake_collapses": case "cake_for_all": this.s.konditorei.god(ev); return true;
+      case "boat_tips": case "park_concert": this.s.stadtpark.god(ev); return true;
+      case "wheel_stops": case "night_of_lights": this.s.riesenrad.god(ev); return true;
+      case "gondola_stops": case "summit_day": this.s.seilbahn.god(ev); return true;
+      case "loaves_mixed": case "cake_day": this.s.backofen.god(ev); return true;
+      case "bought_fish": case "fishing_contest": this.s.angeln.god(ev); return true;
+      case "clock_wrong": case "gift_hour": this.s.uhrmacher.god(ev); return true;
+      case "vine_takes_over": case "night_bloom": this.s.palmenhaus.god(ev); return true;
+      case "false_headline": case "exclusive": this.s.redaktion.god(ev); return true;
+      case "steamer_aground": case "moonlight_trip": this.s.raddampfer.god(ev); return true;
+      case "wrong_elder": case "scarecrow_day": this.s.scheuchen.god(ev); return true;
+      case "cart_rolls": case "free_ice": this.s.eiswagen.god(ev); return true;
+      case "wrong_patient": case "all_healthy": this.s.tierarzt.god(ev); return true;
+      case "wrong_culprit": case "case_closed": this.s.detektei.god(ev); return true;
+      case "wall_falls": case "many_hands": case "house_stuck": case "moving_day": this.s.umbau.god(ev); return true;
+      case "pond_leaks": case "good_earth": this.s.erdbau.god(ev); return true;
+      case "own_door": case "good_find": this.s.altbauhof.god(ev); return true;
+      case "ducks_away": case "duck_race": this.s.entenrennen.god(ev); return true;
+      case "two_maps": case "new_map": this.s.vermesser.god(ev); return true;
+      case "echo_answers": case "open_air": this.s.hangbuehne.god(ev); return true;
+      case "wrong_garden": case "big_dig": this.s.bagger.god(ev); return true;
+      case "snow_slide": case "ski_cup": this.s.skihuette.god(ev); return true;
+      case "capsule_stuck": case "express_day": this.s.rohrpost.god(ev); return true;
+      case "vat_overflows": case "chocolate_day": this.s.schokofabrik.god(ev); return true;
+      case "capsule_lost": case "capsule_open": this.s.zeitkapsel.god(ev); return true;
+      case "one_umbrella": case "lost_found": this.s.fundbuero.god(ev); return true;
+      case "runaway_cart": case "cart_race": this.s.seifenkiste.god(ev); return true;
+      case "nest_on_chimney": case "stork_luck": this.s.storchennest.god(ev); return true;
+      case "pipe_bursts": case "free_water": this.s.wasserturm.god(ev); return true;
+      case "wrong_face": case "fountain_day": this.s.bildhauer.god(ev); return true;
+      case "lost_in_maze": case "maze_prize": this.s.irrgarten.god(ev); return true;
+      case "one_too_few": case "nursery_song": this.s.kinderstube.god(ev); return true;
+      case "raft_breaks": case "raft_race": this.s.flossrennen.god(ev); return true;
+      case "wrong_letter": case "pen_friend": this.s.flaschenpost.god(ev); return true;
+      case "lamp_out": case "bright_lamp": this.s.signalturm.god(ev); return true;
+      case "lift_stops": case "sale_day": this.s.kaufhaus.god(ev); return true;
+      case "fly_on_lens": case "new_star": this.s.sternwarte.god(ev); return true;
+      case "brush_stuck": case "lucky_button": this.s.feger.god(ev); return true;
+      case "kite_in_tower": case "good_wind": this.s.drachentag.god(ev); return true;
+      case "red_sock": case "soap_day": this.s.waschtag.god(ev); return true;
+      case "tunnel_caves_in": case "bridge_day": this.s.stege.god(ev); return true;
       case "wolves": this.wolves(); return true;
-      case "flood": this.flood(); return true;
+      case "flood": this.flood(); this.s.signalturm.seen("flood"); return true;
       case "traders": this.traders(); return true;
       case "tax_collector": this.taxCollector(); return true;
       case "preacher": this.preacherArrives(); return true;
@@ -1592,7 +1643,7 @@ export class Drama {
     if (this.agenda.some((x) => x.kind === q.kind && x.subject === q.subject && x.ext === q.ext)) return;
     this.agenda.push(q);
     this.agenda.sort((a, b) => b.prio - a.prio);
-    while (this.agenda.length > 5) { let i = this.agenda.length - 1; while (i > 0 && ["entw_projekt", "haus_kredit"].includes(this.agenda[i]!.ext ?? "")) i--; this.agenda.splice(i, 1); } // what is to be built keeps its place
+    while (this.agenda.length > 5) { let i = this.agenda.length - 1; while (i > 0 && ["haus_kredit", ...WORKS].includes(this.agenda[i]!.ext ?? "")) i--; this.agenda.splice(i, 1); } // what is to be built keeps its place
   }
 
   private seasonalQuestion(): Question | undefined {
@@ -1621,11 +1672,11 @@ export class Drama {
   /** more in the chest than the dearest building and a bad year would cost: nobody has to pay the levy */
   chestFull(): boolean { return this.s.treasury > Math.max(3000, this.s.living().length * 50); }
   quota(): number { return 3 + clamp(Math.floor((this.s.living().length - 80) / 30), 0, 4); }
-  private isWork(q: Question) { return q.kind === "project" || (q.kind === "ext" && /^(entw_projekt|eco_|haus_kredit)/.test(q.ext ?? "")); }
+  private isWork(q: Question) { return q.kind === "project" || (q.kind === "ext" && /^(entw_projekt|eco_|haus_kredit|umbau$|erdbau$)/.test(q.ext ?? "")); }
   /** [Pacing] Buildings used to wait behind every urgent matter: one every 18 days in a village with 26,000 coins and 31 plans, none at all in a small one.
    *  Now a building has a date of its own: so many days after the last one, sooner the fuller the chest. It is decided on the same evening as the other question. */
-  buildGap(): number { const k = this.s.treasury / Math.max(3000, this.s.living().length * 50); return k > 2 ? 6 : k > 1 ? 12 : 24; }
-  private buildingTurn(): number { const loan = this.agenda.findIndex((q) => q.ext === "haus_kredit"); if (loan >= 0) return loan; /* [Homes] a family does not wait for months */ const last = this.councils.filter((c) => c.work).at(-1)?.day ?? -999; return this.day() - last >= this.buildGap() ? this.agenda.findIndex((q) => q.ext === "entw_projekt") : -1; }
+  buildGap(): number { const k = this.s.treasury / Math.max(3000, this.s.living().length * 50); const g = k > 2 ? 6 : k > 1 ? 12 : 24; /* [Wish list] nobody lays a brick, plans are waiting, and the next one costs next to nothing: then the council does not wait */ return Math.min(g, this.s.wunsch.pace()); }
+  private buildingTurn(): number { const loan = this.agenda.findIndex((q) => q.ext === "haus_kredit"); if (loan >= 0) return loan; /* [Homes] a family does not wait for months */ const last = this.councils.filter((c) => c.work).at(-1)?.day ?? -999; return this.day() - last >= this.buildGap() ? this.agenda.findIndex((q) => WORKS.includes(q.ext ?? "")) : -1; }
   private seasonFull(): boolean { const d = this.day(), from = d - d % 90; return this.councils.filter((c) => c.day >= from && !c.urgent && !c.work).length >= this.quota(); }
   private dailyCouncil(d: number) {
     const dayInSeason = d % 90;

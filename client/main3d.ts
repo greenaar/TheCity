@@ -1,12 +1,12 @@
 // TheCity 3D client entry: WebSocket + state (same protocol as the 2D client), input, main loop.
 import { progress, ready } from "./three/laden.ts"; // [Loading]
 import { whole } from "../shared/takt.ts";
+import { patched, visible } from "../shared/karte.ts"; // [Small updates]
+import type { Building } from "../shared/protocol.ts";
 import { REAL_SECONDS_PER_VILLAGE_MINUTE, WS_SLIM, type AgentInfo, type AgentState, type ClientMsg, type Season, type ServerMsg } from "../shared/protocol.ts";
 import { LANG } from "../shared/i18n.ts";
 import { S, type AgentView } from "./state.ts";
 import { World3D } from "./three/scene.ts";
-import { DramaFx } from "./three/drama3d.ts"; // [Drama] burning houses, wolves
-import { SmithyFx } from "./three/smithy3d.ts"; // [Smithy] charcoal stack, ore mine, anvil sparks
 import { TransportFx } from "./three/transport3d.ts"; // [Transport] carts, hearts, smelting furnace glow, site labels
 import { Animals } from "./three/animals.ts"; // [Villagers]
 import { initSiteNav } from "./sites.ts"; // [Transport] "To the mine" etc.
@@ -15,9 +15,11 @@ import {
   addChronicle, closeBuilding, drawDashboard, drawMinimap, initDashboard, initUI, recordInsideTalk, renderChronicle,
   select, selectBuilding, selectedBuilding, setCamAdapter, setConnected, setSender, updateBuildingPanel, updateDetail,
   updatePanel, updateTopbar,
+  initNext, loadLand, showNext, // [What comes next]
   onGodAuth, sendSpeed, // [Password hardening]
 } from "./ui3d.ts";
-import { initNext, showNext } from "./land.ts"; // [What comes next]
+import { scenes as fetchScenes } from "./spaeter.ts"; // [Smaller download]
+import type { Scenes } from "./three/szenen.ts";
 import { clamp } from "./util.ts";
 import { addZeitung, initZeitung, setZeitung } from "./zeitung.ts"; // [Knowledge & Chronicle] Dorfzeitung
 import { initBerichte, onBericht } from "./berichte.ts"; // [Monthly report] Berichte panel
@@ -28,12 +30,8 @@ import { closeAnimal, initAnimals, openAnimal } from "./tiere.ts"; // [Animals]
 import { initInside } from "./innen.ts"; // [Inside]
 import { initGameMenu, onGameAuthFailed, onGameMsg, reloadOnInit } from "./menu.ts"; // [Saves] save / load / new village
 import { setPortraitRenderer } from "./three/portrait.ts"; // [UI]
-import { HafenFx } from "./three/hafen3d.ts"; // [Harbour]
 import { initVisit, passes, tellBuilding, tellPerson, visitClock, visitStep, visiting } from "./tochter.ts"; // [Daughter village]
 import { FlussFx } from "./three/fluss3d.ts"; // [River] boats, ferry
-import { BuehneFx } from "./three/buehne3d.ts"; // [Stage]
-import { WerkFx } from "./three/werk3d.ts"; // [Beneath] [Great fair] [Inventors] [Saints] [Water works]
-import { GassenFx } from "./three/gassen3d.ts"; // [Newcomers] [Rival town] [School of thought] [Medicine] [After dark]
 import { WildFx } from "./three/wild3d.ts"; // [Wild]
 import { initKlang, updateKlang } from "./klang.ts"; // [Sound]
 import { initZeitraffer } from "./zeitraffer.ts"; // [Time-lapse]
@@ -41,12 +39,6 @@ import { initBuch } from "./buch.ts"; // [Book]
 import { FreizeitFx } from "./three/freizeit3d.ts"; // [Leisure] Kegel, Tanzbaum, Murmeln at gatherings
 import { initSuche } from "./suche.ts"; // [Search]
 import { ico } from "./icons.ts"; // [Search]
-import { WesenFx } from "./three/wesen3d.ts"; // [Being] light pillar, oracle glow, blessing sparks, curse cloud
-import { GildenFx } from "./three/gilden3d.ts"; // [Guilds] watchmen's lanterns, Kollegium wisp / mist / backfire flash
-import { EinweihungFx, entwTarget } from "./three/einweihung3d.ts"; // [Look2] garlands, petals, camera flight to projects
-import { WissenFx } from "./three/wissen3d.ts"; // [Look2] discovered laws visible in the world
-import { GeldFx } from "./three/geld3d.ts"; // [Money] decay, endowments, festival decorations, tents of the bondsmen
-import { EntwFx } from "./three/entw3d.ts"; // [Development] stone paths, lanterns, town wall, market stalls, stone bridge, covered wagons
 import { applyStaticText } from "./i18n-dom.ts";
 import { HTML } from "./text/html.ts";
 
@@ -59,24 +51,15 @@ const world = new World3D(document.getElementById("stage")!, document.getElement
   fx: params.get("fx") !== "0",
   dpr: params.has("dpr") ? Number(params.get("dpr")) : undefined,
 });
-const dramaFx = new DramaFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0); // [Drama]
-const smithyFx = new SmithyFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0); // [Smithy]
 const transportFx = new TransportFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0, document.getElementById("overlay")!); // [Transport]
 const freizeitFx = new FreizeitFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0); // [Leisure]
 const flussFx = new FlussFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0, (x, z) => world.terrain?.waterLevelAt(x, z) ?? 0); // [River]
-world.deckAt = flussFx.deckAt;
-const hafenFx = new HafenFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0, (x, z) => world.terrain?.waterLevelAt(x, z) ?? 0); // [Harbour]
-const buehneFx = new BuehneFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0); // [Stage]
-const werkFx = new WerkFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0, (x, z) => world.terrain?.waterLevelAt(x, z) ?? 0); // [Beneath] and what else the newest expansions leave on the map
-const gassenFx = new GassenFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0); // [After dark] and other scenes in the lanes
+world.deckAt = (x, z) => scenes?.werk.decks.deckAt(x, z) ?? flussFx.deckAt(x, z); // [River] ferry [Crossings] stones, footbridges, tunnels
 const wildFx = new WildFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0); // [Wild] deer, boar, foxes, hares
-const wesenFx = new WesenFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0); // [Being]
-const gildenFx = new GildenFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0); // [Guilds]
-const entwFx = new EntwFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0); // [Development]
-const einweihungFx = new EinweihungFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0); // [Look2]
-const wissenFx = new WissenFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0, (x, z) => world.terrain?.waterLevelAt(x, z) ?? 0); // [Look2]
-const geldFx = new GeldFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0); // [Money]
 const animals = new Animals(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0); // [Villagers] dogs, cats, horses, pigs, geese, bird flocks
+/** [Smaller download] everything the first picture does not need; it is on its way while the ground is being built */
+let scenes: Scenes | undefined, goal: typeof import("./three/szenen.ts").entwTarget | undefined;
+void fetchScenes().then((m) => { if (m) { goal = m.entwTarget; scenes = new m.Scenes(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0, (x, z) => world.terrain?.waterLevelAt(x, z) ?? 0); } void loadLand(); });
 const cc = world.camCtl;
 setCamAdapter({
   centerOn: (x, y) => cc.jumpTo(x, y),
@@ -109,7 +92,7 @@ initSuche({ // [Search] find a person or building: select it, fly there, follow 
   document.getElementById("dashboard")!.addEventListener("pointerdown", (e) => {
     const el = (e.target as HTMLElement).closest("[data-entwgo]") as HTMLElement | null;
     if (!el) return;
-    const t = entwTarget(el.dataset.entwgo!, S.buildings, S.map, S.stats?.entw, world.terrain?.bridges);
+    const t = goal?.(el.dataset.entwgo!, S.buildings, S.map, S.stats?.entw, world.terrain?.bridges);
     if (!t) return;
     e.preventDefault();
     cc.dist = t.dist; cc.jumpTo(t.x, t.z);
@@ -193,6 +176,9 @@ await ready(world.renderer, world.scene, cc.cam);
   drawable = true;
 }
 let clockBase = { minute: 0, at: 0, speed: 1 };
+/** does the building have to be drawn anew? */
+const looksNew = (old: Building, b: Building) => old.kind !== b.kind || old.construction !== b.construction || old.stufe !== b.stufe || old.ausbau !== b.ausbau || old.umbau !== b.umbau || (old.abandoned === undefined) !== (b.abandoned === undefined) || old.look?.tier !== b.look?.tier || old.look?.floors !== b.look?.floors
+          || old.altar?.stufe !== b.altar?.stufe || old.altar?.ruine !== b.altar?.ruine; // [Being]
 function handle(m: ServerMsg) {
   if (!passes(m)) { if (m.type === "tick") { S.time = m.time; clockBase = { minute: m.time.minute, at: performance.now(), speed: m.time.fast ?? m.time.speed }; } return; } // [Daughter village] away from home
   switch (m.type) {
@@ -229,6 +215,12 @@ function handle(m: ServerMsg) {
       updateTopbar();
       break;
     }
+    case "map": { // [Small updates] part of the village has changed: only that is built anew, people stay where they are
+      if (!S.map) break; for (const a of m.a ?? []) if (S.agents.has(a.id)) addAgent(a, false);
+      const redo: Building[] = []; let place = !!m.gone; for (const b of m.b ?? []) { const old = S.buildingById.get(b.id), i = old ? S.buildings.indexOf(old) : -1; if (i >= 0) S.buildings[i] = b; else S.buildings.push(b); S.buildingById.set(b.id, b); if (!old || old.x !== b.x || old.y !== b.y || old.w !== b.w || old.h !== b.h || old.door.x !== b.door.x || old.door.y !== b.door.y) { place = true; redo.push(b); } else if (looksNew(old, b)) redo.push(b); }
+      for (const id of m.gone ?? []) { S.buildingById.delete(id); S.buildings = S.buildings.filter((b) => b.id !== id); if (selectedBuilding() === id) closeBuilding(); }
+      if (visible(m)) S.map = patched(S.map, m); world.change(S.map, S.buildings, { redo, gone: m.gone ?? [], ground: place || !!(m.t || m.h), props: !!m.p, rest: Object.keys(m.rest ?? {}) }); updateBuildingPanel(true); break;
+    }
     case "tick": {
       const now = performance.now();
       S.time = m.time; { const st = { ...S.stats, ...m.stats } as Record<string, unknown>; for (const k of m.gone ?? []) delete st[k]; S.stats = st as unknown as NonNullable<typeof S.stats>; }
@@ -247,7 +239,7 @@ function handle(m: ServerMsg) {
         }
         const st = whole(v.seen ? v.st : undefined, part); if (!st) continue; states.push(st); // [Performance] only what changed arrives
         const jump = !v.seen || Math.hypot(st.x - v.x, st.y - v.y) > 4;
-        v.fx = jump ? st.x : v.x; v.fy = jump ? st.y : v.y;
+        v.fx = jump ? st.x : v.x - (v.sx ?? 0); v.fy = jump ? st.y : v.y - (v.sy ?? 0); if (jump) v.sx = v.sy = 0;
         v.tx = st.x; v.ty = st.y; v.t0 = now;
         if (jump) { v.x = st.x; v.y = st.y; }
         v.st = st; v.seen = true;
@@ -287,8 +279,7 @@ function handle(m: ServerMsg) {
         const i = S.buildings.indexOf(old);
         if (i >= 0) S.buildings[i] = m.building;
         S.buildingById.set(m.building.id, m.building);
-        const vis = old.kind !== m.building.kind || old.construction !== m.building.construction || old.stufe !== m.building.stufe || old.ausbau !== m.building.ausbau || old.umbau !== m.building.umbau || (old.abandoned === undefined) !== (m.building.abandoned === undefined) || old.look?.tier !== m.building.look?.tier || old.look?.floors !== m.building.look?.floors
-          || old.altar?.stufe !== m.building.altar?.stufe || old.altar?.ruine !== m.building.altar?.ruine; // [Being]
+        const vis = looksNew(old, m.building);
         if (vis) world.rebuildBuilding(m.building);
         updateBuildingPanel(true);
       }
@@ -399,6 +390,7 @@ function forestNear(x: number, z: number): number {
   for (let dy = -14; dy <= 14; dy += 2) for (let dx = -14; dx <= 14; dx += 2) { const X = Math.floor(x + dx), Y = Math.floor(z + dy); if (X >= 0 && Y >= 0 && X < m.width && Y < m.height && m.terrain[Y * m.width + X] === "forest") d = Math.min(d, Math.hypot(dx, dy)); }
   forestAt = { x, z, d }; return d;
 }
+const STEP = { x: 0, z: 0 }; // [Fences]
 function frame(now: number) {
   const dt = Math.min(0.1, (now - lastFrame) / 1000);
   lastFrame = now;
@@ -420,6 +412,10 @@ function frame(now: number) {
     if (!v.seen) continue;
     const k = clamp((now - v.t0) / S.tickInterval, 0, 1);
     v.x = v.fx + (v.tx - v.fx) * k; v.y = v.fy + (v.ty - v.fy) * k;
+    if (v.st?.inside) v.sx = v.sy = 0; else { // [Fences] step aside for trunks, benches and stones
+      const mx = v.tx - v.fx, my = v.ty - v.fy, L = Math.hypot(mx, my), nav = world.detail?.nav; if (L > 0.004 && nav) { const on = nav.aside(v.x, v.y, mx / L, my / L, 0.1, STEP), q = Math.min(1, dt * 7); v.sx = (v.sx ?? 0) + ((on ? STEP.x : 0) - (v.sx ?? 0)) * q; v.sy = (v.sy ?? 0) + ((on ? STEP.z : 0) - (v.sy ?? 0)) * q; }
+      v.x += v.sx ?? 0; v.y += v.sy ?? 0;
+    }
   }
 
   if (hoverAt && now - lastHover > 60) {
@@ -436,29 +432,20 @@ function frame(now: number) {
   minute = ((minute % 1440) + 1440) % 1440;
   if (visiting()) { visitStep(minute, now); visitClock(minute); } // [Daughter village]
   const sky = ov.weather ?? (weatherOn() && t ? weatherAt(t.year * 360 + (ov.day ?? t.day), minute, ov.season ?? t.season, ov.storm || S.rainUntil > now) : CALM); // [Weather] off by default
-  dramaFx.update(S.stats?.village, now / 1000); // [Drama]
-  if (world.terrain) smithyFx.update(S.stats?.smithy, S.buildings, now / 1000, dt); // [Smithy]
   if (world.terrain && S.map) world.setFields(S.stats?.economy?.fields, S.map); // [Economy] crops per field tile
   if (world.terrain) freizeitFx.update(S.stats?.freizeit, world.clock /* the ball leaves with the gesture */, S.agents, S.map?.play); // [Leisure]
   if (world.terrain && t) { // [River] [Stage]
     flussFx.update(S.stats?.river, S.map ?? undefined, ((t.year - 1) * 360 + t.day - 1) * 1440 + minute, world.clock, dt, S.agents);
-    hafenFx.update(S.stats?.harbour, S.map ?? undefined, S.buildings, ((t.year - 1) * 360 + t.day - 1) * 1440 + minute, world.clock, world.sky?.state.night ?? 0); // [Harbour]
-    buehneFx.update(S.stats?.stage, world.clock, dt, world.sky?.state.night ?? 0);
-    gassenFx.update(S.stats, S.buildings, world.terrain?.plaza ?? { x: 0, z: 0 }, world.clock, world.sky?.state.night ?? 0);
-    werkFx.update(S.stats, S.map, S.agents, S.buildings, world.terrain?.plaza ?? { x: 0, z: 0 }, minute, world.clock, world.sky?.state.night ?? 0);
     wildFx.update(dt, { map: S.map, wild: S.stats?.wild, agents: S.agents, cam: cc.target, night: world.sky?.state.night ?? 0 });
   }
+  if (world.terrain && t) scenes?.update(S.stats, S.map ?? undefined, S.buildings, S.agents, world.terrain.plaza, { now: now / 1000, dt, total: ((t.year - 1) * 360 + t.day - 1) * 1440 + minute, minute, day: ov.day ?? t.day, clock: world.clock, night: world.sky?.state.night ?? 0, season: ov.season ?? t.season });
+  if (scenes) world.carry(scenes.werk.carried); // [Moving day]
   if (t && S.map) updateKlang({ x: cc.cx, z: cc.cz, dist: cc.cdist, minute, season: ov.season ?? t.season, rain: sky.rain + sky.hail + sky.snow > 0.15, wind: sky.wind, perHour: 60 * REAL_SECONDS_PER_VILLAGE_MINUTE / Math.max(0.01, clockBase.speed), buildings: S.buildings, agents: S.agents, river: S.stats?.river, stage: S.stats?.stage, band: S.stats?.band, forest: forestNear(cc.cx, cc.cz), mapW: S.map.width }); // [Sound]
-  if (world.terrain) wesenFx.update(S.stats?.wesen, S.buildings, now / 1000, dt, world.sky?.state.night ?? 0); // [Being]
-  if (world.terrain) gildenFx.update(S.agents, S.buildings, S.stats?.gilden, world.sky?.state.night ?? 0, now / 1000); // [Guilds]
-  if (world.terrain) entwFx.update(S.map ?? undefined, S.buildings, S.stats?.entw, world.sky?.state.night ?? 0, now / 1000, S.stats?.gas?.on ? S.stats.gas.lamps / S.stats.gas.most : 0); // [Development] [Gas light]
   if (world.terrain && S.stats?.entw?.fx) { // [World] roads dirt→gravel→stone, bridge art by level
     const fx = S.stats.entw.fx;
     world.terrain.setRoadGrade(fx.road ?? 0, fx.cx, fx.cy, fx.R);
     world.terrain.setBridgeGrade(fx.bridge ?? 1);
   }
-  if (world.terrain) { einweihungFx.update(S.buildings, S.stats?.entw, now / 1000); wissenFx.update(S.map ?? undefined, S.buildings, S.stats?.entw, now / 1000, S.stats?.economy?.fields); } // [Look2]
-  if (world.terrain) geldFx.update(S.map ?? undefined, S.buildings, S.stats?.entw, S.stats?.geld, world.sky?.state.night ?? 0, now / 1000); // [Money]
   if (world.terrain) transportFx.update(dt, now, { agents: S.agents, buildings: S.buildings, smithy: S.stats?.smithy, time: S.time, camDist: cc.cdist, camTarget: cc.target, cam: cc.cam, w: canvas.clientWidth, h: canvas.clientHeight, night: world.sky?.state.night ?? 0 }); // [Transport]
   if (world.terrain) animals.update(dt, {
     pets: S.stats?.companions?.list,
@@ -488,6 +475,6 @@ requestAnimationFrame(frame);
   animals, // [Villagers] live animals for automated verification
   get detail() { return world.detail; }, // [Visuals] current village detail + nav/bodies
   transportFx, // [Transport] for screenshot scripts
-  wissenFx, einweihungFx, // [Look2] for screenshot scripts
+  get scenes() { return scenes; }, // for screenshot scripts
   frames: () => world.renderer.info.render.frame,
 };
