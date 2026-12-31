@@ -219,7 +219,6 @@ Close and medium range, performance stays equally good. Only the overall view of
 ## 6. Known gaps
 
 - After each clearing batch `init` is resent. This is rare, but it is a complete map update.
-- The north and west edge of the map remains the old edge. It grew to the east and south so that no coordinates shift.
 - The exploration budget is not saved. After a restart it starts at 30.
 - The 2D client is untested.
 - The ruin consists only of stone props.
@@ -231,7 +230,7 @@ Close and medium range, performance stays equally good. Only the overall view of
 - **Population.** Villages used to stop taking in newcomers at 80 inhabitants. Now a town "thrives" with bread for 25 days and 3.2 fields per head, and takes people in up to 300.
 - **In use** (`Land.inUse`) is the share of usable land (no water, no rock) that is within 5 tiles of a building or field, a road, forest worked by the woodcutters, or a discovered place that is safe.
 - **Explored and subjugated** (`Land.tamed`) is the share of usable land that is known and not within 5 tiles of a place that still holds a danger.
-- **Above 70% in use or 90% subjugated**, whichever happens first, the map gets 20% more area, at most once in 30 days: 128×96 → 140×105 → … → **256×192**, four times the first size. It grows to the east and south only, so every coordinate stays valid; stored tile numbers (field plots, fertile places, clearing, explored land) are moved to the new width. River, brook, roads and heights continue across the seam. `mendRoads` closes bridges that cross a stream diagonally: nobody can walk between two road tiles that only touch at a corner, and the gap at Alder Brook had kept everything east of it out of reach (17% of the first map).
+- **Above 70% in use or 85% subjugated**, whichever happens first, the map gets 20% more area, at most once in 30 days: 128×96 → 140×105 → … → **256×192**, four times the first size. It grows by the same amount on every side (section 167). River, brook, roads and heights continue across the seam. `mendRoads` closes bridges that cross a stream diagonally: nobody can walk between two road tiles that only touch at a corner, and the gap at Alder Brook had kept everything east of it out of reach (17% of the first map).
 
 | Map | Inhabitants | Server, one village day | Init message (gzip) |
 |---|---|---|---|
@@ -265,7 +264,7 @@ From 40 inhabitants on the village wants an explorer, and one more per 90 people
 
 In the live world (day 58) the subjugated share rose from 37% to 87% in 200 days with one explorer.
 
-Checks: `tools/growth-check.ts [world.json]`, `tools/finds-check.ts`, `tools/explorer-check.ts [world.json]` (also proves that 90% can be reached at every size).
+Checks: `tools/growth-check.ts [world.json]`, `tools/finds-check.ts`, `tools/explorer-check.ts [world.json]` (also proves that 85% can be reached at every size).
 
 ## 8. Hamlets become villages (`server/weiler.ts`)
 
@@ -1006,3 +1005,99 @@ The four buildings are in `client/three/models/rohr.ts`; scarecrows, crows, cart
 ![Water under the wheel](images/mill-race.jpg)
 
 Every mill with a wheel (the village mill, the watermill, the sawmill from stage 2) stands on a narrow ditch: out of the river, under the wheel, back into the river. `wheelOf` (`shared/muehlgraben.ts`) says where the wheel sits, for the server and the client alike. `lead` looks for the cheapest way to the water around houses, canal and railway, or into the ditch of another mill. It is there as soon as the mill stands, also in old saves, without a project or a cost; if there is no way, it tries again every 12 days. The tiles are kept in `map.races`; nobody builds or ploughs there, a road or a doorstep gets a small bridge, anywhere else wading takes time. Drawn by `client/three/graben3d.ts`. Check: `tools/millrace-check.ts`.
+
+## 167. Growth on every side (`server/ausdehnung.ts`)
+The first tile of the first map lies at `WorldMap.ox, oy` once the world has grown north and west. `riverAt(map, y)` (`shared/river.ts`), `Land.isOld` and the brooks take that into account.
+
+`Land.grow` lets `growWorld` make the new strips, renumbers the tiles (`moveTiles` of the modules that store tile numbers), and calls `moveWorld`: the village is written down as for a save, `moveSave` moves every `{ x, y }` in it and the few positions written otherwise (list `OTHER`), all modules start anew (the same objects, so that late answers of the language model still arrive) and read it. No module can keep an old coordinate on the side. **A new module that saves a position as `[x, y]` has to be added to `OTHER`; one that saves tile numbers needs `moveTiles`.** The daily check only sets `Land.due`; the map grows between two steps of `sim.advance`, about 0.3 s for the largest town.
+
+On the coast the sea stays in the west, so nothing is added there. The view in the browser moves along, and the time-lapse draws older frames where they belong.
+
+Check: `tools/outward-check.ts [world.json] [--list]`. It compares everything before and after; `--list` also shows numbers that stayed the same and might be a tile. Run it on a late game when a module is new.
+
+## 168. Landscapes (`shared/landscape.ts`)
+![Sand, rocks and a river in the desert](images/desert.jpg)
+
+`LANDSCAPES`: valley, coast, mountains (`hills` in older saves), forest, plains, desert. `FORMS` says what each does to heights, wood, meadow, rock and sand. The land around the first map is divided into patches about 34 tiles across (`cellAt`); which landscape a patch has follows from the seed, with a chance of 50 % for another one than home. `landAt` blends the forms of neighbouring patches. `WorldMap.zones` holds the result per tile, run-length coded (at most about 7 KB). A coast patch gets a bay. `LEAN` in `wachstum.ts` weights the finds.
+
+In the client `TINT` (`terrain3d.ts`) colours the ground, `AIR` (`scene.ts`) the haze, `WILLOW` (`props.ts`) thins out the willows.
+
+## 169. Bushes (`shared/bushes.ts`, `server/straucher.ts`, class `Straeucher`, `sim.strauch`)
+![A bay with a beach and a flowering bush](images/bay.jpg)
+
+`kindOf` tells from a bush's variation and its landscape (`MIX`) whether it is a berry, healing, leafy or rod bush. `BUSH` has the days of flowering and bearing. A picked bush is bare for the rest of the year (`picked`), with the law `rueckschnitt` for 32 days; `beerenkunde` gives 30 % more. One bush gives 3.2 food, 0.5 jars of herbs, 4 bundles of feed or 2.6 wood; 26 bundles carry a sheep, 52 a cow through the winter. Children go more often than adults, the healer goes for herbs; at most eight people at a time. In spring up to 14 new bushes a week, at most one per 15 tiles of open land.
+
+**Gate `caterpillars`:** on day 40 of a year, with up to 16 %, at most every 300 days, three bushes in ten are left. Vote: `strauch_kasten` (nest boxes, 30 coins). God mode: `caterpillar_year`, `berry_year`. Flowers and berries are drawn by `client/three/strauch3d.ts`. Check: `tools/bushes-check.ts`.
+
+## 170. Plans (`server/plaene.ts`, class `Plaene`, `sim.plaene`)
+Free time used to be a chain of about a hundred questions, and the first yes decided. Plans come first now: a tree has up to four conditions (`when`), a reason (`why`) and steps, for example
+
+```json
+{"when": ["has_rival", "kind"], "why": "it was not right, what was said",
+ "plan": [{"do": "chapel"}, {"do": "peace", "who": "rival"},
+          {"if": "went_well", "yes": [{"do": "tavern"}], "no": [{"do": "walk"}]}]}
+```
+
+- **Lists.** `IS` has 34 conditions, `DO` 15 actions, `WHO` 9 persons ("somebody who is ill"). Each has a description for the model and a function. Persons are looked up when the step begins. Visits are the aims of section "Talk" (`gespraech.send`), bushes are picked as in section 169, the rest is `sim.leisure`.
+- **Choosing.** 10 % of free moments, 40 % when fresh news concerns somebody within reach; then `weight` draws from all fitting trees: number of conditions, temperament, conscience, belief, how often it was finished and how people felt afterwards. At most one in 14 people at a time, everybody at most every other day, and a plan ends after a day. During working hours plans wait. A step that cannot be done is skipped.
+- **The model** (`ask`): at 9, 13 and 18 o'clock, at least 90 seconds apart in real time, one question at a time, longer pauses after errors. Half of the questions are about one person, whose plan is theirs alone. `check` accepts only names on the lists, 2 to 4 steps on every way, no contradictions and a reason of 8 to 90 characters without markup.
+- **Dropping** (`tidy`): not used for 25 days; after 6 uses finished less than 3 times in 10, or mood 0.08 lower on average; the person has died. At most 24 besides the 16 written by hand.
+
+Measured on towns of 124 and 198 people over eight days: no slower than without plans, average mood 0.57 → 0.57 and 0.77 → 0.73 (one run each), and 14 to 18 plans carried out a day. Check: `tools/plans-check.ts` (with a stand-in for the model).
+
+## 171. Plains: wind, horses, a wagon and fire (`server/weite.ts`)
+
+`sim.weite`, client `client/three/weite3d.ts` (`WeiteFx`), numbers in `WEITE`, texts in `server/text/weite.ts`.
+
+- **Wind.** One value from 0 to 1 a day, half of it yesterday's. The project `windmuehle` (70 people) turns it into the lever `muehle`, at most ×1.16. The model is `models/weite.ts`; the sails are drawn by `WeiteFx`, because they turn.
+- **Wild horses** live on open grass at least 9 tiles away from every building, best of all where the landscape is plains (`landOfTile`). The tamer is chosen by curiosity against anxiety and makes 7 to 15 % headway a morning, more with a paddock. A tamed horse goes to `pferde.addHorses(1)`; below four animals nobody takes any more.
+- **The wagon** costs 30 coins and 12 boards and moves every eight days between day 50 and 262, at most 13 tiles from the farm. `pasture()` tells `herde.ts` where the flock grazes.
+- **Fire** (gate `grassfire`) is a list of tiles that grows faster in a wind and only over known grass and meadow, never closer than 4 tiles to a building. It ends when enough has been beaten out (task `loeschen`, at most 16 people), in a storm, or after twelve hours. Burnt tiles are bare of bushes until spring; then `sammeln` and `vieh` are ×1.05 for 90 days. Largest size 46 tiles, 14 with a firebreak (`weite_schneise`). Law `gegenfeuer` softens the gate by 40 %.
+
+![A windmill between the houses on an autumn morning](images/windmill.jpg)
+
+![People beating out a grass fire](images/grass-fire.jpg)
+
+![The wild herd with two foals in the snow](images/wild-horses.jpg)
+
+Check: `tools/plains-check.ts`.
+
+## 172. Deep forest: baskets, syrup and a nose (`server/tiefwald.ts`)
+
+`sim.tiefwald`, numbers in `WALD`, texts in `server/text/tiefwald.ts`; drawn by `WeiteFx` as well.
+
+- **Baskets** (project `korbmacherei`, 55 people): 1 to 3 a day from wood and willow. Whoever owns one brings home a quarter more from the bushes, and the lever `sammeln` rises with the share of owners, at most ×1.08.
+- **Syrup** (45 people, day 326 to 358): buckets on 3 to 12 trees within 5 tiles of each other and a kettle on free ground between them. Each visit empties the buckets; 6 measures of sap make two jars. The first jar means pancakes on the square that evening. Law `ahornsaft` doubles the sap.
+- **Truffles** (70 people, day 186 to 264): about a dozen hunts in an autumn, 0 to 3 truffles at 14 coins, half for the finder. Gate `snout`: the pig is faster; the council may pay for a muzzle (`wald_maulkorb`).
+
+Check: `tools/deepwood-check.ts`.
+
+## 173. Coast: tides, pearls and whales (`server/kueste.ts`)
+
+`sim.kueste`, client `client/three/kueste3d.ts` (`KuesteFx`), numbers in `KUESTE`, texts in `server/text/kueste.ts`. Nothing happens and nothing is shown before the village knows at least six tiles of beach within 84 tiles of the square, at home or in a bay the map has grown into.
+
+- **Tides** (`shared/tide.ts`) are one smooth function of the time, so server and browser agree without a message: high water every 12 hours and 26 minutes, and every 15 days further both ways.
+- **The beach** is worked out once a day: sand beside sea water, without the banks of the river. Below 30 % of high water people walk there (`strandgut`): 1 to 4 shells, driftwood a third of the time, amber 3 times in 100.
+- **Pearl divers** (60 people, day 100 to 235): one dive on about four mornings in ten, a pearl in 16 % of dives, 34 coins. Law `perlmuschel`: +60 %.
+- **Whales** (45 people, days 60 to 100 and 190 to 250): about ten days a year.
+- **Spring tide** (gate `springtide`): only on spring days. Takes 12 % of the wood and leaves salt for 24 days (`feld` ×0.94); with the dyke (`kueste_deich`) both are 30 % and it comes much more rarely. Law `mondflut` softens the gate.
+
+![Whales off the beach](images/whales.jpg)
+
+Check: `tools/coast-check.ts`.
+
+## 174. Mountains: eagles, ice and arches (`server/gebirge.ts`)
+
+`sim.gebirge`, numbers in `BERG`, texts in `server/text/gebirge.ts`, drawn by `KuesteFx`.
+
+- **Places** are found by `rock()`: known rock away from houses, better the higher it is and in the landscape "mountains".
+- **Eagles** (30 people) hatch a chick in spring that flies out after 130 days. **The ice cave** (55 people) lowers `verderb` to ×0.95.
+- **The aqueduct** (project `aquaedukt`, 110 people, after `wasserleitung`) has no building of its own. The server stores a line of piers from the rock towards the square and leaves out roads, fields and houses; the client draws one straight channel and lets arches span the gaps. `feld` ×1.03, `gesund` ×0.96.
+- **Rockfall** (gate `rockfall`): 3 to 7 stones on a road within four tiles of rock, two and a half times as likely in the thaw. Until 260 minutes of work are done, or 12 days have passed, `handel` is ×0.88 and `karawane` ×0.8. Nets (`berg_netze`) catch 85 %. Law `steinschlag` softens the gate.
+- **Pictures:** on maps with mountains the highest tops keep snow in their hollows all year (`uCap` in `terrain3d.ts`); mist lies over water from about 5 to 9 in the morning, thickest in autumn.
+
+![An aqueduct crosses a road and fields](images/aqueduct.jpg)
+
+![Mountain tops with snow in summer](images/snowy-tops.jpg)
+
+Check: `tools/mountains-check.ts`.

@@ -144,6 +144,8 @@ transformed.xz *= (0.55 + gh * 4.0) * step(0.001, gh);
 // wind: gusts travelling across the field
 float gust = sin(uTime * 1.3 + gw.x * 0.45 + gw.y * 0.3) * 0.5 + 0.5;
 float sway = (sin(uTime * 2.4 + h1 * 6.0 + gw.x * 1.7) * 0.35 + gust * 0.65) * bl.y * bl.y;
+float wave = smoothstep(0.45, 1.0, sin(uTime * 0.85 - gw.x * 0.24 - gw.y * 0.12 + sin(gw.y * 0.31 + gw.x * 0.09) * 0.9)); // long waves of light that run over the grass
+vGCol *= 1.0 + wave * bl.y * 0.2; sway += wave * 0.5 * bl.y * bl.y;
 transformed.xz += vec2(0.07, 0.035) * sway * (gh * 6.0) * (1.0 + uGust * 2.2);
 transformed += vec3(gw.x, hs.x, gw.y);
 `);

@@ -10,7 +10,7 @@ How a world begins, which language it speaks, and where it is kept.
 
 On its first start the server creates a village of 50 people. Under **Settings → New village** you start another one and choose:
 
-- the **landscape**: river valley, coast, hills or deep forest
+- the **landscape**: river valley, coast, mountains, deep forest, plains or a desert oasis
 - the **founders**: settlers, merchants, pilgrims, or refugees who start with next to nothing
 - up to five **goals**, if you like, and the language
 

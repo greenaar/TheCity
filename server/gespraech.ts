@@ -161,6 +161,8 @@ export class Gespraech {
     const s = this.s, home = b.inside ? s.bById.get(b.inside) : undefined, at = home ? home.door : { x: Math.floor(b.x), y: Math.floor(b.y) }, L = s.neighbourTiles(at, 1); if (!L.length) return false;
     const n = s.first(b), I = M.aim[aim.kind]; s.assign(a, { kind: "aim", activity: "idle", duration: 25, intentWalk: I.walk(n), intentDo: I.wait(n), dest: this.r.pick(L), onDone: (x) => { this.aims.delete(x.info.id); } }); return true;
   }
+  /** [Plans] set out to see a certain person */
+  send(a: Agent, b: Agent, kind: AimKind): boolean { const aim: Aim = { kind, to: b.info.id, until: this.s.T + 240 }; if (!this.awake(b) || !this.walk(a, b, aim)) return false; this.last[a.info.id] = this.s.dayAbs(); this.aims.set(a.info.id, aim); return true; }
   /** has somebody arrived where they wanted to go? */
   tick() {
     const s = this.s; for (const [id, aim] of this.aims) {
@@ -173,7 +175,7 @@ export class Gespraech {
   }
   /** what came of it, once the two have said what there was to say */
   settle(a: Agent, b: Agent, aim: Aim) {
-    const s = this.s, yes = !!aim.asked, up = (x: Agent, y: Agent, v: number) => s.setRel(x, y, (x.rel[y.info.id] ?? 0) + v), A = a.info.name, B = b.info.name, who = [a.info.id, b.info.id]; s.remember(a, M.aim[aim.kind].mem(B, yes));
+    const s = this.s, yes = !!aim.asked, up = (x: Agent, y: Agent, v: number) => s.setRel(x, y, (x.rel[y.info.id] ?? 0) + v), A = a.info.name, B = b.info.name, who = [a.info.id, b.info.id]; s.plaene.result(a, yes); s.remember(a, M.aim[aim.kind].mem(B, yes));
     switch (aim.kind) {
       case "peace": if (yes) { up(a, b, 0.25); up(b, a, 0.25); for (let i = 0; i < 4; i++) s.drama.onAmity(a, b); s.setEmotion(a, "joy", 0.5); s.life.addJoy(a, 0.02); s.life.addJoy(b, 0.02); s.story(`frieden:${s.pair(a, b)}`, 20, "misc", s.chronist.say("peace", M.peace(A, B)), who); } else { up(b, a, 0.04); s.setEmotion(a, "sadness", 0.4); } break;
       case "visit": up(a, b, 0.05); up(b, a, 0.12); b.needs.social = clamp(b.needs.social - 0.4); b.mood = Math.min(1, b.mood + 0.1); if (this.r.chance(0.25)) s.story(`besuch:${b.info.id}`, 40, "misc", s.chronist.say("lookedIn", M.lookedIn(A, B)), who); break;

@@ -175,6 +175,12 @@ Sortiert nach dem Tag, an dem sich eine Schwelle frühestens öffnen kann. Ein J
 | **Wand** (`wall`) | beim Abtragen fällt eine Wand zur falschen Seite | 240 – 780 | 60 – 130 | 3,5 – 4,9 | 6 – 11 |
 | **Steckenbleiben** (`stuck`) | ein Haus auf Rollen bleibt mitten in der Straße stehen | 330 – 900 | 52 – 124 | 3,4 – 4,8 | 5 – 10 |
 | **Haustür** (`frontdoor`) | jemand findet auf dem Altbauhof die eigene Haustür | 360 – 1040 | 72 – 150 | 3,6 – 5 | 7 – 12 |
+| **Raupen** (`caterpillars`) | Raupen fressen die Sträucher für ein Jahr kahl | 180 – 760 | 44 – 118 | 3,1 – 4,8 | 3 – 11 |
+| **Springflut** (`springtide`) | die höchste Flut kommt in die Gärten (nur am Meer) | 360 – 1080 | 66 – 150 | 3,5 – 5,1 | 6 – 13 |
+| **Steinschlag** (`rockfall`) | Steine versperren eine Straße am Fels | 420 – 1200 | 80 – 170 | 3,7 – 5,3 | 7 – 14 |
+| **Abwurf** (`bolt`) | ein halb gezähmtes Wildpferd wirft jemanden ab | 240 – 800 | 58 – 128 | 3,4 – 4,9 | 4 – 11 |
+| **Grasbrand** (`grassfire`) | im Sommer brennt das trockene Gras, vor allem bei Dürre | 380 – 1120 | 70 – 160 | 3,6 – 5,2 | 6 – 13 |
+| **Rüssel** (`snout`) | das Schwein frisst die Trüffeln selbst | 300 – 940 | 76 – 150 | 3,6 – 5 | 6 – 12 |
 | **Enten** (`ducks`) | echte Enten führen das Entenrennen ins Schilf | 420 – 1140 | 86 – 164 | 3,7 – 5,1 | 8 – 13 |
 | **Grenze** (`boundary`) | zwei Karten sind sich über einen Streifen Garten nicht einig | 540 – 1460 | 112 – 206 | 4,1 – 5,5 | 10 – 17 |
 | **Echo** (`echo`) | das Echo spielt auf der Hangbühne mit, einen Satz zu früh | 720 – 1760 | 142 – 242 | 4,4 – 5,8 | 14 – 21 |

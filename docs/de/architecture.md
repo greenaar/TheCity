@@ -35,6 +35,9 @@ server/            Simulation und Server (Bun, TypeScript)
   gilden.ts        Gilden, Geheimbünde
   wesen.ts         das höhere Wesen und sein Altar
   reife.ts         die Schwellen: welche Härte ein Dorf schon verkraftet
+  ausdehnung.ts, straucher.ts   alles zieht mit, wenn die Karte nach Norden und Westen wächst; Sträucher
+  kueste.ts, gebirge.ts   Ebbe und Flut, Perlen, Wale; Adler, Eishöhle, Aquädukt, Steinschlag
+  weite.ts, tiefwald.ts   Windmühle, Wildpferde, Schäferwagen, Grasbrände; Körbe, Sirup, Trüffeln
   wachstum.ts, forst.ts   wachsende Karte, Funde und Gefahren, Kundschafter; lebendiger Wald
   weiler.ts, dorf.ts, nachbarn.ts   Weiler, Dorfleben, Nachbarstädte
   krankheit.ts, herde.ts, pferde.ts   Krankheiten, Herden, Pferde und Reisen
@@ -46,6 +49,7 @@ server/            Simulation und Server (Bun, TypeScript)
   sternwarte.ts, kaufhaus.ts, signalturm.ts   Sternwarte; Kaufhaus; Signalturm
   flaschenpost.ts, flossrennen.ts, kinderstube.ts   Flaschenpost; Floßrennen; Kinderstube
   irrgarten.ts, bildhauer.ts, wasserturm.ts   Irrgarten; Bildhauerei und Springbrunnen; Wasserturm und Hähne
+  plaene.ts   Pläne: kleine Entscheidungsbäume, von Hand oder vom Modell geschrieben
   gespraech.ts   ganze Gespräche und Anliegen ohne KI
   storchennest.ts, seifenkiste.ts, fundbuero.ts   Storchennest; Seifenkistenrennen; Fundbüro
   zeitkapsel.ts, schokofabrik.ts, seilbahn.ts   Zeitkapsel; Schokoladenfabrik; Seilbahn

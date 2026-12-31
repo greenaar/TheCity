@@ -27,7 +27,7 @@ server/            simulation and server (Bun, TypeScript)
   land.ts          fields, clearing, expansion
   knowledge.ts     invented natural laws, experiments, sceptics vs. tradition
   wissensbaum.ts   tech tree, eras and council projects (data and tuning)
-  gesetze.ts       the 100 newer entries of the tree, with what each one also needs
+  gesetze.ts       the 107 newer entries of the tree, with what each one also needs
   entwicklung.ts   projects, apprentices, visitors, trade, tax, town rights
   geld.ts          upkeep, liege lord, festivals, consumables
   life.ts          life goals, marriage, children, moving, envy
@@ -36,6 +36,9 @@ server/            simulation and server (Bun, TypeScript)
   gilden.ts        guilds, secret societies
   wesen.ts         the higher being and its altar
   reife.ts         the gates: which hardship a village can already bear
+  ausdehnung.ts, straucher.ts   everything moves when the map grows north and west; bushes
+  kueste.ts, gebirge.ts   tides, pearls, whales; eagles, ice cave, aqueduct, falling rocks
+  weite.ts, tiefwald.ts   windmill, wild horses, shepherd's wagon, grass fires; baskets, syrup, truffles
   wachstum.ts, forst.ts   growing map, finds and dangers, explorers; living forest
   weiler.ts, dorf.ts, nachbarn.ts   hamlets, village life, neighbour towns
   krankheit.ts, herde.ts, pferde.ts   illness, herds, horses and journeys
@@ -85,6 +88,7 @@ server/            simulation and server (Bun, TypeScript)
   sternwarte.ts, kaufhaus.ts, signalturm.ts   observatory; department store; signal tower
   flaschenpost.ts, flossrennen.ts, kinderstube.ts   message in a bottle; raft race; day nursery
   irrgarten.ts, bildhauer.ts, wasserturm.ts   hedge maze; sculptor and fountain; water tower and taps
+  plaene.ts   plans: small decision trees, written by hand or by the model
   gespraech.ts   whole conversations and reasons for visits without AI
   storchennest.ts, seifenkiste.ts, fundbuero.ts   stork nest; soapbox race; lost property office
   zeitkapsel.ts, schokofabrik.ts, seilbahn.ts   time capsule; chocolate factory; cable car

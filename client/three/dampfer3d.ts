@@ -2,14 +2,14 @@
 // houses (werk3d.ts, `fourteenth`).
 import * as THREE from "three";
 import type { AnglingView } from "../../shared/protocol.ts";
-import { riverX } from "../../shared/river.ts";
+import { here, riverAt } from "../../shared/river.ts";
 import { Mx, box, cyl, type Part } from "./bits.ts";
 import { hull } from "./fluss3d.ts";
 import { CLOCK } from "./models/dampfer.ts";
 
 type H = (x: number, z: number) => number;
 const WOOD = 0x9a7a54, DARK = 0x5e4028, PLANK = 0xa98058, IRON = 0x3a3a3e, WHITE = 0xf6f4ee, RED = 0xc83a34, GOLD = 0xd8a840, SKIN = 0xe8b890, LIE = Math.PI / 2, ball = (r: number, a = 10, b = 7) => new THREE.SphereGeometry(r, a, b);
-/** the middle of the river in world coordinates */ export const CX = (z: number) => riverX(z - 0.5) + 0.5;
+/** the middle of the river in world coordinates */ export const CX = (z: number) => riverAt(here, z - 0.5) + 0.5;
 
 // ---------------------------------------------------------------- [Village oven]
 export const embers = (): Part[] => { const P: Part[] = [[box(0.24, 0.02, 0.06), 0xffa030, Mx(0, 0.01, 0)]]; for (let i = 0; i < 6; i++) P.push([new THREE.ConeGeometry(0.03, 0.09 + (i % 3) * 0.035, 6), i % 2 ? 0xffd860 : 0xff8a28, Mx(-0.095 + i * 0.038, 0.06 + (i % 3) * 0.015, (i % 2) * 0.014)]); return P; };

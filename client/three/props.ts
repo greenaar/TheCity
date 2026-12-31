@@ -10,6 +10,7 @@
 //  • a vertex-shader wind sway (height-weighted) and a little leaf flutter
 import { counted } from "./laden.ts"; // [Loading]
 import * as THREE from "three";
+import { landOfTile, type Landscape } from "../../shared/landscape.ts"; // [Landscapes]
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Building, Prop, Season, WorldMap } from "../../shared/protocol.ts";
 import type { ModelCtx, PropsModel } from "./api.ts";
@@ -672,6 +673,8 @@ function cropGeos() {
 export type NatKind = "oak" | "beech" | "birch" | "willow" | "fruit" | "pine" | "spruce" | "bush" | "stone" | "boulder" | "stump" | "log" | "fern" | "mushroom" | "reed" | "cattail" | "flowers" | "wheat";
 export interface NatItem { k: NatKind; x: number; y: number; v: number; prop?: Prop }
 export interface NaturEnv { map: WorldMap; buildings: Building[] }
+/** [Landscapes] willows stand by rivers, hardly on beaches */
+const WILLOW: Record<Landscape, number> = { valley: 0.16, coast: 0.02, mountains: 0.06, forest: 0.18, plains: 0.12, desert: 0.03 };
 const extrasCache = new WeakMap<WorldMap, { items: NatItem[]; blocked: Set<number> }>();
 /** Deterministic extra nature (orchards, willows, reeds, undergrowth …) placed from the map. `blocked` = tiles
  *  taken by added trees (village-detail keeps them free). */
@@ -735,7 +738,7 @@ export function natureExtras(map: WorldMap, buildings: Building[]): { items: Nat
         const px = x + 0.5 + wdir[0]! * (off - 0.5) + (wdir[0] ? 0 : along - 0.5), py = y + 0.5 + wdir[1]! * (off - 0.5) + (wdir[1] ? 0 : along - 0.5);
         items.push({ k: r() < 0.3 ? "cattail" : "reed", x: px, y: py, v: r() });
       }
-      if (!o && (t === "grass" || t === "meadow" || t === "sand") && r() < 0.16 && !blocked.has((y - 1) * W + x) && !blocked.has(y * W + x - 1)) {
+      if (!o && (t === "grass" || t === "meadow" || t === "sand") && r() < WILLOW[landOfTile(map, y * W + x)] && !blocked.has((y - 1) * W + x) && !blocked.has(y * W + x - 1)) {
         items.push({ k: "willow", x: x + 0.5 + (r() - 0.5) * 0.3, y: y + 0.5 + (r() - 0.5) * 0.3, v: r() });
         occ[y * W + x] = 2; blocked.add(y * W + x);
       }

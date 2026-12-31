@@ -13,7 +13,7 @@
 // updateNeeds (farm yield × farmYield(a)), eat() → portion(), workTask() → workTask(), decide() →
 // freeTime(), leisure exploreTask → explorePool(), placeOf → placeName(), stats() → view().
 // life.ts hunter: huntPool(). Council motions use drama.extMotions / drama.motion (village council).
-import { shoreX } from "../shared/landscape.ts"; // [Beginnings]
+import { FORMS, landOfTile, shoreX, type Landscape } from "../shared/landscape.ts"; // [Beginnings]
 import { DAYS_PER_YEAR, MINUTES_PER_DAY, type LandView, type PlaceKind, type Prop, type Terrain, type WorldMap } from "../shared/protocol.ts";
 import { Rng, clamp } from "./rng.ts";
 import { jobLabel } from "./speech.ts";
@@ -21,6 +21,7 @@ import { astar } from "./astar.ts";
 import { bench } from "./gelaende.ts"; // [Ground]
 import { GROW, HAZARDS, growWorld, mendRoads, nextSize, rollFinds, type Hazard } from "./wachstum.ts";
 import { riverX } from "./world.ts";
+import { moveWorld } from "./ausdehnung.ts"; // [Growth]
 import type { Agent, Sim } from "./sim.ts";
 import { T } from "./text/land.ts";
 
@@ -58,6 +59,7 @@ export interface LandSave {
   ration: 0 | 1 | 2; famineYear: Record<string, number>; stats: Record<string, number>;
   /** [Growth] times the map grew, day of the last time */ grown?: number; grownAt?: number;
   /** [Finds] the unknown land has been rolled for finds; the people out against a danger */ rolled?: boolean; party?: Party;
+  /** [Landscapes] other landscapes the village has seen */ lands?: Landscape[];
 }
 /** [Finds] villagers who set out to clear a dangerous place */
 interface Party { place: string; ids: string[]; skilled?: string; /** [Explorer] who leads; how many it takes */ lead?: string; need?: number; since: number }
@@ -95,7 +97,7 @@ export function extendWorld(map: WorldMap, seed: number): Place[] {
     terrain[idx(x, y)] = map.terrain[y * ow + x]!;
     elevation[idx(x, y)] = map.elevation[y * ow + x]!;
   }
-  const old = (x: number, y: number) => x < ow && y < oh;
+  const old = (x: number, y: number) => x < ow && y < oh, F = map.land === "plains" || map.land === "desert" ? FORMS[map.land] : undefined; // [Landscapes]
   const nearestOld = (x: number, y: number) => idx(Math.min(x, ow - 1), Math.min(y, oh - 1));
   const n1 = valueNoise(rng, W, H, 12), n2 = valueNoise(rng, W, H, 5), n3 = valueNoise(rng, W, H, 2.5);
   const forestN = valueNoise(rng, W, H, 6), meadowN = valueNoise(rng, W, H, 5), sandN = valueNoise(rng, W, H, 3);
@@ -108,7 +110,7 @@ export function extendWorld(map: WorldMap, seed: number): Place[] {
     if (old(x, y)) continue;
     let e = n1(x, y) * 0.6 + n2(x, y) * 0.3 + n3(x, y) * 0.1;
     const pass = Math.exp(-((y - 22) ** 2) / 20);
-    if (map.land === "hills") e += 0.2 * n2(x, y) + 0.05; else if (map.land === "coast") e *= clamp((x - shoreX(y)) / 12, 0.1, 1); // [Beginnings]
+    if (map.land === "mountains") e += 0.2 * n2(x, y) + 0.05; else if (F) e += F.rise + F.rough * n2(x, y); else if (map.land === "coast") e *= clamp((x - shoreX(y)) / 12, 0.1, 1); // [Beginnings]
     if (y < 72) e += 0.36 * Math.exp(-((x - ridgeX(y)) ** 2) / 10) * (1 - 0.9 * pass) * sstep((x - 66) / 4);
     e += 0.5 * Math.exp(-((x - 112) ** 2 + (y - 85) ** 2) / 140);     // Rock Head (south-east)
     e += 0.32 * Math.exp(-((x - 12) ** 2 + (y - 74) ** 2) / 110);     // wooded hill (south-west)
@@ -140,11 +142,12 @@ export function extendWorld(map: WorldMap, seed: number): Place[] {
     if (x > 84 && y > 3 && y < 72 && db < 15) f -= 0.24;               // open East Valley
     if (dl < 2.3) f -= 0.16;
     if (x > 64 && x < 82 && y > 30 && y < 70) f += 0.12;               // wooded ridge
-    if (map.land === "forest") f += 0.14; else if (map.land === "hills") f -= 0.04; else if (map.land === "coast" && x < 14) f -= 0.3; // [Beginnings]
+    if (map.land === "forest") f += 0.14; else if (map.land === "mountains") f -= 0.04; else if (F) f += F.wood * (dr < 4 ? 0.4 : 1); else if (map.land === "coast" && x < 14) f -= 0.3; // [Beginnings]
     let t: Terrain = "grass";
-    if (meadowN(x, y) > (db < 15 || dl < 2.5 ? 0.5 : 0.57)) t = "meadow";
+    if (meadowN(x, y) + (F?.meadow ?? 0) > (db < 15 || dl < 2.5 ? 0.5 : 0.57)) t = "meadow";
+    if (F?.sand && dr > 5 && db > 4 && dl > 1.7 && sandN(x, y) * 0.5 + n2(x, y) * 0.5 < F.sand) t = "sand";
     if (f > 0.66) t = "forest";
-    if (elevation[i]! > (map.land === "hills" ? 0.72 : 0.8)) t = "rock";
+    if (elevation[i]! > (map.land === "mountains" ? 0.72 : F ? F.rock : 0.8)) t = "rock";
     if (map.land === "coast" && x < shoreX(y) + 2.2) t = "sand";
     if (water(x, y)) t = "water";
     else if ((dr < 2.4 || db < 1.7 || dl < 1.28) && sandN(x, y) > 0.47) t = "sand";
@@ -325,6 +328,10 @@ export class Land {
 
   constructor(private s: Sim) {}
 
+  /** [Growth] the first map lies further in once the world has grown to the north and west */
+  private isOld(x: number, y: number) { const m = this.s.map; x -= m.ox ?? 0; y -= m.oy ?? 0; return x >= 0 && y >= 0 && x < OLD_W && y < OLD_H; }
+  private distOld(x: number, y: number) { const m = this.s.map; x -= m.ox ?? 0; y -= m.oy ?? 0; return Math.hypot(Math.max(0, -x, x - (OLD_W - 1)), Math.max(0, -y, y - (OLD_H - 1))); }
+  /** [Growth] sim.advance: the map grows before the next step */ due?: "used" | "tamed";
   private cnt(k: string, v = 1) { this.stats[k] = (this.stats[k] ?? 0) + v; }
   private get W() { return this.s.map.width; }
   private day() { return this.s.dayAbs(); }
@@ -339,7 +346,7 @@ export class Land {
       this.known = new Uint8Array(LAND_W * LAND_H);
       // the old board and a ragged strip around it (what one sees from the village edge)
       const edge = (x: number, y: number) => 1.2 + 2.2 * (0.5 + 0.5 * Math.sin(x * 0.61 + y * 0.23) * Math.sin(y * 0.47 - x * 0.19 + 1.3));
-      for (let y = 0; y < LAND_H; y++) for (let x = 0; x < LAND_W; x++) if (isOld(x, y) || distOld(x, y) <= edge(x, y)) this.known[y * LAND_W + x] = 1;
+      for (let y = 0; y < LAND_H; y++) for (let x = 0; x < LAND_W; x++) if (this.isOld(x, y) || this.distOld(x, y) <= edge(x, y)) this.known[y * LAND_W + x] = 1;
       m.known = packBits(this.known);
       this.cnt("extended");
       mendRoads(m);
@@ -360,7 +367,7 @@ export class Land {
     this.famineYear = d?.famineYear ?? {};
     this.stats = d?.stats ?? {};
     this.grown = d?.grown ?? 0; this.grownAt = d?.grownAt ?? -999;
-    this.party = d?.party; this.rolled = d?.rolled ?? false;
+    this.lands = d?.lands ?? []; this.party = d?.party; this.rolled = d?.rolled ?? false;
     mendRoads(m); // the bridge over Alder Brook had a gap: everything east of it was out of reach
     if (!this.rolled) this.rollUnknown(); // older saves: what nobody has seen yet may still hold surprises
   }
@@ -368,19 +375,19 @@ export class Land {
   private rollUnknown() {
     this.rolled = true;
     const m = this.s.map, W = m.width;
-    this.places.push(...rollFinds(m, new Rng((this.s.seed * 6151 + 31) | 0), (x, y) => !this.known[y * W + x] && !isOld(x, y), this.places));
+    this.places.push(...rollFinds(m, new Rng((this.s.seed * 6151 + 31) | 0), (x, y) => !this.known[y * W + x] && !this.isOld(x, y), this.places));
   }
   save(): LandSave {
     return {
       v: 1, known: packBits(this.known), places: this.places, clearing: this.clearing, newFields: this.newFields, grain: this.grain,
-      lastBuy: this.lastBuy, asked: this.asked, rejected: this.rejected, ration: this.ration, famineYear: this.famineYear, stats: this.stats, grown: this.grown, grownAt: this.grownAt, rolled: this.rolled, party: this.party,
+      lastBuy: this.lastBuy, asked: this.asked, rejected: this.rejected, ration: this.ration, famineYear: this.famineYear, stats: this.stats, grown: this.grown, grownAt: this.grownAt, rolled: this.rolled, party: this.party, lands: this.lands,
     };
   }
 
   // ------------------------------------------------------------ queries for sim.ts
   isKnown(i: number) { return this.known[i] !== 0; }
   /** generic tile pools (explore, play, healers, wolves, flood helpers …) only cover the home range */
-  inHome(x: number, y: number) { return isOld(x, y) || (distOld(x, y) <= 8 && this.known[y * this.W + x] === 1); }
+  inHome(x: number, y: number) { return this.isOld(x, y) || (this.distOld(x, y) <= 8 && this.known[y * this.W + x] === 1); }
   /** [Growth] steps from every tile to the nearest building or field (255 = further than anyone looks) */
   private reach(): Uint8Array {
     const s = this.s, W = this.W, H = s.map.height, key = `${W}:${s.buildings.length}:${s.tiles?.fields.length ?? 0}`;
@@ -398,7 +405,7 @@ export class Land {
     return d;
   }
   /** [Growth] may somebody build or plough here? the old board, and known land next to what is already settled — so the town can creep to the edge of the map */
-  canBuild(x: number, y: number) { if (this.s.freizeit?.onPlay(x, y)) return false; const i = y * this.W + x; return isOld(x, y) || (this.known[i] === 1 && this.reach()[i]! <= GROW.creep); }
+  canBuild(x: number, y: number) { if (this.s.freizeit?.onPlay(x, y)) return false; const i = y * this.W + x; return this.isOld(x, y) || (this.known[i] === 1 && this.reach()[i]! <= GROW.creep); }
   /** how many days the food in store lasts */
   storeDays(): number { return this.s.food / Math.max(1, this.s.living().length * 1.8); }
   /** [Growth] land and bread to spare: the town may grow past the size at which a village stops taking people in */
@@ -423,35 +430,33 @@ export class Land {
     this.useCache = { day: d, use: n ? u / n : 0 };
     return this.useCache.use;
   }
-  /** [Growth] the map gets 20 % more area to the east and south; stored tile numbers follow the new width */
+  /** [Growth] the map gets 20 % more area, the same on every side (on the coast the sea stays in the west). Tile numbers follow here, all other positions in ausdehnung.ts */
   grow(why: "used" | "tamed" = "used"): boolean {
-    const s = this.s, m = s.map, ow = m.width, oh = m.height, to = nextSize(ow, oh);
+    this.due = undefined; const s = this.s, m = s.map, ow = m.width, oh = m.height, to = nextSize(ow, oh);
     if (!to) return false;
-    const fresh = growWorld(m, s.seed + this.grown * 7919, to.w, to.h, this.places);
-    const W = to.w, move = (i: number) => ((i / ow) | 0) * W + (i % ow);
+    const dx = m.land === "coast" ? 0 : (to.w - ow) >> 1, dy = (to.h - oh) >> 1, have = this.places.map((p) => ({ ...p, x: p.x + dx, y: p.y + dy }));
+    const fresh = growWorld(m, s.seed + this.grown * 7919, to.w, to.h, have, dx, dy, s.seed);
+    const W = to.w, move = (i: number) => (((i / ow) | 0) + dy) * W + (i % ow) + dx;
     const known = new Uint8Array(W * to.h);
     this.known.forEach((k, i) => { if (k) known[move(i)] = 1; });
     // one sees a little way into the new land from ground one knows
-    for (let y = 0; y < to.h; y++) for (let x = 0; x < W; x++) if ((x >= ow || y >= oh) && Math.hypot(Math.max(0, x - ow + 1), Math.max(0, y - oh + 1)) <= 2.5 && known[Math.min(y, oh - 1) * W + Math.min(x, ow - 1)]) known[y * W + x] = 1;
+    const near = (v: number, a: number, n: number) => clamp(v, a, a + n - 1), was = known.slice();
+    for (let y = 0; y < to.h; y++) for (let x = 0; x < W; x++) { const X = near(x, dx, ow), Y = near(y, dy, oh), d = Math.hypot(x - X, y - Y); if (d > 0 && d <= 2.5 && was[Y * W + X]) known[y * W + x] = 1; }
     this.known = known; m.known = packBits(known);
     for (const p of this.places) if (p.tiles) p.tiles = p.tiles.map(move);
     if (this.clearing) this.clearing.tiles = this.clearing.tiles.map(move);
     this.newFields = this.newFields.map(move);
-    s.dorf?.moveTiles(move); // [Village life]
-    s.pfade?.moveTiles(move); // [Paths]
-    s.gelaende?.moveTiles(move); // [Ground]
-    s.stege?.moveTiles(move); // [Crossings]
-    s.muehlgraben?.moveTiles(move); // [Mill race]
-    s.umbau?.moveTiles(move); s.erdbau?.moveTiles(move); // [Rebuilding] [Earthworks]
-    s.economy?.moveTiles(move);
-    this.places.push(...fresh);
+    for (const k of [s.dorf, s.pfade, s.gelaende, s.stege, s.muehlgraben, s.umbau, s.erdbau, s.economy, s.strauch]) k?.moveTiles(move);
     this.grown++; this.grownAt = this.day();
-    this.frontier = undefined; this.reachCache = undefined; this.useCache = undefined; this.tameCache = undefined; this.exploredCache = undefined; this.viewCache = undefined;
-    s.indexWorld();
-    s.addChron("discovery", (why === "tamed" ? T.grownTamed : T.grown)(this.grown), [], 0);
+    moveWorld(s, dx, dy, s.constructor as new (seed: number) => Sim);
+    const L = s.land; L.places.push(...fresh); // from here on `this` is history: every module has been built anew
+    const other = [...new Set(fresh.map((p) => landOfTile(m, p.y * W + p.x)))].filter((l) => l !== (m.land ?? "valley") && !L.lands.includes(l)); L.lands.push(...other);
+    s.addChron("discovery", (why === "tamed" ? T.grownTamed : T.grown)(L.grown), [], 0);
+    for (const l of other) s.addChron("discovery", T.newLand[l], [], 0);
     s.outbox.push(s.initMsg()); // clients rebuild the world
     return true;
   }
+  /** [Landscapes] which other landscapes the village has seen */ lands: Landscape[] = [];
   /** [Growth] share of the usable land (no water, no rock) that is explored and not under the threat of a danger, 0..1 */
   tamed(): number {
     const d = this.day();
@@ -462,7 +467,7 @@ export class Land {
       const i = y * W + x, t = T[i];
       if (t === "water" || t === "rock") continue;
       n++;
-      if ((this.known[i] || isOld(x, y)) && !bad.some((p) => Math.hypot(p.x - x, p.y - y) <= p.r + GROW.menace)) k++;
+      if ((this.known[i] || this.isOld(x, y)) && !bad.some((p) => Math.hypot(p.x - x, p.y - y) <= p.r + GROW.menace)) k++;
     }
     this.tameCache = { day: d, share: n ? k / n : 0 };
     return this.tameCache.share;
@@ -472,14 +477,14 @@ export class Land {
   exploredShare(): number {
     const d = this.day(); if (this.exploredCache?.day === d) return this.exploredCache.share;
     let n = 0, k = 0;
-    this.s.map.terrain.forEach((t, i) => { if (t === "water" || t === "rock") return; n++; if (this.known[i] || isOld(i % this.W, (i / this.W) | 0)) k++; });
+    this.s.map.terrain.forEach((t, i) => { if (t === "water" || t === "rock") return; n++; if (this.known[i] || this.isOld(i % this.W, (i / this.W) | 0)) k++; });
     this.exploredCache = { day: d, share: n ? k / n : 0 }; return this.exploredCache.share;
   }
   private exploredCache?: { day: number; share: number };
   /** share of the new land that is explored, 0..1 */
   knownShare() {
     let n = 0, k = 0;
-    for (let y = 0; y < this.s.map.height; y++) for (let x = 0; x < this.W; x++) { if (isOld(x, y)) continue; n++; if (this.known[y * this.W + x]) k++; }
+    for (let y = 0; y < this.s.map.height; y++) for (let x = 0; x < this.W; x++) { if (this.isOld(x, y)) continue; n++; if (this.known[y * this.W + x]) k++; }
     return n ? k / n : 1;
   }
   /** multiplier on a farmer's yield (land vs. labour); 0 while busy with non-field land work */
@@ -497,7 +502,7 @@ export class Land {
     if (this.inHome(x, y)) return undefined;
     const p = this.places.filter((p) => p.found !== undefined && Math.hypot(p.x - a.x, p.y - a.y) < p.r + 3).sort((p, q) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y))[0];
     if (p) return p.at;
-    return x >= 72 ? T.outEast : y >= 60 ? T.outSouth : T.outside;
+    const m = this.s.map; return x - (m.ox ?? 0) >= 72 ? T.outEast : y - (m.oy ?? 0) >= 60 ? T.outSouth : T.outside;
   }
 
   private computeFactor() {
@@ -1064,7 +1069,7 @@ export class Land {
     this.dailyParty(); // [Finds]
     this.dailyExplorers(); // [Explorer]
     // [Growth] most of the land is populated, or nearly all of it explored and subjugated: the known world gets bigger
-    if (d - this.grownAt >= GROW.pause) { if (this.inUse() > GROW.at) this.grow(); else if (this.tamed() > GROW.tamed) this.grow("tamed"); }
+    if (d - this.grownAt >= GROW.pause) { if (this.inUse() > GROW.at) this.due = "used"; else if (this.tamed() > GROW.tamed) this.due = "tamed"; }
     // routine exploration news
     for (const [id, n] of this.trip) {
       const a = s.agents.get(id);

@@ -4,7 +4,33 @@ What changed in this fork of TheCity, newest first. Every change that players, o
 gets an entry **in the same commit**; work that is not live yet stands under "Unreleased" and gets its date and
 revision when it is deployed. Details of the mechanics are in [docs/](docs/).
 
-## Unreleased
+## 2026-12-31 – open land, decision trees, plains to mountains
+
+### Added
+- **The map grows on every side.** Until now new land only came in the east and south; now the village stays in the middle. On the coast the sea stays in the west and the land grows in the other three directions. The view in the browser stays on the same spot, and the time-lapse shows how the land grows around the village.
+- **Five landscapes besides the river valley:** coast with a bay, mountains, deep forest, plains and desert. Each new patch of land has about an even chance of being different from home, with soft transitions, its own ground, plants, haze and finds. All of them can be chosen for a new village; what used to be "hills" is now "mountains".
+- **Bushes** flower in spring and bear until late summer: food, medicine, hay for the animals, or willow and broom. Each landscape has its own mix. People go out with baskets, children most of all. On the bushes one sees flowers and berries, and a picked bush is bare.
+- **Plans.** People now do several things in a row for a reason, for example gather herbs, look in on somebody who is ill, and then listen on the square. How a visit went decides what comes next. They react to quarrels, births, losses and discoveries they heard of, and choose by character, purse and season. With a writing model the village thinks up new plans in the background; the server only accepts steps from a fixed list and drops plans that do nobody any good. The Land tab shows who follows which plan.
+- **Out on the plains:** a windmill that grinds when there is wind; a herd of wild horses, one of which can be won over with apples and patience; a shepherd's wagon that follows the flock, with stories in the evening. In dry summers the grass can burn: people beat it out, houses are never reached, and in spring the burnt land is the greenest.
+- **In the deep forest:** a basket maker, whose customers bring home more; maple syrup in late winter, with pancakes for everybody; and a pig on a lead that finds truffles, if it does not eat them.
+- **By the sea:** the tide goes out and comes back twice a day. At low water people pick up shells, driftwood and now and then amber; divers look for pearls; and when whales pass, the workshops are empty. Every fifteen days the sea goes further, and some spring tides reach the gardens. All of this also begins when a village inland has grown as far as a bay.
+- **Up on the rock:** eagles raise a chick every year, an ice cave can be visited in summer, and an aqueduct carries water over arches to the houses. Stones may fall on a road beside the rock and have to be cleared.
+- Waves run up the beach and leave wet sand, the highest mountains keep some snow in summer, and mist lies over the water in the early morning.
+- Three more laws: "The moon calls the tide", "Rough shells hold pearls" and "Thaw lets stones fall". Gates "springtide" and "rockfall"; the council votes on a dyke and on nets. God mode: "Spring tide", "Whales", "Rockfall", "Eagle year".
+- Long waves of wind run over grass and grain, and in the morning and evening light falls between the trees.
+- Two more laws, "Fight fire with a small fire" and "Sap follows the sun". Gates "bolt", "grassfire" and "snout"; the council votes on a paddock, a firebreak and a muzzle. God mode: "A horse bolts", "Wild herd", "Grass fire", "Green flush", "The pig eats it", "Truffle year".
+- Two new laws, "Leaves tell the berries apart" and "Cutting back brings fruit"; the tree now has 205. Gate "caterpillars": in some years little is left to pick. God mode: "Caterpillar year" and "Berry year".
+
+### Changed
+- The map grows when 85 % of the land is explored and free of dangers (before: 90 %). 70 % in use still counts as well.
+
+### For developers
+- The speed check measures whole days in five villages after a warm-up, and its limit fits the slower build server. Before, it took the cheapest ten hours of a single village and could fail by chance.
+
+### Fixed
+- Birds that flew right past the camera filled the picture as big black shards. They now shrink away before they get that close.
+
+## 2026-12-31 – desktop client 1.2.0
 
 ### Fixed (desktop client 1.2.0, a new download)
 - **God mode and speed can be unlocked in the desktop client.** The question for the password never appeared there, on any system. It now has a small window of its own.

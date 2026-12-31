@@ -1,6 +1,6 @@
 // Deterministic village map generation: terrain, river, buildings, roads, props.
 import { riverX } from "../shared/river.ts";
-import { shoreX, type Landscape } from "../shared/landscape.ts"; // [Beginnings]
+import { FORMS, shoreX, type Landscape } from "../shared/landscape.ts"; // [Beginnings]
 export { riverX };
 import type { Building, BuildingKind, Prop, Terrain, WorldMap } from "../shared/protocol.ts";
 import { Rng, clamp } from "./rng.ts";
@@ -53,7 +53,7 @@ const SUR = { bakery: 8, farmA: 12, farmB: 10, farmC: 16, smithy: 20 };
 /** `land` changes only the lie of the land; the river, the square and the building spots stay, and "valley" is what every seed always gave */
 export function generateWorld(seed = 1337, land: Landscape = "valley"): GeneratedWorld {
   const rng = new Rng(seed);
-  const W = MAP_W, H = MAP_H;
+  const W = MAP_W, H = MAP_H, F = land === "plains" || land === "desert" ? FORMS[land] : undefined;
   const idx = (x: number, y: number) => y * W + x;
   const inb = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H;
 
@@ -65,7 +65,7 @@ export function generateWorld(seed = 1337, land: Landscape = "valley"): Generate
     // hills in the north-east and south-west corners
     e += 0.45 * Math.exp(-((x - 57) ** 2 + (y - 5) ** 2) / 70);
     e += 0.3 * Math.exp(-((x - 5) ** 2 + (y - 42) ** 2) / 60);
-    if (land === "hills") e += 0.22 * n2(x, y) + 0.3 * Math.exp(-((x - 7) ** 2 + (y - 9) ** 2) / 90) + 0.35 * Math.exp(-((x - 55) ** 2 + (y - 40) ** 2) / 90); // [Beginnings]
+    if (F) e += F.rise + F.rough * n2(x, y); if (land === "mountains") e += 0.22 * n2(x, y) + 0.3 * Math.exp(-((x - 7) ** 2 + (y - 9) ** 2) / 90) + 0.35 * Math.exp(-((x - 55) ** 2 + (y - 40) ** 2) / 90); // [Beginnings]
     if (land === "coast") e *= clamp((x - shoreX(y)) / 12, 0.1, 1);
     // valley around the river, flat village centre
     const dr = Math.abs(x - riverX(y));
@@ -90,11 +90,11 @@ export function generateWorld(seed = 1337, land: Landscape = "valley"): Generate
     if (x < 14) f += 0.25;
     if (x > 50) f += 0.12;
     if (y < 6) f += 0.1;
-    if (land === "forest") f += 0.24; else if (land === "hills") f -= 0.06; else if (land === "coast" && x < 14) f -= 0.3; // [Beginnings]
+    if (land === "forest") f += 0.24; else if (land === "mountains") f -= 0.06; else if (F) f += F.wood * (dr < 9 || x < 10 ? 0.25 : 1); // a village needs some wood in reach else if (land === "coast" && x < 14) f -= 0.3; // [Beginnings]
     let t: Terrain = "grass";
-    if (meadowN(x, y) > 0.56) t = "meadow";
+    if (meadowN(x, y) + (F?.meadow ?? 0) > 0.56) t = "meadow"; if (F?.sand && dr > 5 && dc > 15 && sandN(x, y) * 0.5 + n2(x, y) * 0.5 < F.sand) t = "sand"; // [Landscapes] a village in the desert lies in its oasis
     if (f > 0.68 && dc > (land === "forest" ? 11 : 13)) t = "forest";
-    if (elevation[i]! > (land === "hills" && dc > 12 ? 0.7 : 0.8)) t = "rock";
+    if (elevation[i]! > (land === "mountains" && dc > 12 ? 0.7 : 0.8)) t = "rock";
     if (land === "coast") { const ds = x - shoreX(y); if (ds < 0) { terrain[i] = "water"; continue; } if (ds < 2.2) t = "sand"; } // [Beginnings] the sea
     if (dr < 1.35) t = "water";
     else if (dr < 2.4 && sandN(x, y) > 0.45) t = "sand";

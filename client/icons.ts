@@ -93,6 +93,8 @@ const P: Record<string, string> = {
   tierarztpraxis: `<ellipse cx="12" cy="16" rx="5" ry="4"/><circle cx="5" cy="11" r="2"/><circle cx="9.5" cy="6.5" r="2"/><circle cx="14.5" cy="6.5" r="2"/><circle cx="19" cy="11" r="2"/>`,
   detektei: `<circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6M7 10a3 3 0 0 1 3-3"/>`,
   skihuette: `<path d="M3 19l17-9M4 21l17-9M6 17l4-12M13 13l4-10"/><circle cx="17" cy="4" r="1.5"/>`,
+  windmuehle: `<path d="M9 21l1-10h4l1 10M7 21h10M12 9L5 3M12 9l7-6M12 9l-6 6M12 9l6 6M11 21v-3h2v3"/>`,
+  korbmacherei: `<path d="M4 11h16l-2 9H6zM7 11a5 6 0 0 1 10 0M5 15h14M9 11v9M15 11v9"/>`,
   altbauhof: `<path d="M4 21V5l6-2v18M10 21V8h5v13M15 21V11h5v10M3 21h18M8 12h.01M13 15h.01"/>`,
   vermessung: `<path d="M12 9L6 21M12 9l6 12M12 9v12M8 6h8v3H8zM16 7.5h4"/>`,
   hangbuehne: `<path d="M3 20h18M5 20V9a7 6 0 0114 0v11M5 9c3 2 4 5 4 11M19 9c-3 2-4 5-4 11"/>`,

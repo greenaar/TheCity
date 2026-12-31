@@ -3,7 +3,7 @@
 //  • Late every summer the fishing contest is held beside it: five to eight people sit on the bank all morning and say nothing, at noon the fish are weighed.
 //  • Hardship, gate "bought" (reife.ts): the biggest fish was bought, and the price is still on it. The council may buy a proper scale and have every fish
 //    looked into the mouth. God mode: `bought_fish` and `fishing_contest`.
-import { riverX } from "../shared/river.ts";
+import { riverAt } from "../shared/river.ts";
 import type { AnglingView } from "../shared/protocol.ts";
 import type { Agent, Sim } from "./sim.ts";
 import { alive } from "./amt.ts";
@@ -25,17 +25,17 @@ export class Angeln {
   private today() { return this.day === this.s.dayAbs(); }
   /** the water in a row: first and last tile; undefined = something crosses the river here, or the banks are no good */
   private span(y: number): [number, number] | undefined {
-    const s = this.s, m = s.map, W = m.width, t = (x: number) => m.terrain[y * W + x], c = Math.floor(riverX(y)); if (y < 2 || y > m.height - 3 || t(c) !== "water") return undefined; let a = c, b = c; while (t(a - 1) === "water" && c - a < 7) a--; while (t(b + 1) === "water" && b - c < 7) b++;
+    const s = this.s, m = s.map, W = m.width, t = (x: number) => m.terrain[y * W + x], c = Math.floor(riverAt(this.s.map, y)); if (y < 2 || y > m.height - 3 || t(c) !== "water") return undefined; let a = c, b = c; while (t(a - 1) === "water" && c - a < 7) a--; while (t(b + 1) === "water" && b - c < 7) b++;
     return b - a > 7 || !s.walkable(y * W + a - 1) || !s.walkable(y * W + b + 1) ? undefined : [a, b];
   }
-  private crossed(y: number) { const s = this.s, m = s.map, no = [...s.stege.rows(), ...(m.ferry ? [m.ferry.y] : [])]; return [-1, 0, 1].some((q) => m.terrain[(y + q) * m.width + Math.floor(riverX(y + q))] !== "water" || no.includes(y + q)); }
+  private crossed(y: number) { const s = this.s, m = s.map, no = [...s.stege.rows(), ...(m.ferry ? [m.ferry.y] : [])]; return [-1, 0, 1].some((q) => m.terrain[(y + q) * m.width + Math.floor(riverAt(this.s.map, y + q))] !== "water" || no.includes(y + q)); }
   /** as near to the square as possible, away from landing stages and houses */
   private find(): number | undefined {
     const s = this.s, m = s.map, c = s.tiles.plaza[0]?.y ?? 36, piers = s.buildings.filter((b) => b.kind === "anleger" || b.kind === "dampfersteg" || b.kind === "badestelle"); let best: number | undefined, v = 1e9;
     for (let y = 3; y < m.height - 3; y++) { const R = this.span(y); if (!R || this.crossed(y) || piers.some((b) => y > b.y - 4 && y < b.y + b.h + 3) || s.buildings.some((b) => y >= b.y && y < b.y + b.h && b.x + b.w > R[0] - 2 && b.x < R[1] + 3) || !s.land.isKnown(y * m.width + R[0] - 1)) continue; const w = Math.abs(y - c) + (R[1] - R[0]) * 0.5; if (w < v) { v = w; best = y; } } return best;
   }
   /** the bank on the side of the square, close to the rope */
-  private bank(near: number) { const y = this.row; if (y === undefined) return []; const px = this.s.tiles.plaza[0]?.x ?? 30, west = px < riverX(y); return this.s.fluss.bank().filter((p) => Math.abs(p.y - y) <= near && p.x < riverX(p.y) === west); }
+  private bank(near: number) { const y = this.row; if (y === undefined) return []; const px = this.s.tiles.plaza[0]?.x ?? 30, west = px < riverAt(this.s.map, y); return this.s.fluss.bank().filter((p) => Math.abs(p.y - y) <= near && p.x < riverAt(this.s.map, p.y) === west); }
 
   daily() {
     this.register(); const s = this.s, r = this.r, d = s.dayAbs(), doy = d % 360, y = Math.floor(d / 360); if (this.day !== undefined && this.day < d) this.clear(); if (s.reife.people() < ANGEL.people && this.row === undefined) return;
@@ -87,6 +87,6 @@ export class Angeln {
   }
   view(): AnglingView | undefined {
     if (this.row === undefined) return undefined; const s = this.s, R = this.span(this.row), h = s.hour(), doy = s.dayAbs() % 360, on = this.today() && h < ANGEL.end; if (!R) return undefined; const L = on ? this.bank(5) : []; let n = 0; for (const a of s.living()) if (a.inside === ON_TUG) n++;
-    return { y: this.row, x0: R[0], x1: R[1], west: (s.tiles.plaza[0]?.x ?? 30) < riverX(this.row), rides: this.rides, n: this.n, ...(n ? { in: n } : {}), ...(this.trip ? { trip: [this.trip.from % 1440, this.trip.until % 1440] as [number, number] } : {}), ...(on ? { on: (this.weighed ? 2 : 1) as 1 | 2, at: this.list.map((_, i) => { const p = L[(i * 7 + 3) % Math.max(1, L.length)]; return p ? [p.x, p.y] as [number, number] : [0, 0] as [number, number]; }) } : {}), ...(!on && this.year !== Math.floor(s.dayAbs() / 360) && doy < ANGEL.from ? { next: ANGEL.from - doy } : {}), ...(this.best ? { best: this.best, kg: this.kg } : {}), ...(this.fakes ? { fakes: this.fakes } : {}), ...(this.scale ? { scale: true as const } : {}) };
+    return { y: this.row, x0: R[0], x1: R[1], west: (s.tiles.plaza[0]?.x ?? 30) < riverAt(this.s.map, this.row), rides: this.rides, n: this.n, ...(n ? { in: n } : {}), ...(this.trip ? { trip: [this.trip.from % 1440, this.trip.until % 1440] as [number, number] } : {}), ...(on ? { on: (this.weighed ? 2 : 1) as 1 | 2, at: this.list.map((_, i) => { const p = L[(i * 7 + 3) % Math.max(1, L.length)]; return p ? [p.x, p.y] as [number, number] : [0, 0] as [number, number]; }) } : {}), ...(!on && this.year !== Math.floor(s.dayAbs() / 360) && doy < ANGEL.from ? { next: ANGEL.from - doy } : {}), ...(this.best ? { best: this.best, kg: this.kg } : {}), ...(this.fakes ? { fakes: this.fakes } : {}), ...(this.scale ? { scale: true as const } : {}) };
   }
 }

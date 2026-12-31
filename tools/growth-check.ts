@@ -15,18 +15,19 @@ const days = (n: number, sim = s) => { for (let i = 0; i < n * 144; i++) { sim.a
 days(2);
 const use = s.land.inUse();
 ok(use > 0.05 && use < GROW.at, `today ${Math.round(use * 100)} % of the usable land is in use`);
-const at = (list: number[]) => list.map((i) => `${i % s.map.width},${(i / s.map.width) | 0}`).sort().join(" ");
-const snap = () => ({ plots: at((s.economy as any).plots.flatMap((p: any) => p.t)), places: s.land.places.slice(0, 14).map((p) => at(p.tiles ?? [])).join("|"), known: at([...s.land.known.keys()].filter((i) => s.land.known[i] && i % s.map.width < 128 && i / s.map.width < 96)), fields: s.tiles.fields.length });
+/** counted from the first tile of the first map: the village moves when land is added in the north and west */
+const at = (list: number[]) => list.map((i) => `${i % s.map.width - (s.map.ox ?? 0)},${((i / s.map.width) | 0) - (s.map.oy ?? 0)}`).sort().join(" ");
+const snap = () => ({ plots: at((s.economy as any).plots.flatMap((p: any) => p.t)), places: s.land.places.slice(0, 14).map((p) => at(p.tiles ?? [])).join("|"), known: at([...s.land.known.keys()].filter((i) => { const x = i % s.map.width - (s.map.ox ?? 0), y = ((i / s.map.width) | 0) - (s.map.oy ?? 0); return s.land.known[i] && x >= 0 && y >= 0 && x < 128 && y < 96; })), fields: s.tiles.fields.length });
 let sizes = `${s.map.width}x${s.map.height}`, steps = 0, ratios = true, roads = true, seams = 0;
 const before = snap(), pl0 = s.land.places.length;
 while (nextSize(s.map.width, s.map.height)) {
-  const area = s.map.width * s.map.height, ow = s.map.width, oh = s.map.height;
+  const area = s.map.width * s.map.height, ow = s.map.width, oh = s.map.height, ox = s.map.ox ?? 0, oy = s.map.oy ?? 0;
   if (!s.land.grow()) break;
   steps++; sizes += ` ${s.map.width}x${s.map.height}`;
   const r = (s.map.width * s.map.height) / area;
   if (nextSize(s.map.width, s.map.height) && Math.abs(r - 1.2) > 0.03) ratios = false;
   if (s.map.terrain[s.tiles.eastEdge.y * s.map.width + s.map.width - 1] !== "road") roads = false;
-  for (let y = 0; y < oh; y++) seams = Math.max(seams, Math.abs(s.map.elevation[y * s.map.width + ow]! - s.map.elevation[y * s.map.width + ow - 1]!));
+  { const E = s.map.elevation, W = s.map.width, x0 = s.map.ox! - ox, y0 = s.map.oy! - oy; for (let y = y0; y < y0 + oh; y++) for (const x of [x0, x0 + ow]) seams = Math.max(seams, Math.abs(E[y * W + x]! - E[y * W + x - 1]!)); for (let x = x0; x < x0 + ow; x++) for (const y of [y0, y0 + oh]) seams = Math.max(seams, Math.abs(E[y * W + x]! - E[(y - 1) * W + x]!)); }
   if (steps === 1) { const a = snap(); ok(a.plots === before.plots && a.places === before.places && a.fields === before.fields, "plots, places and fields stay where they are"); ok(a.known === before.known, "and so does the explored land"); }
   days(1);
 }
@@ -50,8 +51,8 @@ for (const i of far.tiles!.slice(0, 20)) s.map.terrain[i] = "field";
 s.map.terrain[(far.y + 6) * s.map.width + far.x] = "road"; s.indexWorld();
 ok(s.land.canBuild(far.x + 3, far.y + 3), "but next to outlying fields");
 const plot = (s.wohnen as any).findPlot({ x: far.x, y: far.y }); ok(!!plot && Math.hypot(plot.x - far.x, plot.y - far.y) < 12, `and a hamlet finds a plot at ${plot?.x},${plot?.y}`);
-// automatic growth: 70 % populated or 90 % explored and subjugated → next morning the map is bigger
-const s3 = new Sim(5); s3.initFresh(); days(1, s3); const w3 = s3.map.width; s3.land.tamed = () => 0.89; s3.land.inUse = () => 0.69; days(2, s3); const still = s3.map.width === w3; s3.land.inUse = () => 0.71; days(2, s3);
-ok(still && s3.map.width > w3, "69 % populated and 89 % subjugated change nothing, 71 % populated makes the map grow"); const w4 = s3.map.width; days(5, s3); ok(s3.map.width === w4, "but only once a month");
-s3.land.inUse = () => 0.3; s3.land.tamed = () => 0.91; s3.land.grownAt = -99; days(2, s3); ok(s3.map.width > w4, "91 % explored and subjugated is enough by itself");
+// automatic growth: 70 % populated or 85 % explored and subjugated → next morning the map is bigger
+const s3 = new Sim(5); s3.initFresh(); days(1, s3); const w3 = s3.map.width; s3.land.tamed = () => 0.84; s3.land.inUse = () => 0.69; days(2, s3); const still = s3.map.width === w3; s3.land.inUse = () => 0.71; days(2, s3);
+ok(still && s3.map.width > w3, "69 % populated and 84 % subjugated change nothing, 71 % populated makes the map grow"); const w4 = s3.map.width; days(5, s3); ok(s3.map.width === w4, "but only once a month");
+s3.land.inUse = () => 0.3; s3.land.tamed = () => 0.86; s3.land.grownAt = -99; days(2, s3); ok(s3.map.width > w4, "86 % explored and subjugated is enough by itself");
 log(fails ? `\n${fails} FAILED` : "\nALL OK"); process.exit(fails ? 1 : 0);

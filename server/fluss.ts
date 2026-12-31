@@ -10,7 +10,7 @@
 //  • Boats can capsize: gate "water" (reife.ts). Most people are pulled out.
 // Fishers are `inside` BOAT while they are out, so nobody meets them; the client draws them in the boat.
 import type { Building, RiverTrip, RiverView } from "../shared/protocol.ts";
-import { riverX } from "../shared/river.ts";
+import { riverAt } from "../shared/river.ts";
 import type { Agent, Sim } from "./sim.ts";
 import type { Town } from "./nachbarn.ts";
 import { Rng, clamp } from "./rng.ts";
@@ -58,11 +58,11 @@ export class Fluss {
   landing(): Building | undefined { return this.s.buildings.find((b) => b.kind === "anleger" && b.construction === undefined); }
   has(id: string) { return (this.s.entw.built[id] ?? 0) > 0; }
   /** free tiles by the river itself (not by a brook) */
-  bank() { return this.s.tiles.river.filter((p) => Math.abs(p.x + 0.5 - riverX(p.y)) < 4); }
+  bank() { return this.s.tiles.river.filter((p) => Math.abs(p.x + 0.5 - riverAt(this.s.map, p.y)) < 4); }
   /** rows on which something crosses the river */
   private crossings(): number[] {
     const m = this.s.map, out: number[] = [];
-    for (let y = 0; y < m.height; y++) { const t = m.terrain[y * m.width + Math.round(riverX(y))]; if (t !== "water" && t !== undefined) out.push(y); }
+    for (let y = 0; y < m.height; y++) { const t = m.terrain[y * m.width + Math.round(riverAt(this.s.map, y))]; if (t !== "water" && t !== undefined) out.push(y); }
     out.push(...this.s.stege.rows()); /* [Crossings] boats do not pass stepping stones */ return out;
   }
 
@@ -172,7 +172,7 @@ export class Fluss {
     let best: { y: number; x0: number; x1: number; v: number } | undefined;
     for (let y = 3; y < m.height - 3; y++) {
       if (X.some((c) => Math.abs(c - y) < FLUSS.ferryGap) || (L && Math.abs(L.door.y - y) < 6)) continue; // clear of the bridges and of the landing stage
-      let x0 = Math.round(riverX(y)), x1 = x0; if (m.terrain[y * W + x0] !== "water") continue;
+      let x0 = Math.round(riverAt(this.s.map, y)), x1 = x0; if (m.terrain[y * W + x0] !== "water") continue;
       while (m.terrain[y * W + x0 - 1] === "water") x0--; while (m.terrain[y * W + x1 + 1] === "water") x1++;
       if (x1 - x0 > 5 || !ground(x0 - 1, y) || !ground(x1 + 1, y) || !s.land.known[y * W + x0 - 1] || !s.land.known[y * W + x1 + 1]) continue;
       const side = (east: boolean) => goals.reduce((n, g) => n + ((east ? g.x > x1 : g.x < x0) ? g.w * Math.max(0, 1 - Math.hypot(g.x - (x0 + x1) / 2, g.y - y) / FLUSS.ferryReach) : 0), 0);

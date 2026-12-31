@@ -49,7 +49,7 @@ Notizen, die beim Bau der einzelnen Teile entstanden: Ideen, Regeln, Zahlen und 
 - [Smithy and production chain](../schmiede.md)
 - [Transport, jobs and hearts](../transport.md)
 - [Knowledge tree, major projects, town charter](../entwicklung.md)
-- [The 100 newer entries of the knowledge tree](../laws.md)
+- [The 107 newer entries of the knowledge tree](../laws.md)
 - [Knowledge and chronicle](../wissen-chronik.md)
 
 **Leute und Gesellschaft**

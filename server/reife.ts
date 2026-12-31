@@ -278,6 +278,18 @@ export const GATES = {
   leak: { day: [200, 720], people: [50, 120], density: [3.3, 4.8], learned: [4, 9] },
   /** [Salvage yard] somebody finds their own front door for sale */
   frontdoor: { day: [360, 1040], people: [72, 150], density: [3.6, 5], learned: [7, 12] },
+  /** [Coast] the highest tide comes into the gardens */
+  springtide: { day: [360, 1080], people: [66, 150], density: [3.5, 5.1], learned: [6, 13] },
+  /** [Mountains] stones come down on the road */
+  rockfall: { day: [420, 1200], people: [80, 170], density: [3.7, 5.3], learned: [7, 14] },
+  /** [Plains] a half-tamed horse throws its rider */
+  bolt: { day: [240, 800], people: [58, 128], density: [3.4, 4.9], learned: [4, 11] },
+  /** [Plains] the dry grass burns */
+  grassfire: { day: [380, 1120], people: [70, 160], density: [3.6, 5.2], learned: [6, 13] },
+  /** [Deep forest] the pig eats the truffles */
+  snout: { day: [300, 940], people: [76, 150], density: [3.6, 5], learned: [6, 12] },
+  /** [Bushes] caterpillars eat the bushes bare */
+  caterpillars: { day: [180, 760], people: [44, 118], density: [3.1, 4.8], learned: [3, 11] },
   /** [Duck race] real ducks lead the field astray */
   ducks: { day: [420, 1140], people: [86, 164], density: [3.7, 5.1], learned: [8, 13] },
   /** [Surveyor] two maps disagree */

@@ -7,6 +7,7 @@
 //  • the kit (ox, horse, carter) is also used by transport3d.ts for the carts (turning wheels stay there)
 // Chickens, sheep, cows, ducks and circling birds live in village-detail.ts ([Visuals]).
 import * as THREE from "three";
+import { clearOf } from "./village-detail.ts"; // [Birds]
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Building, CompanionPet, Season } from "../../shared/protocol.ts";
 import type { AgentView } from "../state.ts";
@@ -278,7 +279,7 @@ export interface AnimalsFrame {
   minute: number;
   season: Season;
   night: number;
-  camTarget: THREE.Vector3;
+  camTarget: THREE.Vector3; /** where the lens is */ eye?: THREE.Vector3;
   /** static obstacle index from village-detail */
   nav?: Nav;
   /** animal bodies of the other system (village-detail critters) */
@@ -539,7 +540,7 @@ export class Animals {
     bird.mesh.visible = !!fl;
     if (fl) {
       const h = this.ground(fl.x, fl.z) + 9;
-      for (let i = 0; i < bn; i++) { const [x, y, z, yaw, size] = place(fl, i, this.t); e.set(0, yaw, 0); m4.compose(pv.set(x, h + y, z), q.setFromEuler(e), sv.setScalar(2 * size)); bird.set(i, m4, i * 1.3, 1, 0, 1); }
+      for (let i = 0; i < bn; i++) { const [x, y, z, yaw, size] = place(fl, i, this.t); e.set(0, yaw, 0); m4.compose(pv.set(x, h + y, z), q.setFromEuler(e), sv.setScalar(2 * size * (f.eye ? clearOf(f.eye, x, h + y, z) : 1))); bird.set(i, m4, i * 1.3, 1, 0, 1); }
       bird.commit(bn);
     }
   }

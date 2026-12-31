@@ -73,7 +73,7 @@ export class Herde {
     }
   }
   /** room on the pasture and hay for the winter: the more land under the plough per farm, the more straw and stubble */
-  private room(farm: string) { const x = this.s.tiere.room(farm); /* [Animals] */ const per = (this.s.tiles?.fields.length ?? 0) / Math.max(1, this.farms().length), k = clamp(per / 50, 0.6, 1); return { cows: Math.round(HERDE.maxCows * k) + x.cows, sheep: Math.round(HERDE.maxSheep * k) + x.sheep }; }
+  private room(farm: string) { const x = { ...this.s.tiere.room(farm) }, hay = this.s.strauch.room(); x.cows += hay.cows; x.sheep += hay.sheep; /* [Animals] [Bushes] */ const per = (this.s.tiles?.fields.length ?? 0) / Math.max(1, this.farms().length), k = clamp(per / 50, 0.6, 1); return { cows: Math.round(HERDE.maxCows * k) + x.cows, sheep: Math.round(HERDE.maxSheep * k) + x.sheep }; }
 
   /** wolves come to the pasture: returns how many sheep they took (0 = driven off) */
   wolves(): number {
@@ -106,7 +106,7 @@ export class Herde {
     if (shear) return H.inside(farm, "working", dur, T.homeWalk, T.shear, { kind: "eco_wool" });
     if (doy >= 270 || doy < 4) return H.inside(farm, "working", dur, T.homeWalk, T.barn, { kind: "eco_stall" });
     const near = s.tiles.meadow.filter((p) => { const d = Math.hypot(p.x - farm.x, p.y - farm.y); return d > 3 && d < 14; });
-    const c = near.length ? r.pick(near) : farm.door;
+    const c = s.weite.pasture() /* [Plains] beside the wagon */ ?? (near.length ? r.pick(near) : farm.door);
     return H.outside(s.neighbourTiles(c, 2), "working", dur, T.outWalk, r.pick(T.outDo), { kind: "herde" });
   }
   view(): HerdView { return { ...this.total(), shepherds: this.shepherds().length }; }

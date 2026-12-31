@@ -26,6 +26,7 @@ import { bahnhof, gaswerk, spritzenhaus, taubenhaus, theater } from "./bahnhof.t
 import { barbierstube, garage, kleingarten, sendehaus } from "./zuhause.ts"; // [Allotments] [Barber] [Radio] [Motor car]
 import { kaufhaus, signalturm, sternwarte } from "./neustadt.ts"; // [Observatory] [Department store] [Signal tower]
 import { backofen, dampfersteg, palmenhaus, redaktion, uhrturm } from "./dampfer.ts"; // [Village oven] [Clockmaker] [Palm house] [Newspaper office] [Paddle steamer]
+import { korbmacherei, windmuehle } from "./weite.ts"; // [Plains] [Deep forest]
 import { altbauhof, baggerhalle, hangbuehne, vermessung } from "./umbau.ts"; // [Salvage yard] [Steam shovel] [Hillside stage] [Surveyor]
 import { detektei, rohrpost, skihuette, tierarztpraxis } from "./rohr.ts"; // [Vet] [Detective] [Ski hill] [Tube mail]
 import { fundbuero, schokofabrik, seilbahn } from "./schoko.ts"; // [Lost property] [Chocolate factory] [Cable car]
@@ -46,8 +47,8 @@ import {
 } from "./civic.ts";
 
 /** low houses: their building site has one storey, so nothing shrinks when the finished walls appear */
-const LOW = new Set<BuildingKind>(["altbauhof", "hangbuehne", "wachstube", "tierarztpraxis", "skihuette", "backofen", "dampfersteg", "faerberei", "kaffeehaus", "berghuette", "klause", "waschhaus", "forsthaus", "toepferei", "badehaus", "kutschstation", "alchemie", "malstube", "taubenhaus", "spritzenhaus", "bahnhof", "gaswerk", "badestelle", "eiskeller", "flugfeld", "stadtpark", "riesenrad"]);
-const KINDS: BuildingKind[] = ["altbauhof", "vermessung", "hangbuehne", "baggerhalle", "wachstube", "schulhaus", "kornhaus", "gerberei", "wassermuehle", "badehaus", "steinbruecke", "buecherei", "spital", "rathaus", "saegewerk", "forsthaus", "anleger", "obstgarten", "toepferei", "kloster", "waschhaus", "brauhaus", "hafen", "leuchtturm", "bankhaus", "druckerei", "dom", "hochschule", "kraeutergarten", "erfinderhaus", "fischteich", "muehlteich", "kelterei", "weinberg", "posthaus", "museum", "therme", "musikpavillon", "faerberei", "glashaus", "klause", "berghuette", "kaffeehaus", "akademie", "wetterwarte", "kutschstation", "alchemie", "malstube", "maschinenhaus", "spritzenhaus", "taubenhaus", "bahnhof", "gaswerk", "theater", "kassenhaus", "telegrafenamt", "fotoatelier", "kleingarten", "barbierstube", "sendehaus", "garage", "tischlerei", "badestelle", "eiskeller", "zahnstube", "flugfeld", "konditorei", "stadtpark", "riesenrad", "seilbahn", "backofen", "uhrturm", "palmenhaus", "redaktion", "dampfersteg", "tierarztpraxis", "detektei", "skihuette", "rohrpost", "schokofabrik", "fundbuero", "wasserturm", "springbrunnen", "irrgarten", "kinderstube", "signalturm", "kaufhaus", "sternwarte", "kaeserei", "spielzeug", "fernsprechamt", "kino", "remise", "imkerei", "zoo", "sportplatz", "hotel"];
+const LOW = new Set<BuildingKind>(["korbmacherei", "altbauhof", "hangbuehne", "wachstube", "tierarztpraxis", "skihuette", "backofen", "dampfersteg", "faerberei", "kaffeehaus", "berghuette", "klause", "waschhaus", "forsthaus", "toepferei", "badehaus", "kutschstation", "alchemie", "malstube", "taubenhaus", "spritzenhaus", "bahnhof", "gaswerk", "badestelle", "eiskeller", "flugfeld", "stadtpark", "riesenrad"]);
+const KINDS: BuildingKind[] = ["windmuehle", "korbmacherei", "altbauhof", "vermessung", "hangbuehne", "baggerhalle", "wachstube", "schulhaus", "kornhaus", "gerberei", "wassermuehle", "badehaus", "steinbruecke", "buecherei", "spital", "rathaus", "saegewerk", "forsthaus", "anleger", "obstgarten", "toepferei", "kloster", "waschhaus", "brauhaus", "hafen", "leuchtturm", "bankhaus", "druckerei", "dom", "hochschule", "kraeutergarten", "erfinderhaus", "fischteich", "muehlteich", "kelterei", "weinberg", "posthaus", "museum", "therme", "musikpavillon", "faerberei", "glashaus", "klause", "berghuette", "kaffeehaus", "akademie", "wetterwarte", "kutschstation", "alchemie", "malstube", "maschinenhaus", "spritzenhaus", "taubenhaus", "bahnhof", "gaswerk", "theater", "kassenhaus", "telegrafenamt", "fotoatelier", "kleingarten", "barbierstube", "sendehaus", "garage", "tischlerei", "badestelle", "eiskeller", "zahnstube", "flugfeld", "konditorei", "stadtpark", "riesenrad", "seilbahn", "backofen", "uhrturm", "palmenhaus", "redaktion", "dampfersteg", "tierarztpraxis", "detektei", "skihuette", "rohrpost", "schokofabrik", "fundbuero", "wasserturm", "springbrunnen", "irrgarten", "kinderstube", "signalturm", "kaufhaus", "sternwarte", "kaeserei", "spielzeug", "fernsprechamt", "kino", "remise", "imkerei", "zoo", "sportplatz", "hotel"];
 export function isEntwKind(k: BuildingKind): boolean { return KINDS.includes(k); }
 
 export function buildEntw(c: BCtx, b: Building, W: number, D: number) {
@@ -135,6 +136,8 @@ export function buildEntw(c: BCtx, b: Building, W: number, D: number) {
     case "tierarztpraxis": tierarztpraxis(c, W, D); break; // [Vet]
     case "detektei": detektei(c, W, D); break; // [Detective]
     case "skihuette": skihuette(c, W, D); break; // [Ski hill]
+    case "windmuehle": windmuehle(c, W, D); break; // [Plains]
+    case "korbmacherei": korbmacherei(c, W, D); break; // [Deep forest]
     case "altbauhof": altbauhof(c, W, D); break; // [Salvage yard]
     case "vermessung": vermessung(c, W, D); break; // [Surveyor]
     case "hangbuehne": hangbuehne(c, W, D); break; // [Hillside stage]

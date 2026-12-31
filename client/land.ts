@@ -157,6 +157,12 @@ export function drawLand(dash: HTMLElement, v: LandView | undefined, vs: Village
   if (st?.rebuild) rows.push(["rebuild", T.rebuild, T.rebuildLine(st.rebuild)]);
   if (st?.earth) rows.push(["earth", T.earth, T.earthLine(st.earth)]);
   if (st?.salvage) rows.push(["salvage", T.salvage, T.salvageLine(st.salvage)]);
+  if (st?.coast) rows.push(["coast", T.coast, T.coastLine(st.coast)]); // [Coast]
+  if (st?.mountains) rows.push(["mountains", T.mountains, T.mountainsLine(st.mountains)]); // [Mountains]
+  if (st?.plains) rows.push(["plains", T.plains, T.plainsLine(st.plains)]); // [Plains]
+  if (st?.woods) rows.push(["woods", T.woods, T.woodsLine(st.woods)]); // [Deep forest]
+  if (st?.plans) rows.push(["plans", T.plans, T.plansLine(st.plans)]); // [Plans]
+  if (st?.bushes) rows.push(["bushes", T.bushes, T.bushesLine(st.bushes)]); // [Bushes]
   if (st?.ducks) rows.push(["ducks", T.ducks, T.ducksLine(st.ducks)]);
   if (st?.survey) rows.push(["survey", T.survey, T.surveyLine(st.survey)]);
   if (st?.openair) rows.push(["openair", T.openair, T.openairLine(st.openair)]);
@@ -180,8 +186,8 @@ export function drawLand(dash: HTMLElement, v: LandView | undefined, vs: Village
 type Row = [key: string, head: string, text: string];
 /** what belongs together; whatever is missing here goes to "village" */
 const GROUPS: [keyof typeof T.groups, string[]][] = [
-  ["land", ["rebuild", "earth", "cross", "map", "explorers", "explored", "fields", "yield", "stores", "rations", "clearing", "grain", "herds", "orchard", "river", "wild", "seasons", "deepMine", "canal", "ground", "gardens", "forecast", "spring", "bees", "mushrooms", "dairy", "plots", "ice", "pastry"]],
-  ["people", ["sleuth", "oven", "lost", "storks", "nursery", "bottle", "wash", "repairs", "furniture", "barber", "dentist", "radio", "swim", "camp", "treehouse", "pumpkins", "books", "park", "health", "care", "families", "youth", "water", "kitchen", "medicine", "newcomers", "companions", "raising", "crew", "hermit", "townLife", "night", "order", "trips", "toys", "start"]],
+  ["land", ["coast", "mountains", "plains", "woods", "bushes", "rebuild", "earth", "cross", "map", "explorers", "explored", "fields", "yield", "stores", "rations", "clearing", "grain", "herds", "orchard", "river", "wild", "seasons", "deepMine", "canal", "ground", "gardens", "forecast", "spring", "bees", "mushrooms", "dairy", "plots", "ice", "pastry"]],
+  ["people", ["plans", "sleuth", "oven", "lost", "storks", "nursery", "bottle", "wash", "repairs", "furniture", "barber", "dentist", "radio", "swim", "camp", "treehouse", "pumpkins", "books", "park", "health", "care", "families", "youth", "water", "kitchen", "medicine", "newcomers", "companions", "raising", "crew", "hermit", "townLife", "night", "order", "trips", "toys", "start"]],
   ["work", ["salvage", "survey", "vet", "tubes", "clocktower", "press", "choc", "taps", "store", "sweep", "craft", "flea", "lending", "fund", "horses", "coach", "mail", "harbour", "fashion", "cellar", "alchemy", "hotel", "coffee", "falconry"]],
   ["culture", ["ducks", "openair", "scare", "icecart", "ski", "angling", "palms", "steamer", "cable", "capsule", "soapbox", "statue", "maze", "raft", "kite", "monastery", "stage", "fair", "saints", "museum", "band", "winterFun", "sky", "riddle", "ruin", "greatWork", "studio", "theatre", "photo", "ball", "circus", "nightMarket", "zoo", "film"]],
   ["ideas", ["shovel", "dome", "print", "thought", "inventors", "academy", "steam", "rail", "gas", "wire", "bikes", "power", "phone", "tram", "car", "plane", "wheel"]],
@@ -189,7 +195,7 @@ const GROUPS: [keyof typeof T.groups, string[]][] = [
 ];
 /** what is going on right now: these lines also stand at the top */
 const NOW: Record<string, (s: Stats) => unknown> = {
-  rebuild: (s) => s.rebuild?.roll || s.rebuild?.big, earth: (s) => s.earth?.big || s.earth?.leak, salvage: (s) => s.salvage?.row, ducks: (s) => s.ducks?.today, survey: (s) => s.survey?.row, openair: (s) => s.openair?.today, shovel: (s) => s.shovel?.hole,
+  coast: (s) => s.coast?.whales || s.coast?.flood, mountains: (s) => s.mountains?.fall, plains: (s) => s.plains?.fire, woods: (s) => s.woods?.cakes || s.woods?.pig?.on, rebuild: (s) => s.rebuild?.roll || s.rebuild?.big, earth: (s) => s.earth?.big || s.earth?.leak, salvage: (s) => s.salvage?.row, ducks: (s) => s.ducks?.today, survey: (s) => s.survey?.row, openair: (s) => s.openair?.today, shovel: (s) => s.shovel?.hole,
   scare: (s) => s.scare?.on || s.scare?.as, icecart: (s) => s.icecart?.roll, vet: (s) => s.vet?.swap, sleuth: (s) => s.sleuth?.wrong, ski: (s) => s.ski?.cup !== undefined || s.ski?.slide !== undefined, tubes: (s) => s.tubes?.stuck !== undefined,
   oven: (s) => s.oven?.on, angling: (s) => s.angling?.on, clocktower: (s) => s.clocktower?.off, palms: (s) => s.palms?.vine || s.palms?.bloom, press: (s) => s.press?.lie, steamer: (s) => s.steamer?.stuck || s.steamer?.moon,
   cross: (s) => s.cross?.stuck, health: (s) => s.health?.serious || s.health?.quarantine, seasons: (s) => s.seasons?.frost || s.seasons?.drought, stage: (s) => s.stage?.on, fair: (s) => s.fair?.on, war: (s) => s.war?.on, rival: (s) => s.rival?.game, thought: (s) => s.thought?.on, winterFun: (s) => s.winterFun?.market, sky: (s) => s.sky?.now, band: (s) => s.band?.now,

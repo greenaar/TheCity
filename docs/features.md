@@ -23,7 +23,7 @@ Everything here is in the game now and runs without any AI model: the base game 
 |---|---|
 | People | temperament, conscience, needs, emotions, memory, beliefs, goals, ageing, marriage, children, moving in and away, death |
 | Economy | farming by season, mill, bakery, fishing, hunting, wood, quarry, clay, charcoal, ore, smithy, bricks, lime, glass, cloth, leather; market, wages, prices, caravans |
-| Knowledge | 198 invented natural laws in seven eras, some of them only thinkable once the village has the right thing ([list of the 100 newer ones](laws.md)), experiments before witnesses, false beliefs, apprentices, school |
+| Knowledge | 205 invented natural laws in seven eras, some of them only thinkable once the village has the right thing ([list of the 107 newer ones](laws.md)), experiments before witnesses, false beliefs, apprentices, school |
 | Council and money | votes, taxes, projects (villagers say what they miss, and the council takes the most wanted plan first; a vote on a new building at the latest after 6, 12 or 24 days, sooner the fuller the chest, and after 8 days if there is money and nothing is being built), upkeep, endowments, liege lord, town charter from 160 inhabitants |
 | Society | church, inn, guilds (some secret), feuds, reputation, village court that is harder on repeat offenders (a quarrel that is still open after two fines ends with a few days in the cells to cool off), quarrels that fade or grow, courtship and affairs, leisure, a playground, housing levels from wood and thatch to stone and clay tile |
 | Special visitors | jester, philosopher, mathematician and others; an angel and a demon; a higher being at the edge of the forest |
@@ -46,7 +46,16 @@ How the map grows, and what lives on it.
 
 | Feature | What it adds | Starts when |
 |---|---|---|
-| **Growing map** | 20 % more land each time, up to 256 × 192 tiles (four times the first size) | 70 % of the usable land is in use, or 90 % is explored and safe |
+| **Growing map** | 20 % more land each time, the same on every side (on the coast the sea stays in the west), up to 256 × 192 tiles (four times the first size) | 70 % of the usable land is in use, or 85 % is explored and safe |
+| **Landscapes** | land beyond the first map can be coast with a bay of its own, mountains, deep forest, plains or desert; each patch has about an even chance of differing from home. Each landscape has its own ground, plants, air and finds: ore in the mountains, farmland on the plains, ruins in the desert | when the map grows for the first time |
+| **Bushes** | they flower in spring and bear until late summer: berries are food, healing bushes fill the healer's jars, leafy bushes are hay that brings more animals through the winter, willow and broom are material. Every landscape has its own mix; new bushes come up in spring, old ones die in winter | from the start; two laws bring more; a caterpillar year: gate "caterpillars" |
+| **By the sea** | tides twice a day, higher every fifteen days; at low water people find shells, driftwood and now and then amber; pearl divers on calm summer mornings; whales that empty the workshops | on a coast, or once the map has grown to a bay; divers from 60 inhabitants, whales from 45; spring tides: gate "springtide", a dyke helps |
+| **Up on the rock** | eagles that raise a chick every year; an ice cave to visit in summer, which also keeps the stores cool; an aqueduct on arches from the rock to the houses | eagles from 30 inhabitants, the cave from 55, the aqueduct as a council project from 110 after the waterworks; falling rocks: gate "rockfall", nets help |
+| **Windmill** | grinds for nothing whenever there is wind: up to 16 % more flour on a windy day, nothing extra on a still one, when the miller sleeps in the doorway. The sails turn as fast as the wind blows | council project from 70 inhabitants |
+| **Wild horses** | a herd roams the grassland, runs from fire and has foals in spring. Somebody goes out every morning with an apple until one horse follows them home | the herd from 40 inhabitants, taming from 50; being thrown: gate "bolt" |
+| **Shepherd's wagon** | a little house on wheels that follows the flock from pasture to pasture; stories on its steps in the evening | 45 inhabitants, with a shepherd and sheep |
+| **Grass fires** | dry grass burns in summer and people beat it out; houses are never reached. In spring the burnt land is the greenest | gate "grassfire"; a firebreak and the law "Fight fire with a small fire" help |
+| **Baskets, syrup and truffles** | a basket maker whose customers gather more; maple sap boiled down in late winter, with pancakes for everybody; a pig on a lead that finds truffles in autumn | basket maker's shop from 55 inhabitants, syrup from 45, truffles from 70; the pig eats them itself: gate "snout" |
 | **Finds and dangers** | new land may hold farmland, timber, stone, metal, clay, springs, game, scenery; some places hold wolves, robbers, bogs or a haunting that people clear in groups or with the right trade | from the start, on unexplored land |
 | **Explorers** | people who map the unknown and lead parties against dangers | 40 inhabitants, one more per 90, at most four |
 | **Living forest** | trees fall and grow back, foresters and a tree nursery, sawmill → water saw → gang saw | each step needs its law and a council project |
@@ -110,7 +119,7 @@ How a village starts, spreads out and gets along with everybody else.
 
 | Feature | What it adds | Starts when |
 |---|---|---|
-| **New beginnings** | a new village can lie in a river valley, on the coast, in the hills or in deep forest; settlers, merchants, pilgrims or refugees found it (refugees start with next to nothing); up to five goals to aim for if you like | chosen under Settings → New village; existing villages stay as they are |
+| **New beginnings** | a new village can lie in a river valley, on the coast, in the mountains, in deep forest, on the plains or in a desert oasis; settlers, merchants, pilgrims or refugees found it (refugees start with next to nothing); up to five goals to aim for if you like | chosen under Settings → New village; existing villages stay as they are |
 | **Hamlets and villages** | outlying farms become hamlets with a well, chapel and market | first houses out there from 60 inhabitants; well at 3 houses, chapel at 5 houses and 14 people, market at 8 houses and 25 people |
 | **Village life** | elders, dues, specialities, gravel roads between villages, matches, quarrels, separation | a hamlet has become a village |
 | **Neighbour towns** | up to three towns with their own prices and memory; treaties, news, marriages, letters | explorers have seen 60 % of the map |
@@ -381,3 +390,4 @@ Ways to follow the story, and to be asked for advice.
 | **Sound** | river, birds, rain, smithy, mill, bell and inn, louder the closer you look; made in the browser, no audio files | off until you switch it on in the bar |
 | **Petitions** (optional) | villagers bring you a question of their own: a quarrel, a dream, an empty purse, a plan; you answer or stay silent, and they remember both. While they are on you can also click an animal and help it: a miracle of food or water, healing and more | **off by default**: switch it on under Settings → Options; grave questions: gate "gravity" |
 | **Conversations without AI** | when no AI service is configured, or it is too slow or down, people talk in whole conversations of three to seven lines on 20 subjects; character, beliefs and friendship decide how they end. People also set out to see somebody for a reason, and choose by belief, character, mood and season | from the start |
+| **Plans** | people do several things in a row for a reason: pick berries, take them to somebody who is ill, then stand on the square; and depending on how a visit went, something else. They react to what they heard (a quarrel, a birth, a loss, a discovery) and choose by character, purse and season. 16 plans are always there; with a writing model the village thinks up new ones, and drops those that do nobody any good. The Land tab shows who follows which | from the start |

@@ -4,7 +4,7 @@
 //    houses, workshops, births, newcomers. Letters come home every few weeks, once a month a cart with goods. One can go there and look (GET /daughter).
 //  • Hardship, gate "daughter" (reife.ts): the first winter is hungry. The council can send help; without it some come home, and not everybody survives.
 import type { AgentInfo, Building, BuildingKind, DaughterView, DaughterWorld, Job, WorldMap } from "../shared/protocol.ts";
-import { LANDSCAPES, type Landscape } from "../shared/landscape.ts";
+import { LANDSCAPES, landOf, type Landscape } from "../shared/landscape.ts";
 import type { Agent, Sim } from "./sim.ts";
 import type { Good } from "./economy.ts";
 import { Rng, clamp } from "./rng.ts";
@@ -32,7 +32,7 @@ export class Tochter {
   constructor(private s: Sim) {}
   reseed() { this.r = new Rng(this.s.seed * 313 + 29 + Math.floor(this.s.T)); }
   save(): TochterSave { return { v: 1, d: this.d, asked: this.asked }; }
-  load(d?: TochterSave) { this.d = d?.d; this.asked = d?.asked ?? -999; this.cache = undefined; this.reseed(); }
+  load(d?: TochterSave) { this.d = d?.d; if (this.d) this.d.land = landOf(this.d.land); this.asked = d?.asked ?? -999; this.cache = undefined; this.reseed(); }
   private ageOf(p: Settler) { return (this.s.dayAbs() - p.born) / 360; }
 
   daily() {
@@ -93,7 +93,7 @@ export class Tochter {
     const pool = D.hungry ? [T.letterHunger] : [...(kid ? [T.letterChild(kid.info.name.split(" ")[0]!)] : []), ...(w && r.chance(0.6) ? [T.letterWork(w)] : []), ...T.letters[D.land], ...T.letterAny, ...(D.heart < 0 ? [T.letterCold] : [])], text = r.pick(pool.filter((x) => !D.letters.slice(-6).some((l) => l.text === x)).concat(D.letters.length ? [] : pool)) ?? r.pick(pool); this.note(D, p, text, to);
     if (to) { s.life.addJoy(to, D.hungry ? 0 : 0.06); s.setEmotion(to, D.hungry ? "fear" : "joy", 0.6); s.remember(to, T.letterMem(p.info.name, D.name)); } s.story("tochter_brief", 40, "misc", T.letterNews(p.info.name, D.name, text, to?.info.name), to ? [to.info.id] : [], 0);
   }
-  private cart(D: Daughter) { const s = this.s, r = this.r, goods: Record<Landscape, Good[]> = { valley: ["korn", "honig", "wolle"], coast: ["fisch", "wolle", "glas"], hills: ["eisen", "kaese", "stein"], forest: ["bretter", "honig", "holzkohle"] }, g = r.pick(goods[D.land]), size = D.people.length / 25 * (D.heart > 0 ? 1 : 0.5), n = Math.max(1, Math.round((g === "eisen" ? 2 : g === "glas" ? 4 : 14) * size)); s.economy.add(g, n, "tochter"); const take = Math.min(1, s.economy.stock().werkzeug - 6); if (take > 0 && s.economy.take("werkzeug", take)) s.treasury += 9; s.story("tochter_karren", 90, "misc", T.cart(D.name, n, g), [], 0); D.heart = clamp(D.heart + 0.01, -1, 1); }
+  private cart(D: Daughter) { const s = this.s, r = this.r, goods: Record<Landscape, Good[]> = { valley: ["korn", "honig", "wolle"], coast: ["fisch", "wolle", "glas"], mountains: ["eisen", "kaese", "stein"], forest: ["bretter", "honig", "holzkohle"], plains: ["korn", "wolle", "kaese"], desert: ["glas", "keramik", "sand"] }, g = r.pick(goods[D.land]), size = D.people.length / 25 * (D.heart > 0 ? 1 : 0.5), n = Math.max(1, Math.round((g === "eisen" ? 2 : g === "glas" ? 4 : 14) * size)); s.economy.add(g, n, "tochter"); const take = Math.min(1, s.economy.stock().werkzeug - 6); if (take > 0 && s.economy.take("werkzeug", take)) s.treasury += 9; s.story("tochter_karren", 90, "misc", T.cart(D.name, n, g), [], 0); D.heart = clamp(D.heart + 0.01, -1, 1); }
 
   private register() {
     if (this.registered || !this.s.drama?.extMotions) return; this.registered = true; const s = this.s;

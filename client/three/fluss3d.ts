@@ -4,13 +4,13 @@
 // on board ducks and the sail comes down. One small group per boat, vertex-coloured (one draw call each).
 import * as THREE from "three";
 import type { RiverTrip, RiverView, WorldMap } from "../../shared/protocol.ts";
-import { riverX } from "../../shared/river.ts";
+import { here, riverAt } from "../../shared/river.ts";
 import type { AgentView } from "../state.ts";
 import { Mx, box, cyl, merged, type Part } from "./bits.ts";
 
 const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide });
 const DARK = 0x5e4028, WOOD = 0x8a6040, PLANK = 0xa98058;
-const CX = (z: number) => riverX(z - 0.5) + 0.5;
+const CX = (z: number) => riverAt(here, z - 0.5) + 0.5;
 
 /** a person who sits, coarse on purpose: seen from above and mostly from far away */
 function sitter(x: number, z: number, shirt: number, hat: number): Part[] {

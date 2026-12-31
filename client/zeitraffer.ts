@@ -54,8 +54,9 @@ async function load() {
 }
 function draw() {
   const f = frames[at], t = maps[at]; if (!f || !t) return;
+  const last = frames[frames.length - 1]!, dx = (last.ox ?? 0) - (f.ox ?? 0), dy = (last.oy ?? 0) - (f.oy ?? 0); // [Growth] the village stays where it is, the land grows around it
   const cv = $("rMap") as HTMLCanvasElement, W = Math.max(...frames.map((q) => q.w)), H = Math.max(...frames.map((q) => q.h)), k = Math.max(4, Math.floor(760 / W)); if (cv.width !== W * k || cv.height !== H * k) { cv.width = W * k; cv.height = H * k; }
-  const c = cv.getContext("2d")!, before = at && frames[at - 1]!.w === f.w && frames[at - 1]!.h === f.h ? maps[at - 1] : undefined; c.fillStyle = COL["?"]!; c.fillRect(0, 0, cv.width, cv.height);
+  const c = cv.getContext("2d")!, before = at && frames[at - 1]!.w === f.w && frames[at - 1]!.h === f.h ? maps[at - 1] : undefined; c.fillStyle = COL["?"]!; c.setTransform(1, 0, 0, 1, 0, 0); c.fillRect(0, 0, cv.width, cv.height); c.setTransform(1, 0, 0, 1, dx * k, dy * k);
   for (let i = 0; i < t.length; i++) { const x = i % f.w, y = (i / f.w) | 0; c.fillStyle = COL[t[i]!] ?? COL.g!; c.fillRect(x * k, y * k, k, k); if (before && before[i] === "?" && t[i] !== "?") { c.fillStyle = "rgba(255,240,170,.35)"; c.fillRect(x * k, y * k, k, k); } }
   const old = new Set((frames[at - 1]?.b ?? []).map((b) => `${b[0]},${b[1]}`));
   for (const b of f.b) { const [x, y, w, h, n] = b as [number, number, number, number, number]; c.fillStyle = BLD[n] ?? BLD[2]!; c.fillRect(x * k + 1, y * k + 1, w * k - 2, h * k - 2); if (at && !old.has(`${x},${y}`)) { c.strokeStyle = "#fff6c8"; c.lineWidth = 2; c.strokeRect(x * k, y * k, w * k, h * k); } }

@@ -90,7 +90,10 @@ Ausgelöste Ereignisse kümmern sich nicht um die [Schwellen](gates.md): Sie tre
 | Haus steckt fest | Umzugstag | Ein Teich läuft aus | Gute Erde |
 | Die Tür von zu Hause | Ein guter Fund | Enten auf Abwegen | Entenrennen |
 | Zwei Karten | Die neue Karte | Das Echo antwortet | Abend unter freiem Himmel |
-| Der falsche Garten | Die große Grabung |  |  |
+| Der falsche Garten | Die große Grabung | Raupenjahr | Beerenjahr |
+| Springflut | Wale | Steinschlag | Adlerjahr |
+| Ein Pferd geht durch | Wilde Herde | Grasbrand | Alles grün |
+| Das Schwein frisst sie | Trüffeljahr | | |
 
 Weitere Knöpfe gibt es für Feste, Fremde, Karawanen, Entdeckungen, Projekte, Gilden, Gäste, das höhere Wesen und die Liebe.
 

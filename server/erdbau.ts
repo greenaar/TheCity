@@ -7,7 +7,7 @@
 //  • The middle of the river always stays water, so boats, rafts and the steamer get through. A wider river floods less often.
 //  • Law `dampfbaggern` and the steam shovel (bagger.ts) make large jobs much faster.
 //  • Hardship, gate "leak" (reife.ts): a pond leaks until somebody brings clay, or a dug bank slips. God mode: `pond_leaks` and `good_earth`.
-import { riverX } from "../shared/river.ts";
+import { riverAt } from "../shared/river.ts";
 import type { EarthKind, EarthView } from "../shared/protocol.ts";
 import type { Agent, Sim } from "./sim.ts";
 import type { Lever } from "./wissensbaum.ts";
@@ -84,9 +84,9 @@ export class Erdbau {
   /** a stretch of river of six to nine rows: one tile more on one side, or one tile less */
   private reachOf(kind: "widen" | "narrow"): { tiles: number[] } | undefined {
     const s = this.s, r = this.r, W = this.W, H = s.map.height, c = s.entw.center(), rows = new Map<number, [number, number]>();
-    for (let y = 4; y < H - 4; y++) { const m = Math.round(riverX(y)); if (Math.hypot(m - c.x, y - c.y) > 48 || !this.wet(y * W + m)) continue; let a = m, b = m; while (this.wet(y * W + a - 1) && m - a < 8) a--; while (this.wet(y * W + b + 1) && b - m < 8) b++; rows.set(y, [a, b]); }
+    for (let y = 4; y < H - 4; y++) { const m = Math.round(riverAt(this.s.map, y)); if (Math.hypot(m - c.x, y - c.y) > 48 || !this.wet(y * W + m)) continue; let a = m, b = m; while (this.wet(y * W + a - 1) && m - a < 8) a--; while (this.wet(y * W + b + 1) && b - m < 8) b++; rows.set(y, [a, b]); }
     for (const y0 of r.shuffle([...rows.keys()])) for (const side of r.shuffle([-1, 1])) {
-      const n = r.int(6, 9), L: number[] = []; let ok = true; for (let y = y0; y < y0 + n && ok; y++) { const q = rows.get(y); if (!q) { ok = false; break; } const wide = q[1] - q[0] + 1, edge = side < 0 ? q[0] : q[1], x = kind === "widen" ? edge + side : edge, i = y * W + x; if (kind === "widen" ? wide > 4 || !this.open(i, 2) : Math.abs(x + 0.5 - riverX(y)) < 1 && wide > 2) { ok = false; break; } if (kind === "narrow" && wide < 3) continue; if (this.beside(i)) ok = false; else L.push(i); }
+      const n = r.int(6, 9), L: number[] = []; let ok = true; for (let y = y0; y < y0 + n && ok; y++) { const q = rows.get(y); if (!q) { ok = false; break; } const wide = q[1] - q[0] + 1, edge = side < 0 ? q[0] : q[1], x = kind === "widen" ? edge + side : edge, i = y * W + x; if (kind === "widen" ? wide > 4 || !this.open(i, 2) : Math.abs(x + 0.5 - riverAt(this.s.map, y)) < 1 && wide > 2) { ok = false; break; } if (kind === "narrow" && wide < 3) continue; if (this.beside(i)) ok = false; else L.push(i); }
       if (ok && L.length >= (kind === "narrow" ? 4 : 6)) return { tiles: L };
     }
     return undefined;

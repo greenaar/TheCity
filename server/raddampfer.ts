@@ -3,7 +3,7 @@
 //    times a day, down the river, up the river and home; under a bridge it folds its funnel. Guests come from outside, on Sundays there is music.
 //  • Hardship, gate "aground" (reife.ts): it runs onto a sandbank. Everybody on board has time, everybody on the bank pulls. The council may put somebody with
 //    a sounding pole on the bow. God mode: `steamer_aground` and `moonlight_trip`.
-import { riverX } from "../shared/river.ts";
+import { riverAt } from "../shared/river.ts";
 import { steamerAt } from "../shared/dampfer.ts";
 import type { SteamerView } from "../shared/protocol.ts";
 import type { Agent, Sim } from "./sim.ts";
@@ -29,7 +29,7 @@ export class Raddampfer {
   private reach?: { day: number; y: number; y0: number; y1: number };
   /** how far it can go: bridges are no obstacle, stepping stones and the rope ferry are */
   range(): { y: number; y0: number; y1: number } | undefined {
-    const s = this.s, b = this.house(), d = s.dayAbs(); if (!b) return undefined; if (this.reach?.day === d) return this.reach; const m = s.map, y = b.y + (b.h >> 1), no = new Set([...s.stege.rows(), ...(m.ferry ? [m.ferry.y] : [])]), wet = (q: number) => { const c = Math.floor(riverX(q)), t = m.terrain[q * m.width + c]; return t === "water" || t === "road"; };
+    const s = this.s, b = this.house(), d = s.dayAbs(); if (!b) return undefined; if (this.reach?.day === d) return this.reach; const m = s.map, y = b.y + (b.h >> 1), no = new Set([...s.stege.rows(), ...(m.ferry ? [m.ferry.y] : [])]), wet = (q: number) => { const c = Math.floor(riverAt(this.s.map, q)), t = m.terrain[q * m.width + c]; return t === "water" || t === "road"; };
     let a = y, z = y; while (a > 3 && y - a < DAMPF.reach && !no.has(a - 2) && wet(a - 1)) a--; while (z < m.height - 4 && z - y < DAMPF.reach && !no.has(z + 2) && wet(z + 1)) z++; this.reach = { day: d, y, y0: a, y1: z }; return this.reach;
   }
   /** everybody who has come for a trip and is at the landing or on board */

@@ -8,7 +8,7 @@ import { T } from "./text/anfang.ts";
 
 /** what the land gives, by where the goods come from (economy.ts) */
 const LAND: Record<Landscape, Record<string, number>> = {
-  valley: {}, coast: { boot: 1.4, fisch: 1.4, ufer: 1.3, acker: 0.93 }, hills: { lesesteine: 1.6, lehmstich: 1.3, schafe: 1.3, stall: 1.2, acker: 0.9 }, forest: { wald: 1.35, jagd: 1.3, acker: 0.9 },
+  valley: {}, coast: { boot: 1.4, fisch: 1.4, ufer: 1.3, acker: 0.93 }, mountains: { lesesteine: 1.6, lehmstich: 1.3, schafe: 1.3, stall: 1.2, acker: 0.9 }, forest: { wald: 1.35, jagd: 1.3, acker: 0.9 }, plains: { acker: 1.1, schafe: 1.2, stall: 1.15, wald: 0.8, lesesteine: 0.8 }, desert: { ufer: 1.6, acker: 0.92, wald: 0.75, lesesteine: 1.2 },
 };
 export const GOAL = { crowd: 150, wise: 25, green: 0.3, friends: 0.5 };
 export interface AnfangSave extends Start { v: 1; done: Partial<Record<StartGoal, number>> }
