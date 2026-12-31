@@ -1,7 +1,7 @@
 // [Sound] The sound of the village, made in the browser (WebAudio, no sound files). Off until somebody turns it on (button in the top bar;
 // the choice is kept in localStorage). What is heard and how loud: klang-mix.ts. A closer look makes it louder.
 import type { BandView, Building, RiverView } from "../shared/protocol.ts";
-import { riverX } from "../shared/river.ts";
+import { here, riverAt } from "../shared/river.ts";
 import { ico } from "./icons.ts";
 import { mix, strokes, type Ear, type Layer } from "./klang-mix.ts";
 import type { AgentView } from "./state.ts";
@@ -85,7 +85,7 @@ export function updateKlang(s: Scene) {
     for (const v of s.agents.values()) { if (!v.st || !v.seen) continue; if (v.st.inside) { if (v.st.activity !== "sleeping") busy.set(v.st.inside, (busy.get(v.st.inside) ?? 0) + 1); } else { if (Math.hypot(v.x - s.x, v.y - s.z) < 14) people++; if (v.st.activity === "mourning") mourners++; } }
     const inn = best((b) => b.kind === "tavern"), smithy = best((b) => b.kind === "smithy" && (busy.get(b.id) ?? 0) > 0), mill = best((b) => (b.kind === "mill" || b.kind === "wassermuehle") && b.construction === undefined && (busy.get(b.id) ?? 0) > 0);
     playing = s.band?.now ? s.band : undefined;
-    level = mix({ dist: s.dist, band: playing ? Math.hypot(playing.x! - s.x, playing.y! - s.z) : undefined, minute: s.minute, season: s.season, rain: s.rain, gale: s.wind, snow: s.rain && s.season === "winter", river: Math.max(0, Math.abs(s.x - riverX(s.z) - 0.5) - 2), mill: D(mill), smithy: D(smithy), inn: D(inn), guests: inn ? busy.get(inn.id) ?? 0 : 0, stage: s.stage?.on ? Math.hypot(s.stage.x + 1.5 - s.x, s.stage.y + 1 - s.z) : undefined, forest: s.forest, people });
+    level = mix({ dist: s.dist, band: playing ? Math.hypot(playing.x! - s.x, playing.y! - s.z) : undefined, minute: s.minute, season: s.season, rain: s.rain, gale: s.wind, snow: s.rain && s.season === "winter", river: Math.max(0, Math.abs(s.x - riverAt(here, s.z) - 0.5) - 2), mill: D(mill), smithy: D(smithy), inn: D(inn), guests: inn ? busy.get(inn.id) ?? 0 : 0, stage: s.stage?.on ? Math.hypot(s.stage.x + 1.5 - s.x, s.stage.y + 1 - s.z) : undefined, forest: s.forest, people });
     for (const l of LAYERS) G[l].gain.setTargetAtTime(level[l], now, 0.5);
     const church = D(best((b) => b.kind === "church")), h = Math.floor(s.minute / 60), day = `${h}`; // a funeral: a slow deep bell
     if (mourners >= 4 && h >= 9 && h < 12 && tolledDay !== day && church !== undefined) { tolledDay = day; for (let i = 0; i < 6; i++) bell(now + 0.1 + i * 2.6, 196, 0.5 * (0.35 + 0.65 * Math.max(0, 1 - church / 60))); } else if (h >= 12) tolledDay = "";

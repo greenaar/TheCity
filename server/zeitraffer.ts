@@ -34,7 +34,7 @@ export class Zeitraffer {
     const ev = s.chronicle.filter((e) => (e.year - 1) * 360 + e.day > from && WEIGHT[e.kind]).map((e, i) => ({ e, v: WEIGHT[e.kind]! + i * 0.001 })).sort((a, b) => b.v - a.v).slice(0, RAFFER.events).sort((a, b) => a.v % 1 - b.v % 1).map((o) => o.e.text);
     const whole = !p || p.w !== m.width || p.h !== m.height, diff: (number | string)[] = [];
     if (!whole) for (let i = 0; i < now.length; i++) if (now[i] !== this.last[i]) diff.push(i, now[i]!);
-    this.frames.push({ day: d, w: m.width, h: m.height, people: s.living().length, ...(whole ? { base: pack(now) } : { diff }), b: s.buildings.map((b) => [b.x, b.y, b.w, b.h, b.construction !== undefined ? 3 : b.kind === "house" ? 0 : b.kind === "farm" ? 1 : 2]), ev });
+    this.frames.push({ day: d, ...(m.ox ? { ox: m.ox } : {}), ...(m.oy ? { oy: m.oy } : {}), w: m.width, h: m.height, people: s.living().length, ...(whole ? { base: pack(now) } : { diff }), b: s.buildings.map((b) => [b.x, b.y, b.w, b.h, b.construction !== undefined ? 3 : b.kind === "house" ? 0 : b.kind === "farm" ? 1 : 2]), ev });
     this.last = now; if (this.frames.length > RAFFER.most) this.thin();
   }
   /** merge every second frame of the older half into the one after it */

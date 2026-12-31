@@ -8,7 +8,7 @@
 import type { CrossView } from "../shared/protocol.ts";
 import type { Agent, Sim } from "./sim.ts";
 import type { Lever } from "./wissensbaum.ts";
-import { riverX } from "../shared/river.ts";
+import { riverAt } from "../shared/river.ts";
 import { Rng, clamp } from "./rng.ts";
 import { T } from "./text/stege.ts";
 
@@ -62,13 +62,13 @@ export class Stege {
     const bank = (j: number) => ok(j) && s.walkable(j) && M[j] !== "rock" && M[j] !== "water" && s.land.isKnown(j) && !s.freizeit.onPlay(j % W, (j / W) | 0); return L.length && L.length <= most && bank(L[0]! - st) && bank(L.at(-1)! + st) && L.every((j) => !s.blocked[j] && (t === "water" || !s.gelaende.kept(j)) && !s.fluss.onFerry(j)) ? L : undefined;
   }
   /** the big river where it is three tiles wide */
-  private deep(L: number[]) { const W = this.s.map.width; return L.length > 2 && L.some((i) => Math.abs(i % W - riverX((i / W) | 0)) < 2.5); }
+  private deep(L: number[]) { const W = this.s.map.width; return L.length > 2 && L.some((i) => Math.abs(i % W - riverAt(this.s.map, (i / W) | 0)) < 2.5); }
 
   // ------------------------------------------------------------ what the crew does next
   private folk() { return this.s.reife.people(); }
   private near(L: number[]) { const W = this.s.map.width, x = L[0]! % W, y = (L[0]! / W) | 0; for (const i of this.kind.keys()) if (Math.hypot(i % W - x, ((i / W) | 0) - y) < STEG.apart) return true; return false; }
   /** rows in which stepping stones lie in the big river: boats turn round there (fluss.ts) */
-  rows(): number[] { const W = this.s.map.width, R = new Set<number>(); for (const [i, k] of this.kind) if (k === STONES && Math.abs(i % W - riverX((i / W) | 0)) < 2.5) R.add((i / W) | 0); return [...R]; }
+  rows(): number[] { const W = this.s.map.width, R = new Set<number>(); for (const [i, k] of this.kind) if (k === STONES && Math.abs(i % W - riverAt(this.s.map, (i / W) | 0)) < 2.5) R.add((i / W) | 0); return [...R]; }
   private timber() { return this.s.entw.activeLaws().includes("grubenbau"); }
   /** gelaende.plan */
   plan(): { kind: StegWork; tiles: number[] } | undefined {

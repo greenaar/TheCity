@@ -10,7 +10,7 @@ Wie eine Welt beginnt, welche Sprache sie spricht und wo sie liegt.
 
 Beim ersten Start legt der Server ein Dorf mit 50 Leuten an. Unter **Einstellungen → Neues Dorf** beginnt man ein anderes und wählt:
 
-- die **Landschaft**: Flusstal, Küste, Hügel oder tiefer Wald
+- die **Landschaft**: Flusstal, Küste, Bergland, tiefer Wald, Grasland oder eine Oase in der Wüste
 - **wer es gründet**: Siedler, Kaufleute, Pilger oder Flüchtlinge, die mit fast nichts anfangen
 - auf Wunsch bis zu fünf **Ziele** und die Sprache
 

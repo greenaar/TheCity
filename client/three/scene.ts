@@ -1,5 +1,7 @@
 // TheCity 3D scene core: renderer, camera, terrain, water, sky, post-processing,
 // buildings/props/people from the model factories, overlays, picking.
+import { here } from "../../shared/river.ts"; // [Growth]
+import { landOfTile, type Landscape } from "../../shared/landscape.ts"; // [Landscapes]
 import * as THREE from "three";
 import { DAYS_PER_YEAR, type AgentInfo, type Building, type Season, type WorldMap } from "../../shared/protocol.ts";
 import type { AgentView } from "../state.ts";
@@ -62,6 +64,7 @@ export interface FrameInput {
   animalBodies?: readonly Body[];
 }
 
+const TMP = new THREE.Color(), AIR: Record<Landscape, [number, number]> = { valley: [0xffffff, 1], coast: [0xf4fbff, 1.08], mountains: [0xe6f0ff, 1.12], forest: [0xe4f4dc, 0.92], plains: [0xfff6dc, 1.05], desert: [0xffe6c0, 0.9] };
 export class World3D {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
@@ -161,7 +164,7 @@ export class World3D {
 
   // ------------------------------------------------------------------ world
   initWorld(map: WorldMap, buildings: Building[], season: Season) {
-    this.clearWorld();
+    this.clearWorld(); here.ox = map.ox; here.oy = map.oy; this.lands = map; // [Growth] where the river runs
     this.season = season;
     const t = buildTerrain(map, buildings, this.maxAniso);
     this.terrain = t;
@@ -207,7 +210,7 @@ export class World3D {
   private dropBuilding(id: string) { const m = this.buildings.get(id); if (m) { if (this.house?.b.id === id) this.openHouse(null); this.worldGroup.remove(m.root); m.dispose(); this.buildings.delete(id); } this.bInfo.get(id)?.frame?.dispose(); this.bInfo.delete(id); }
   /** the map or the buildings have changed in places */
   change(map: WorldMap, buildings: Building[], d: { redo: Building[]; gone: string[]; ground: boolean; props: boolean; rest: string[] }) {
-    const rest = d.rest.filter((k) => k !== "known" && k !== "trodden"), ground = d.ground || rest.length > 0, old = this.terrain; if (!old) return; this.fineDirty = true;
+    const rest = d.rest.filter((k) => k !== "known" && k !== "trodden"), ground = d.ground || rest.length > 0, old = this.terrain; if (!old) return; this.fineDirty = true; this.lands = map;
     if (!ground && !d.props) { if (d.rest.includes("known")) this.setKnown(map.known); if (d.rest.includes("trodden")) old.setTrodden(map); for (const b of d.redo) this.rebuildBuilding(b); return; }
     // changes that come in quick succession are drawn once: what was still waiting is part of this one
     const redo = new Set([...this.waiting, ...d.redo.map((b) => b.id)]), wasGround = this.groundDue || ground; this.todo = []; this.waiting = redo; this.groundDue = wasGround; for (const id of d.gone) { redo.delete(id); this.dropBuilding(id); }
@@ -241,6 +244,13 @@ export class World3D {
   private makeGrass(map: WorldMap, buildings: Building[], t: TerrainData) {
     const g = new Grass(t.grassInputs, [...buildings, ...(map.keep ?? []).map(([x, y, w, h]) => ({ x, y, w, h }))]), pond = this.detail?.stats().info.pond as { x: number; z: number; r: number } | null | undefined;
     if (pond) g.exclude(pond.x, pond.z, pond.r + 0.45); for (const b of (this.detail?.stats().info.beds ?? []) as { x: number; z: number; w: number; d: number; rot: number }[]) g.excludeRect(b.x, b.z, b.w, b.d, b.rot); return g;
+  }
+
+  /** [Landscapes] the air of the landscape one looks at: dust over the desert, haze over the plains, green shade in the woods, clear and blue in the mountains */
+  private lands?: WorldMap; private air = new THREE.Color(1, 1, 1); private airNear = 1;
+  private airOf(dt: number) {
+    const m = this.lands, sky = this.sky; if (!m || !sky) return; const t = this.camCtl.target, i = Math.max(0, Math.min(m.height - 1, Math.floor(t.z))) * m.width + Math.max(0, Math.min(m.width - 1, Math.floor(t.x))), [c, near] = AIR[landOfTile(m, i)], k = Math.min(1, dt * 0.8);
+    this.air.lerp(TMP.setHex(c), k); this.airNear += (near - this.airNear) * k; sky.fog.color.multiply(this.air); sky.fog.near *= this.airNear; sky.fog.far *= this.airNear;
   }
 
   // [Inside] the lifted roof
@@ -487,6 +497,7 @@ export class World3D {
 
     // sky + lights
     this.sky.update(f.minute, f.season, f.storm ? 1 : 0, this.camCtl.target, this.camCtl.cdist, ts, this.camCtl.cam, f.day, f.weather);
+    this.airOf(dt); // [Landscapes]
     const ls = this.sky.state;
     if (this.water) {
       const u = this.water.uniforms;

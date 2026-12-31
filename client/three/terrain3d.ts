@@ -2,6 +2,7 @@
 // flattened building footprints, splat-textured ground with organic (non-grid) transitions,
 // a diorama "earth skirt" around the board, and wooden bridges where roads cross water.
 import * as THREE from "three";
+import { LANDSCAPES, zonesOf, type Landscape } from "../../shared/landscape.ts"; // [Landscapes]
 import { TileMesh } from "./tiles.ts"; // [Performance]
 import type { Building, Terrain, WorldMap } from "../../shared/protocol.ts";
 import { HEIGHT_SCALE } from "./api.ts";
@@ -66,6 +67,8 @@ export interface TerrainData {
 }
 
 /** [Land] decode WorldMap.known (base64 bitmask) into one byte per tile (255 = known) */
+/** 99 = nowhere; only maps with mountains have such tops */
+const capOf = (map: WorldMap, h: Float32Array) => { const z = zonesOf(map), M = LANDSCAPES.indexOf("mountains"); if (map.land !== "mountains" && !z?.includes(M)) return 99; let top = 0; for (const v of h) if (v > top) top = v; return top * 0.78; };
 export function decodeKnown(known: string | undefined, n: number, out: Uint8Array<ArrayBuffer> = new Uint8Array(n)): Uint8Array<ArrayBuffer> {
   if (!known) { out.fill(255); return out; }
   const bin = atob(known);
@@ -74,7 +77,7 @@ export function decodeKnown(known: string | undefined, n: number, out: Uint8Arra
 }
 
 export interface TerrainUniforms {
-  uSnow: { value: number };
+  uSnow: { value: number }; /** [Mountains] from this height on some snow stays all year */ uCap: { value: number };
   uWheat: { value: number };
   uVegTint: { value: THREE.Color };
   uTime: { value: number };
@@ -91,6 +94,9 @@ const sstep = (a: number, b: number, x: number) => { const t = Math.max(0, Math.
 let waves: { key: string; f: Float32Array } | undefined;
 const wavesFor = (W: number, H: number, VW: number, VH: number) => { const key = `${W},${H},${VW}`; if (waves?.key !== key) { const f = new Float32Array(VW * VH); for (let j = 0; j < VH; j++) for (let i = 0; i < VW; i++) f[j * VW + i] = (fbm(i / R * 0.35, j / R * 0.35, 7, 3) - 0.5) * 0.35; waves = { key, f }; } return waves.f; };
 
+/** [Landscapes] what the ground looks like: lush woods, pale coast, blue-green mountains, straw-coloured plains, warm desert */
+const TINT: Record<Landscape, [number, number, number]> = { valley: [1, 1, 1], coast: [1.05, 1.04, 0.98], mountains: [0.9, 0.96, 1.04], forest: [0.86, 0.95, 0.84], plains: [1.16, 1.08, 0.78], desert: [1.24, 1.06, 0.8] };
+const soften = (a: Float32Array, W: number, H: number) => { const R = 3, t = new Float32Array(a.length), o = new Float32Array(a.length); for (const [src, dst, along] of [[a, t, true], [t, o, false]] as const) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let s = 0; for (let k = -R; k <= R; k++) s += src[along ? y * W + Math.min(W - 1, Math.max(0, x + k)) : Math.min(H - 1, Math.max(0, y + k)) * W + x]!; dst[y * W + x] = s / (2 * R + 1); } return o; };
 export function buildTerrain(map: WorldMap, buildings: Building[], maxAniso: number): TerrainData {
   const W = map.width, H = map.height;
   const ti = (x: number, y: number) => y * W + x;
@@ -380,8 +386,12 @@ export function buildTerrain(map: WorldMap, buildings: Building[], maxAniso: num
   knownTex.magFilter = knownTex.minFilter = THREE.LinearFilter;
   knownTex.needsUpdate = true;
 
+  // [Landscapes] a tint per landscape (half = unchanged), smoothed so that one fades into the next
+  const zones = zonesOf(map), home = LANDSCAPES.indexOf(map.land ?? "valley"), zd = new Uint8Array(W * H * 4); { let f = [0, 1, 2].map((c) => Float32Array.from({ length: W * H }, (_, i) => TINT[LANDSCAPES[zones ? zones[i]! : home]!]![c]!)); if (zones) f = f.map((a) => soften(soften(a, W, H), W, H)); for (let i = 0; i < W * H; i++) { for (let c = 0; c < 3; c++) zd[i * 4 + c] = Math.round(f[c]![i]! * 127.5); zd[i * 4 + 3] = 255; } }
+  const zoneTex = new THREE.DataTexture(zd, W, H, THREE.RGBAFormat, THREE.UnsignedByteType); zoneTex.magFilter = zoneTex.minFilter = THREE.LinearFilter; zoneTex.needsUpdate = true;
   const uniforms: TerrainUniforms = {
     uSnow: { value: 0 },
+    uCap: { value: capOf(map, hv) },
     uWheat: { value: 0 },
     uVegTint: { value: new THREE.Color(1, 1, 1) },
     uTime: { value: 0 },
@@ -403,6 +413,7 @@ export function buildTerrain(map: WorldMap, buildings: Building[], maxAniso: num
       uMapSize: { value: new THREE.Vector2(W, H) },
       uRoadMask: { value: roads.tex },
       uKnown: { value: knownTex }, // [Land]
+      uZone: { value: zoneTex }, // [Landscapes]
       uField: { value: fieldTex }, // [World]
     });
     sh.defines = { ...(sh.defines ?? {}), WELT_HQ: HQ };
@@ -421,9 +432,11 @@ uniform sampler2D uTypes;
 uniform sampler2D uNoise;
 uniform sampler2D uRoadMask;
 uniform sampler2D uKnown;
+uniform sampler2D uZone;
 uniform sampler2D uField;
 uniform vec2 uMapSize;
 uniform float uSnow;
+uniform float uCap;
 uniform float uWheat;
 uniform vec3 uVegTint;
 uniform vec4 uRoad;
@@ -623,6 +636,7 @@ vec3 tNrmW = normalize(vWNrm);
   }
   // seasonal grading on vegetation
   col = mix(col, col * uVegTint, veg);
+  col *= mix(vec3(1.0), texture(uZone, wp / uMapSize).rgb * 2.0, 1.0 - max(road, plz) * 0.8);
   // painterly macro variation: patches of lusher / drier ground
   col *= 0.92 + 0.15 * macro;
   col = mix(col, col * vec3(1.06, 1.02, 0.86), veg * smoothstep(0.55, 0.8, macro2) * 0.6);
@@ -632,6 +646,8 @@ vec3 tNrmW = normalize(vWNrm);
   rough = mix(rough, 0.42, tWet);
   // snow on upward faces, patchy at the edges
   float sn = uSnow * smoothstep(0.6, 0.9, n.y) * smoothstep(0.25, 0.55, nz.g * 0.6 + uSnow * 0.55 - path * 0.45 + nh.z * 0.2);
+  // [Mountains] the highest tops keep some of their snow all year, in hollows and streaks
+  sn = max(sn, smoothstep(uCap, uCap + 0.3, vWPos.y + (nz.g - 0.5) * 0.25) * smoothstep(0.5, 0.8, n.y) * smoothstep(0.42, 0.56, macro * 0.6 + macro2 * 0.4 + (nz.g - 0.5) * 0.3) * 0.92);
   sn *= 1.0 - path * 0.45;
   sn *= 1.0 - tWet * 0.7;
   vec3 snc = texture(uLayers, vec3(wp * 0.2, ${L.snow}.0)).rgb * 1.05;
@@ -813,7 +829,7 @@ vec3 tNrmW = normalize(vWNrm);
     setTrodden(m) { roads.setTrodden(m); },
     setBridgeGrade(grade) { rebuildBridges(Math.max(1, Math.min(3, grade | 0))); },
     dispose() {
-      mesh.dispose(); mat.dispose(); fieldTex.dispose(); roads.tex.dispose(); typeTex.dispose(); knownTex.dispose();
+      mesh.dispose(); mat.dispose(); fieldTex.dispose(); roads.tex.dispose(); typeTex.dispose(); knownTex.dispose(); zoneTex.dispose();
       skirt.geometry.dispose(); (skirt.material as THREE.Material).dispose();
       bridgeGroup.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
     },

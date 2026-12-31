@@ -78,12 +78,13 @@ TheCity talks to up to three local model servers. All of them are optional.
 |---|---|---|---|
 | **Decisions** | Scores a villager's concrete options (e.g. "return the purse" vs. "keep it") from persona, values and situation. Returns probabilities, not text. | Jeff-1.1-Qwen-4B, an open JEV-style decision model, served on `:8013` (`ai/run-jeff.sh`) | `JEV_URL`, `JEV_MODEL` |
 | **Dialogues** | Writes conversations between two villagers as JSON (4–8 lines, arguments, agreement, emotions), with the outcome given by the rules. | "dorf-dialog", a Qwen3-4B distilled from the large model, 4-bit GGUF in llama.cpp `llama-server` on `:8016` (`ai/run-dorf.sh`) | `DIALOG_LLM_URL`, `DIALOG_LLM_MODEL` |
-| **Writing** | Newspaper, chronicle prose, season reports, the oracle, ideas for special characters; also the fallback for dialogues. | Any OpenAI-compatible chat endpoint (we use a ~26B model in vLLM on `:8000`) | `LLM_URL`, `LLM_MODEL` |
+| **Writing** | Newspaper, chronicle prose, season reports, the oracle, ideas for special characters, new [plans](land.md#170-plans-serverplaenets-class-plaene-simplaene) for the villagers; also the fallback for dialogues. | Any OpenAI-compatible chat endpoint (we use a ~26B model in vLLM on `:8000`) | `LLM_URL`, `LLM_MODEL` |
 
 Design rules:
 
 - **Rules decide when the models fail.** If a model is slow or down, the decision falls back to the rules and dialogues fall back to templates. The simulation never waits for a model.
 - **Budgets and timeouts** keep the number of calls in check. Above 25× speed no AI dialogues are written.
+- **A model never acts by itself.** Its plans may only combine conditions and actions from a fixed list. The server checks each one before use and again when a village is loaded.
 - **Prompts carry words and numbers**, for example temperament, conscience, friends, enemies and the topic of argument. The nonlinear parts, like the conscience curve, stay in code.
 - Optionally every chat request is **captured** with its prompt, answer, tokens and latency (`data/llm-capture.jsonl`). This serves as training data for distillation. `tools/llm-usage.ts` summarises it.
 

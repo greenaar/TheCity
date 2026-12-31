@@ -78,12 +78,13 @@ TheCity spricht mit bis zu drei lokalen Modellservern. Alle sind optional.
 |---|---|---|---|
 | **Entscheidungen** | Bewertet die konkreten Möglichkeiten eines Bewohners (z. B. „Geldbörse zurückgeben“ oder „behalten“) nach Persönlichkeit, Werten und Lage. Liefert Wahrscheinlichkeiten, keinen Text. | Jeff-1.1-Qwen-4B, ein offenes Entscheidungsmodell nach dem Vorbild von JEV, auf `:8013` (`ai/run-jeff.sh`) | `JEV_URL`, `JEV_MODEL` |
 | **Dialoge** | Schreibt Gespräche zwischen zwei Bewohnern als JSON (4–8 Zeilen, Streit, Einigung, Gefühle). Den Ausgang geben die Regeln vor. | „dorf-dialog“, ein Qwen3-4B, destilliert aus dem großen Modell, als 4-Bit-GGUF in llama.cpp `llama-server` auf `:8016` (`ai/run-dorf.sh`) | `DIALOG_LLM_URL`, `DIALOG_LLM_MODEL` |
-| **Texte** | Zeitung, Chronik, Berichte jeder Jahreszeit, das Orakel, Einfälle der besonderen Figuren; außerdem Ersatz für die Dialoge. | Beliebiger OpenAI-kompatibler Chat-Endpunkt (bei uns ein Modell mit rund 26 Mrd. Parametern in vLLM auf `:8000`) | `LLM_URL`, `LLM_MODEL` |
+| **Texte** | Zeitung, Chronik, Berichte jeder Jahreszeit, das Orakel, Einfälle der besonderen Figuren, neue Pläne für die Bewohner; außerdem Ersatz für die Dialoge. | Beliebiger OpenAI-kompatibler Chat-Endpunkt (bei uns ein Modell mit rund 26 Mrd. Parametern in vLLM auf `:8000`) | `LLM_URL`, `LLM_MODEL` |
 
 Grundsätze:
 
 - **Fallen die Modelle aus, entscheiden die Regeln.** Ist ein Modell langsam oder nicht erreichbar, entscheiden die Regeln, und für Dialoge gibt es Vorlagen. Die Simulation wartet nie auf ein Modell.
 - **Budgets und Zeitlimits** begrenzen die Zahl der Aufrufe. Über Tempo 25× werden keine KI-Dialoge geschrieben.
+- **Ein Modell handelt nie selbst.** Seine Pläne dürfen nur Bedingungen und Handlungen aus einer festen Liste verbinden. Der Server prüft jeden vor dem ersten Einsatz und beim Laden eines Dorfs noch einmal.
 - **Prompts enthalten Wörter und Zahlen**, etwa Temperament, Gewissen, Freunde, Gegner und die Streitfrage. Nichtlineare Teile wie die Gewissenskurve bleiben im Code.
 - Auf Wunsch wird jede Chat-Anfrage mit Prompt, Antwort, Tokens und Antwortzeit **mitgeschrieben** (`data/llm-capture.jsonl`). Das dient als Trainingsdaten für die Destillation. `tools/llm-usage.ts` wertet die Datei aus.
 

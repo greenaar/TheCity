@@ -1,4 +1,5 @@
 // TheCity 3D client entry: WebSocket + state (same protocol as the 2D client), input, main loop.
+import { BushFx } from "./three/strauch3d.ts"; // [Bushes]
 import { progress, ready } from "./three/laden.ts"; // [Loading]
 import { whole } from "../shared/takt.ts";
 import { patched, visible } from "../shared/karte.ts"; // [Small updates]
@@ -55,6 +56,7 @@ const transportFx = new TransportFx(world.scene, (x, z) => world.terrain?.height
 const freizeitFx = new FreizeitFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0); // [Leisure]
 const flussFx = new FlussFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0, (x, z) => world.terrain?.waterLevelAt(x, z) ?? 0); // [River]
 world.deckAt = (x, z) => scenes?.werk.decks.deckAt(x, z) ?? flussFx.deckAt(x, z); // [River] ferry [Crossings] stones, footbridges, tunnels
+const bushFx = new BushFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0); // [Bushes] flowers and berries
 const wildFx = new WildFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0); // [Wild] deer, boar, foxes, hares
 const animals = new Animals(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0); // [Villagers] dogs, cats, horses, pigs, geese, bird flocks
 /** [Smaller download] everything the first picture does not need; it is on its way while the ground is being built */
@@ -185,6 +187,7 @@ function handle(m: ServerMsg) {
     case "init": {
       if (reloadOnInit || m.lang !== LANG) { location.reload(); return; } // [Saves] the server came back with another world (or language)
       if (!initialised) progress(50, 60);
+      if (S.map && initialised) { const dx = (m.map.ox ?? 0) - (S.map.ox ?? 0), dy = (m.map.oy ?? 0) - (S.map.oy ?? 0); if (dx || dy) { if (homeView) { homeView[0] += dx; homeView[1] += dy; } else homeView = [cc.tx + dx, cc.tz + dy, cc.dist]; } } // [Growth] the land has grown to the north and west: the view stays on the same spot
       S.map = m.map;
       S.buildings = m.buildings;
       S.buildingById = new Map(m.buildings.map((b) => [b.id, b]));
@@ -436,9 +439,10 @@ function frame(now: number) {
   if (world.terrain) freizeitFx.update(S.stats?.freizeit, world.clock /* the ball leaves with the gesture */, S.agents, S.map?.play); // [Leisure]
   if (world.terrain && t) { // [River] [Stage]
     flussFx.update(S.stats?.river, S.map ?? undefined, ((t.year - 1) * 360 + t.day - 1) * 1440 + minute, world.clock, dt, S.agents);
+    bushFx.update(S.map, S.stats?.bushes, ov.day ?? t.day - 1, cc.target, cc.cdist, (x, z) => world.terrain!.isKnown(Math.floor(x), Math.floor(z)));
     wildFx.update(dt, { map: S.map, wild: S.stats?.wild, agents: S.agents, cam: cc.target, night: world.sky?.state.night ?? 0 });
   }
-  if (world.terrain && t) scenes?.update(S.stats, S.map ?? undefined, S.buildings, S.agents, world.terrain.plaza, { now: now / 1000, dt, total: ((t.year - 1) * 360 + t.day - 1) * 1440 + minute, minute, day: ov.day ?? t.day, clock: world.clock, night: world.sky?.state.night ?? 0, season: ov.season ?? t.season });
+  if (world.terrain && t) scenes?.update(S.stats, S.map ?? undefined, S.buildings, S.agents, world.terrain.plaza, { now: now / 1000, dt, total: ((t.year - 1) * 360 + t.day - 1) * 1440 + minute, minute, day: ov.day ?? t.day, clock: world.clock, night: world.sky?.state.night ?? 0, season: ov.season ?? t.season, eye: { x: cc.target.x, z: cc.target.z, dist: cc.cdist, cam: cc.cam.position } });
   if (scenes) world.carry(scenes.werk.carried); // [Moving day]
   if (t && S.map) updateKlang({ x: cc.cx, z: cc.cz, dist: cc.cdist, minute, season: ov.season ?? t.season, rain: sky.rain + sky.hail + sky.snow > 0.15, wind: sky.wind, perHour: 60 * REAL_SECONDS_PER_VILLAGE_MINUTE / Math.max(0.01, clockBase.speed), buildings: S.buildings, agents: S.agents, river: S.stats?.river, stage: S.stats?.stage, band: S.stats?.band, forest: forestNear(cc.cx, cc.cz), mapW: S.map.width }); // [Sound]
   if (world.terrain && S.stats?.entw?.fx) { // [World] roads dirt→gravel→stone, bridge art by level
@@ -449,7 +453,7 @@ function frame(now: number) {
   if (world.terrain) transportFx.update(dt, now, { agents: S.agents, buildings: S.buildings, smithy: S.stats?.smithy, time: S.time, camDist: cc.cdist, camTarget: cc.target, cam: cc.cam, w: canvas.clientWidth, h: canvas.clientHeight, night: world.sky?.state.night ?? 0 }); // [Transport]
   if (world.terrain) animals.update(dt, {
     pets: S.stats?.companions?.list,
-    agents: S.agents, buildings: S.buildings, minute, season: ov.season ?? t?.season ?? "spring", night: world.sky?.state.night ?? 0, camTarget: cc.target,
+    agents: S.agents, buildings: S.buildings, minute, season: ov.season ?? t?.season ?? "spring", night: world.sky?.state.night ?? 0, camTarget: cc.target, eye: cc.cam.position,
     nav: world.detail?.nav, bodies: world.detail?.bodies(), land: world.detail?.land,
   }); // [Villagers]
   if (world.sky) world.sky.omen = S.stats?.sky?.now; // [Sky]

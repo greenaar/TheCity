@@ -420,6 +420,8 @@ export interface VillageDetail {
 
 const CH = 32;
 
+/** [Birds] a bird right in front of the lens is a big black shard: it shrinks away before it gets there */
+export const clearOf = (cam: { x: number; y: number; z: number }, x: number, y: number, z: number) => { const d = Math.hypot(x - cam.x, y - cam.y, z - cam.z); return Math.max(0, Math.min(1, (d - 6) / 5)); };
 export function createVillageDetail(map: WorldMap, buildings: Building[], terrain: TerrainData): VillageDetail {
   const W = map.width, Hh = map.height;
   const tp = templates();
@@ -1365,7 +1367,7 @@ export function createVillageDetail(map: WorldMap, buildings: Building[], terrai
             const x = f.cx + Math.cos(a) * rr, z = f.cz + Math.sin(a) * rr, y = f.h + Math.sin(t * 0.7 + i) * 0.5 + hAt(f.cx, f.cz);
             const flap = Math.sin(t * 9 + i * 1.7);
             e.set(0, -a, 0, "YXZ");
-            m4.compose(pv.set(x, y, z), q.setFromEuler(e), sv.set(1.6, 1.6 * (Math.abs(flap) > 0.06 ? flap : 0.06), 1.6));
+            m4.compose(pv.set(x, y, z), q.setFromEuler(e), sv.set(1.6, 1.6 * (Math.abs(flap) > 0.06 ? flap : 0.06), 1.6).multiplyScalar(clearOf(cam, x, y, z)));
             birds.setMatrixAt(k, m4);
           }
         }

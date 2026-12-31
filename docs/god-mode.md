@@ -90,7 +90,10 @@ Events you trigger ignore the [gates](gates.md): they strike on the first day an
 | House stuck in the street | Moving day | A pond leaks | Good earth |
 | The door from home | A good find | Ducks off course | Duck race |
 | Two maps | The new map | The echo answers | Evening in the open air |
-| The wrong garden | The big dig |  |  |
+| The wrong garden | The big dig | Caterpillar year | Berry year |
+| Spring tide | Whales | Rockfall | Eagle year |
+| A horse bolts | Wild herd | Grass fire | Green flush |
+| The pig eats it | Truffle year | | |
 
 There are more buttons for festivals, strangers, caravans, discoveries, projects, guilds, visitors, the higher being and romance.
 

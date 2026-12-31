@@ -1,4 +1,5 @@
 // Texts of the land module (exploration, place names, fields, food shortage), per language.
+import type { Landscape } from "../../shared/landscape.ts";
 import { tx } from "../../shared/i18n.ts";
 import type { PlaceKind } from "../../shared/protocol.ts";
 
@@ -94,7 +95,13 @@ const en = {
   partyLed: (n: number, who: string, clear: string, place: string) => `The explorer ${who} leads the way: ${n} people set out for ${place} ${clear}.`,
   firstExplorer: (who: string) => `${who} cannot stop wondering what lies behind the hills and becomes the village's explorer: to scout the unknown land, draw maps and lead people against its dangers.`,
   scoutWalk: "sets out for the edge of the known land", scoutDo: "scouts unknown country", mapWalk: "goes to draw maps", mapDo: "draws the new land on the map",
-  grownTamed: (n: number): string => n === 1 ? `The land is explored and its dangers are overcome. From the last ridge the explorers see that the world goes on: new country lies to the east and south.` : `No blank spot is left on the map, no danger unbeaten. The explorers look beyond the old borders: new country opens up in the east and south.`,
+  /** [Landscapes] the first time the village sees land of this kind */
+  newLand: {
+    valley: "Beyond the border lies another green valley, much like the one at home.", coast: "Whoever climbs the last ridge smells salt: there is a bay with a white beach, and nobody had known of it.",
+    mountains: "At the edge of the new land stand mountains, grey and steep. The miners are already arguing about what is inside them.", forest: "The new land disappears under trees. The forest is so deep that even at noon it looks like evening.",
+    plains: "Where the map used to end, grass begins, and it goes on to the sky. The farmers stand there with their hats in their hands.", desert: "The grass gets thinner, then it stops: beyond it lies sand, wave upon wave. The children want to know who brought it all.",
+  } as Record<Landscape, string>,
+  grownTamed: (n: number): string => n === 1 ? `The land is explored and its dangers are overcome. From the last ridge the explorers see that the world goes on: new country lies on every side.` : `No blank spot is left on the map, no danger unbeaten. The explorers look beyond the old borders: new country opens up all around.`,
   partyWalk: (at: string) => `heads out to the danger ${at}`,
   partyHurt: (who: string, place: string) => `${who} was hurt at ${place} and has to rest for a few days.`,
   partyHurtMem: (place: string) => `Got hurt at ${place}.`,
@@ -113,7 +120,7 @@ const en = {
     ruins: [{ name: "Forgotten Chapel", at: "at the forgotten chapel" }, { name: "Old Watchtower", at: "at the old watchtower" }],
   } as Partial<Record<PlaceKind, PlaceText[]>>,
   /** [Growth] the map got bigger for the n-th time */
-  grown: (n: number): string => n === 1 ? `Most of the land around the village is settled. Scouts climb the last ridge and find that the world goes on: new country lies to the east and south.` : `Once more the town has filled the land it knows. Beyond the old borders in the east and south, new country opens up.`,
+  grown: (n: number): string => n === 1 ? `Most of the land around the village is settled. Scouts climb the last ridge and find that the world goes on: new country lies on every side.` : `Once more the town has filled the land it knows. Beyond the old borders in the east and south, new country opens up.`,
   clearedChron: (place: string, n: number) => `New farmland: ${place} has been cleared – ${n} new fields. Grain is to grow there next year.`,
   clearingProgress: (at: string, done: number, total: number) => `The clearing ${at} is making progress: ${done} of ${total} fields have been made arable.`,
   rationHard: "Emergency rations! The stores are almost empty, everyone gets only a handful.",
@@ -226,7 +233,12 @@ const de: typeof en = {
   partyLed: (n, who, clear, place) => `Unter der Führung von ${who}, aus dem Kundschafterhandwerk, brechen ${n} Menschen auf, ${clear}. Ziel: ${place}.`,
   firstExplorer: (who) => `${who} lässt die Frage nicht los, was hinter den Hügeln liegt, und geht von nun an für das Dorf auf Kundschaft: unbekanntes Land erforschen, Karten zeichnen und die Leute gegen seine Gefahren führen.`,
   scoutWalk: "bricht zum Rand des bekannten Landes auf", scoutDo: "erkundet unbekanntes Land", mapWalk: "geht Karten zeichnen", mapDo: "zeichnet das neue Land in die Karte ein",
-  grownTamed: (n) => n === 1 ? `Das Land ist erforscht, seine Gefahren sind gebannt. Vom letzten Rücken aus sehen die Kundschafter: Die Welt geht weiter, im Osten und Süden liegt neues Land.` : `Kein weißer Fleck ist mehr auf der Karte, keine Gefahr unbesiegt. Die Kundschafter blicken über die alten Grenzen: Im Osten und Süden öffnet sich neues Land.`,
+  newLand: {
+    valley: "Hinter der Grenze liegt noch ein grünes Tal, dem eigenen recht ähnlich.", coast: "Vom letzten Rücken aus riecht man Salz: Dort liegt eine Bucht mit weißem Strand, von der niemand gewusst hat.",
+    mountains: "Am Rand des neuen Landes stehen Berge, grau und steil. Im Bergwerk streitet man schon, was in ihnen steckt.", forest: "Das neue Land verschwindet unter Bäumen. Der Wald ist so tief, dass es dort selbst mittags nach Abend aussieht.",
+    plains: "Wo früher die Karte aufhörte, fängt Gras an und reicht bis zum Himmel. Die Leute von den Höfen stehen davor, den Hut in der Hand.", desert: "Das Gras wird dünner, dann hört es auf: Dahinter liegt Sand, Welle hinter Welle. Die Kinder wollen wissen, wer den hergebracht hat.",
+  },
+  grownTamed: (n) => n === 1 ? `Das Land ist erforscht, seine Gefahren sind gebannt. Vom letzten Rücken aus sehen die Kundschafter: Die Welt geht weiter, ringsum liegt neues Land.` : `Kein weißer Fleck ist mehr auf der Karte, keine Gefahr unbesiegt. Die Kundschafter blicken über die alten Grenzen: Ringsum öffnet sich neues Land.`,
   partyWalk: (at) => `zieht der Gefahr entgegen ${at}`,
   partyHurt: (who, place) => `${who} wurde verletzt (${place}) und muss ein paar Tage ruhen.`,
   partyHurtMem: (place) => `Habe mich verletzt: ${place}.`,
@@ -245,7 +257,7 @@ const de: typeof en = {
     ruins: [{ name: "Vergessene Kapelle", at: "an der vergessenen Kapelle" }, { name: "Alter Wachturm", at: "am alten Wachturm" }],
   } as Partial<Record<PlaceKind, PlaceText[]>>,
   /** [Growth] the map got bigger for the n-th time */
-  grown: (n) => n === 1 ? `Das Land um das Dorf ist zum größten Teil besiedelt. Kundschafter steigen auf den letzten Rücken und sehen: Die Welt geht weiter, im Osten und Süden liegt neues Land.` : `Wieder hat der Ort das bekannte Land ausgefüllt. Jenseits der alten Grenzen im Osten und Süden öffnet sich neues Land.`,
+  grown: (n) => n === 1 ? `Das Land um das Dorf ist zum größten Teil besiedelt. Kundschafter steigen auf den letzten Rücken und sehen: Die Welt geht weiter, ringsum liegt neues Land.` : `Wieder hat der Ort das bekannte Land ausgefüllt. Jenseits der alten Grenzen im Osten und Süden öffnet sich neues Land.`,
   clearedChron: (place, n) => `Neues Ackerland: ${place} ist gerodet – ${n} neue Felder. Im nächsten Jahr soll dort Korn wachsen.`,
   clearingProgress: (at, done, total) => `Die Rodung ${at} kommt voran: ${done} von ${total} Feldern sind urbar gemacht.`,
   rationHard: "Notrationen! Die Speicher sind fast leer, jeder bekommt nur noch eine Handvoll.",
@@ -357,7 +369,12 @@ const pl: typeof en = {
   partyLed: (n, who, clear, place) => `Wyprawa zwiadowcza (${n}) wyrusza, ${clear}. Prowadzi: ${who}. Cel: ${place}.`,
   firstExplorer: (who) => `${who} wciąż myśli o tym, co leży za wzgórzami. Odtąd będzie badać dla wsi nieznane ziemie, rysować mapy i prowadzić ludzi przeciw niebezpieczeństwom.`,
   scoutWalk: "wyrusza na skraj znanej ziemi", scoutDo: "bada nieznaną krainę", mapWalk: "idzie rysować mapy", mapDo: "nanosi nową ziemię na mapę",
-  grownTamed: (n) => n === 1 ? `Ziemia jest zbadana, a niebezpieczeństwa pokonane. Z ostatniego grzbietu zwiadowcy widzą, że świat ciągnie się dalej: na wschodzie i południu leży nowa kraina.` : `Na mapie nie ma już białych plam ani niepokonanych niebezpieczeństw. Zwiadowcy patrzą poza dawne granice: na wschodzie i południu otwiera się nowa kraina.`,
+  newLand: {
+    valley: "Za granicą leży jeszcze jedna zielona dolina, całkiem podobna do naszej.", coast: "Z ostatniego grzbietu czuć sól: leży tam zatoka z białą plażą, o której nikt nie wiedział.",
+    mountains: "Na skraju nowej ziemi stoją góry, szare i strome. W kopalni już trwa spór o to, co w nich siedzi.", forest: "Nowa ziemia znika pod drzewami. Las jest tak głęboki, że nawet w południe wygląda tam na wieczór.",
+    plains: "Tam, gdzie kończyła się mapa, zaczyna się trawa i sięga aż do nieba. Gospodarze stoją przed nią z kapeluszami w rękach.", desert: "Trawa rzednie, potem znika: dalej leży piasek, fala za falą. Dzieci chcą wiedzieć, kto go tyle naniósł.",
+  },
+  grownTamed: (n) => n === 1 ? `Ziemia jest zbadana, a niebezpieczeństwa pokonane. Z ostatniego grzbietu zwiadowcy widzą, że świat ciągnie się dalej: dookoła leży nowa kraina.` : `Na mapie nie ma już białych plam ani niepokonanych niebezpieczeństw. Zwiadowcy patrzą poza dawne granice: dookoła otwiera się nowa kraina.`,
   partyWalk: (at) => `wyrusza naprzeciw niebezpieczeństwu ${at}`,
   partyHurt: (who, place) => `${who} odnosi rany (${place}) i musi odpocząć kilka dni.`,
   partyHurtMem: (place) => `Rana odniesiona w miejscu: ${place}.`,
@@ -376,7 +393,7 @@ const pl: typeof en = {
     ruins: [{ name: "Zapomniana Kaplica", at: "przy zapomnianej kaplicy" }, { name: "Stara Strażnica", at: "przy starej strażnicy" }],
   } as Partial<Record<PlaceKind, PlaceText[]>>,
   /** [Growth] the map got bigger for the n-th time */
-  grown: (n) => n === 1 ? `Ziemia wokół wsi jest już w większości zasiedlona. Zwiadowcy wchodzą na ostatni grzbiet i widzą, że świat ciągnie się dalej: na wschodzie i południu leży nowa kraina.` : `Osada znów wypełniła znaną sobie ziemię. Za dawnymi granicami na wschodzie i południu otwiera się nowa kraina.`,
+  grown: (n) => n === 1 ? `Ziemia wokół wsi jest już w większości zasiedlona. Zwiadowcy wchodzą na ostatni grzbiet i widzą, że świat ciągnie się dalej: dookoła leży nowa kraina.` : `Osada znów wypełniła znaną sobie ziemię. Za dawnymi granicami dookoła otwiera się nowa kraina.`,
   clearedChron: (place, n) => `Nowa ziemia uprawna: ${place} wykarczowane – ${countPl(n, "nowe pole", "nowe pola", "nowych pól")}. W przyszłym roku ma tam urosnąć zboże.`,
   clearingProgress: (at, done, total) => `Karczowisko ${at} posuwa się naprzód: ${done} z ${total} pól zostało zdatnych do uprawy.`,
   rationHard: "Racje awaryjne! Spichlerze są prawie puste, każdy dostaje już tylko garść.",

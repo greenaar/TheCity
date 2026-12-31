@@ -3,7 +3,7 @@
 //    a stretch of the river without bridges, and everybody else stands on the bank and knows better.
 //  • Hardship, gate "raftwreck" (reife.ts): a raft falls apart in midstream. Its crew swims. The council may pay for real rope.
 //    God mode: `raft_breaks` and `raft_race`.
-import { riverX } from "../shared/river.ts";
+import { riverAt } from "../shared/river.ts";
 import type { RaftView } from "../shared/protocol.ts";
 import type { Agent, Sim } from "./sim.ts";
 import { alive } from "./amt.ts";
@@ -27,7 +27,7 @@ export class Flossrennen {
   /** open water without anything across it, as near to the square as possible */
   private stretch(): [number, number] | undefined {
     const s = this.s, m = s.map, c = s.tiles.plaza[0]?.y ?? 36, no = new Set([...s.stege.rows(), ...(m.ferry ? [m.ferry.y] : [])]); let best: [number, number] | undefined, v = -1e9, a = -1;
-    for (let y = 1; y < m.height; y++) { const free = y < m.height - 1 && m.terrain[y * m.width + Math.floor(riverX(y))] === "water" && !no.has(y); if (free && a < 0) a = y; if (free || a < 0) continue; const e = y - 1; if (e - a >= RAFT.min) { const len = Math.min(RAFT.max, e - a), mid = clamp(c, a + len / 2, e - len / 2), y0 = Math.round(mid - len / 2), q = len * 1.5 - Math.abs(mid - c); if (q > v) { v = q; best = [y0, y0 + Math.floor(len)]; } } a = -1; } return best;
+    for (let y = 1; y < m.height; y++) { const free = y < m.height - 1 && m.terrain[y * m.width + Math.floor(riverAt(this.s.map, y))] === "water" && !no.has(y); if (free && a < 0) a = y; if (free || a < 0) continue; const e = y - 1; if (e - a >= RAFT.min) { const len = Math.min(RAFT.max, e - a), mid = clamp(c, a + len / 2, e - len / 2), y0 = Math.round(mid - len / 2), q = len * 1.5 - Math.abs(mid - c); if (q > v) { v = q; best = [y0, y0 + Math.floor(len)]; } } a = -1; } return best;
   }
 
   daily() {
