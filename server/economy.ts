@@ -243,7 +243,8 @@ export class Economy {
 
   // ------------------------------------------------------------ plots
   /** group the field tiles into plots (connected, at most ~10 tiles); keeps existing plots, adds new fields */
-  private ensurePlots() {
+  /** also called by sim.renew(): new land is laid out as fields at once */
+  ensurePlots() {
     if (this.plotsOk || !this.s.tiles) return;
     const s = this.s, W = s.map.width, T = s.map.terrain;
     const isField = (i: number) => T[i] === "field";
@@ -895,7 +896,7 @@ export class Economy {
     tr.carveTrack(b);
     s.indexWorld();
     tr.revealSites([b]);
-    s.outbox.push(s.initMsg());
+    s.renew();
     this.cnt("built:" + kind);
     return b;
   }

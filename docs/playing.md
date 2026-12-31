@@ -63,6 +63,7 @@ What is on the screen, how to move around in it, and where to find what. The ser
 - **Search** (`/` or `Ctrl+F`) for living, dead and departed villagers.
 - **God mode** (password protected): trigger events, change the speed.
 - **Settings** (password protected): save, load, options (petitions and weather effects, both off by default), and a new village with its landscape, founders and goals.
+- Click a shared building (church, well, farm, inn, school, mine …) to see its age, how much it is used, its goods and what has been achieved there.
 - Click a house to lift its roof; "Put the roof back" in the panel closes it again.
 - Click a building site to see how far it is, what material is missing, how many days are left and who worked there.
 

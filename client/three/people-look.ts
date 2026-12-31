@@ -25,6 +25,8 @@ export function M(x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, s
   return new THREE.Matrix4().compose(
     new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
 }
+/** material class of a part */
+export const classOf = ([, col, , cls]: Part) => cls ?? (typeof col === "object" ? CLS.get(col) : undefined);
 /** Bake parts (with per-part colour and material class) into one non-indexed geometry with position/normal/color/aMat. */
 export function merge(parts: Part[]): THREE.BufferGeometry {
   const geos = parts.map(([g0, col, m, cls]) => {

@@ -13,7 +13,11 @@ import { buildWorkshop, isWorkshopKind } from "./models/workshops.ts"; // [Econo
 import { addScaffold, buildBaustelle } from "./models/baustelle.ts"; // [Housing] construction sites + scaffolds
 import { buildAltar } from "./models/altar.ts"; // [Being] stone pile / shrine / altar / temple / ruin
 import { buildKollegium } from "./models/kollegium.ts"; // [Guilds] tower of the "Kollegium im Nebel"
-import { buildEntw, isEntwKind } from "./models/entw.ts"; // [Development] schoolhouse, granary, tannery, watermill, bathhouse, library, infirmary, town hall
+import { isEntwKind } from "./models/arten.ts"; // [Development] schoolhouse, granary, tannery, watermill, bathhouse, library, infirmary, town hall
+
+/** [Smaller download] the models of later buildings arrive after the start; until then such a building stands there without a body (scene.ts builds it anew) */
+let later: typeof import("./models/entw.ts") | undefined;
+export const giveModels = (m: typeof import("./models/entw.ts")) => { later = m; };
 
 /** [Stork nest] every building that is on screen right now, with its chimneys */
 const ROOFS = new Map<string, { root: THREE.Object3D; flues: THREE.Vector3[] }>(), RAY = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0);
@@ -59,7 +63,7 @@ export function createBuilding(b: Building, ctx: ModelCtx): BuildingModel {
   else if (isWorkshopKind(b.kind)) buildWorkshop(b.kind, c, W, D); // [Economy]
   else if (b.kind === "altar") buildAltar(c, b, W, D); // [Being]
   else if (b.kind === "kollegium") buildKollegium(c, b, W, D); // [Guilds]
-  else if (isEntwKind(b.kind)) buildEntw(c, b, W, D); // [Development]
+  else if (isEntwKind(b.kind)) later?.buildEntw(c, b, W, D); // [Development]
   else if (b.construction !== undefined) { // [Villages] well, chapel or market of a hamlet still being built
     if (b.construction < 0.5) buildBaustelle(c, { construction: b.construction * 2, stufe: 1 }, W, D);
     else { buildKind(b.kind, c, W, D); addScaffold(c, { construction: b.construction, stufe: 1 }, W, D); }

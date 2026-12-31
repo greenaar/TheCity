@@ -605,8 +605,9 @@ export class Knowledge {
       }
     }
     // stories: how far an idea has spread
+    const spread = new Map<string, number>(); for (const a of living) for (const id in a.ideas) if (convinced(a.ideas[id])) spread.set(id, (spread.get(id) ?? 0) + 1); // [Performance] one census for all ideas
     for (const h of HYPS) {
-      const n = living.filter((a) => convinced(a.ideas[h.id])).length;
+      const n = spread.get(h.id) ?? 0;
       const last = this.announced[h.id] ?? 0;
       if (n >= 3 && n >= last + 3) {
         this.announced[h.id] = n;
@@ -634,15 +635,12 @@ export class Knowledge {
   stats() { const T = this.sim.T; if (!this.seen || T < this.seen.T || T - this.seen.T >= 10) this.seen = { T, v: this.count() }; return this.seen.v; }
   private count() {
     const living = this.sim.living();
-    let hyp = 0, sup = 0;
-    for (const h of HYPS) {
-      const conv = living.filter((a) => convinced(a.ideas[h.id])).length;
-      if (!h.truth && conv >= 2) sup++;
-      if (!conv && living.some((a) => { const i = a.ideas[h.id]; return i && i.conf > 0.2; })) hyp++;
-    }
+    // [Performance] everybody's ideas are looked through once, not once per idea
+    const L = living.filter((a) => this.sim.age(a) >= 12), n = Math.max(1, L.length), sure = new Map<string, number>(), grown = new Map<string, number>(), some = new Set<string>(), old = new Set(L); let hyp = 0, sup = 0;
+    for (const a of living) for (const id in a.ideas) { const i = a.ideas[id]!; if (i.conf > 0.2) some.add(id); if (convinced(i)) { sure.set(id, (sure.get(id) ?? 0) + 1); if (old.has(a)) grown.set(id, (grown.get(id) ?? 0) + 1); } }
+    for (const h of HYPS) { const conv = sure.get(h.id) ?? 0; if (!h.truth && conv >= 2) sup++; if (!conv && some.has(h.id)) hyp++; }
     // spread: average share of villagers (12+) convinced of a true law vs. of a false idea; the two camps
-    const L = living.filter((a) => this.sim.age(a) >= 12), n = Math.max(1, L.length);
-    const share = (truth: boolean) => { const hs = HYPS.filter((h) => h.truth === truth); return hs.reduce((x, h) => x + L.filter((a) => convinced(a.ideas[h.id])).length / n, 0) / hs.length; };
+    const share = (truth: boolean) => { const hs = HYPS.filter((h) => h.truth === truth); return hs.reduce((x, h) => x + (grown.get(h.id) ?? 0) / n, 0) / hs.length; };
     let skeptiker = 0, hueter = 0;
     for (const a of living) { const h = this.haltung(a); if (h === "skeptiker") skeptiker++; else if (h === "hueter") hueter++; }
     return { knowledge: this.knownLaws().size, hypotheses: hyp, superstitions: sup,

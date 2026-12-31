@@ -90,7 +90,7 @@ export class Stege {
   /** a road (gelaende.lay) or a railway (eisenbahn.ts) wants to go through here; false = short enough to be broken up */
   ask(L: number[], rail = false): boolean { if (L.length < (rail ? 2 : STEG.road) || L.some((i) => this.s.gelaende.kept(i))) return false; const all = (this.s.map.tunnels ??= []); if (!all.some((t) => t.tiles.some((i) => L.includes(i)))) all.push({ tiles: L, ...(rail ? { rail: true as const } : {}) }); return true; }
   /** the track has come out on the other side */
-  railOpen(L: Set<number>) { let n = 0; for (const t of this.s.map.tunnels ?? []) if (t.rail && !t.open && t.tiles.every((i) => L.has(i))) { t.open = true; n = Math.max(n, t.tiles.length); } if (n) { this.index(); this.s.outbox.push(this.s.initMsg()); this.s.addChron("event", this.s.chronist.say("rail_tunnel", T.rail.map((f) => f(n))), [], 0); } }
+  railOpen(L: Set<number>) { let n = 0; for (const t of this.s.map.tunnels ?? []) if (t.rail && !t.open && t.tiles.every((i) => L.has(i))) { t.open = true; n = Math.max(n, t.tiles.length); } if (n) { this.index(); this.s.renew(); this.s.addChron("event", this.s.chronist.say("rail_tunnel", T.rail.map((f) => f(n))), [], 0); } }
 
   /** gelaende.finish: the work is done */
   done(kind: StegWork, L: number[], a: Agent | undefined, days: number) {

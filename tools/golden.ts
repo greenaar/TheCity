@@ -36,7 +36,7 @@ for (let t = 0; t < total; t += step, n++) {
   clock += 1000;
   sim.advance(step, clock);
   if (n > 0 && n % godEvery === 0 && gi < gods.length) { sim.god(gods[gi++]!); }
-  for (const m of sim.outbox.splice(0)) emit(m);
+  for (const m of sim.outbox.splice(0)) emit(m.type === "init" ? sim.initMsg() : m); // sim.renew() only leaves a note
   if (n % 20 === 0) emit(sim.tickMsg());
   if (n % 400 === 0) for (const a of sim.living().slice(0, 6)) {
     emit({ detail: sim.detail(a.info.id) });

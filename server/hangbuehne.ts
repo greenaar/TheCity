@@ -18,7 +18,7 @@ export class Hangbuehne {
   constructor(private s: Sim) {}
   reseed() { this.r = new Rng(this.s.seed * 1097 + 239 + Math.floor(this.s.T)); }
   save(): HangSave { return { v: 1, shaped: this.shaped, day: this.day, kind: this.kind, cast: this.cast, n: this.n, guests: this.guests, echo: this.echo, echoes: this.echoes, boards: this.boards, best: this.best, over: this.over }; }
-  load(d?: HangSave) { this.shaped = d?.shaped ?? false; this.day = d?.day; this.kind = d?.kind ?? 0; this.cast = d?.cast ?? []; this.n = d?.n ?? 0; this.guests = d?.guests ?? 0; this.echo = d?.echo ?? false; this.echoes = d?.echoes ?? 0; this.boards = d?.boards ?? false; this.best = d?.best; this.over = d?.over ?? false; this.seats = undefined; this.reseed(); }
+  load(d?: HangSave) { this.shaped = d?.shaped ?? false; this.day = d?.day; this.kind = d?.kind ?? 0; this.cast = d?.cast ?? []; this.n = d?.n ?? 0; this.guests = d?.guests ?? 0; this.echo = d?.echo ?? false; this.echoes = d?.echoes ?? 0; this.boards = d?.boards ?? false; this.best = d?.best; this.over = d?.over ?? false; this.seats = this.taken = undefined; this.reseed(); }
   house() { return this.s.buildings.find((b) => b.kind === "hangbuehne" && b.construction === undefined); }
   mods(): Partial<Record<Lever, number>>[] { return this.house() && this.n ? [{ laune: 0.005, zuzug: 1.02 }] : []; }
   /** direction from the back of the stage to the audience: the side with the door */
@@ -32,9 +32,10 @@ export class Hangbuehne {
     const b = this.place(); if (!b) return []; const key = `${b.x},${b.y},${this.s.buildings.length}`; if (this.seats?.key === key) return this.seats.L; const s = this.s, [dx, dy] = this.front(), cx = b.x + (b.w - 1) / 2, cy = b.y + (b.h - 1) / 2, L: { x: number; y: number }[] = [];
     for (let k = 3; k <= 6; k++) for (let q = -k + 1; q <= k - 1; q++) { const x = Math.round(cx + dx * k + (dx ? 0 : q)), y = Math.round(cy + dy * k + (dy ? 0 : q)), i = y * s.map.width + x, t = s.map.terrain[i]; if ((t === "grass" || t === "meadow" || t === "forest" || t === "sand") && s.walkable(i) && !L.some((p) => p.x === x && p.y === y)) L.push({ x, y }); } this.seats = { key, L }; return L;
   }
-  private shape() { const s = this.s, b = this.house()!, m = s.map, W = m.width, E = m.elevation, [dx, dy] = this.front(), cx = b.x + (b.w - 1) / 2, cy = b.y + (b.h - 1) / 2, base = E[b.door.y * W + b.door.x] ?? 0.3, S = new Set<number>(); this.shaped = true; for (const p of this.rows()) { const k = Math.abs(dx ? p.x - cx : p.y - cy), i = p.y * W + p.x; E[i] = Math.round(Math.max(E[i]!, Math.min(1, base + (k - 2) * 0.03)) * 1000) / 1000; if (m.terrain[i] === "forest") m.terrain[i] = "grass"; S.add(i); } m.props = m.props.filter((p) => !S.has(Math.floor(p.y) * W + Math.floor(p.x))); s.indexWorld(); s.outbox.push(s.initMsg()); }
+  private shape() { const s = this.s, b = this.house()!, m = s.map, W = m.width, E = m.elevation, [dx, dy] = this.front(), cx = b.x + (b.w - 1) / 2, cy = b.y + (b.h - 1) / 2, base = E[b.door.y * W + b.door.x] ?? 0.3, S = new Set<number>(); this.shaped = true; for (const p of this.rows()) { const k = Math.abs(dx ? p.x - cx : p.y - cy), i = p.y * W + p.x; E[i] = Math.round(Math.max(E[i]!, Math.min(1, base + (k - 2) * 0.03)) * 1000) / 1000; if (m.terrain[i] === "forest") m.terrain[i] = "grass"; S.add(i); } m.props = m.props.filter((p) => !S.has(Math.floor(p.y) * W + Math.floor(p.x))); s.indexWorld(); s.renew(); }
   /** nobody builds where people sit */
-  kept(x: number, y: number) { return !!this.place() && this.rows().some((p) => p.x === x && p.y === y); }
+  kept(x: number, y: number) { const T = this.s.T, n = this.s.buildings.length; if (this.taken?.T !== T || this.taken.n !== n) this.taken = { T, n, at: new Set(this.rows().map((p) => p.y * 4096 + p.x)) }; return this.taken.at.has(y * 4096 + x); }
+  /** [Performance] asked for thousands of tiles in a row */ private taken?: { T: number; n: number; at: Set<number> };
   today() { return this.day === this.s.dayAbs(); }
   on() { const h = this.s.hour(); return this.today() && !this.over && h >= HANG.hour[0] && h < HANG.hour[1]; }
 

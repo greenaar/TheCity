@@ -145,7 +145,7 @@ export class Dorf {
     if (R.left.length) return;
     l.road = undefined; l.paved = true; this.feel(h, 0.3);
     const at = new Set(M.gravel); M.props = M.props.filter((p) => !at.has(Math.floor(p.y) * M.width + Math.floor(p.x)));
-    s.indexWorld(); s.outbox.push(s.initMsg());
+    s.indexWorld(); s.renew();
     s.addChron("festival", T.roadDone(h.name), this.adults(h).slice(0, 3).map((a) => a.info.id), 0);
   }
   /** the map got wider: tile numbers change (land.ts) */

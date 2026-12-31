@@ -548,6 +548,12 @@ The scenes are drawn by `client/three/garten3d.ts` and `werk3d.ts` (`arts`), the
 ## 72. Performance budget (`tools/budget-check.ts`)
 Limits for the cost of a village minute (relative to a yardstick measured on the same machine), the size of an update per person, the first message, the packed program and the textures. Raise a limit only together with a reason in the changelog.
 
+What keeps the cost down, and is easy to undo by accident:
+
+- `sim.renew()` lays out new fields and leaves a note that the map or the buildings have changed; `main.ts` builds the message once at the end of the step. Do not put `initMsg()` into the outbox yourself: it costs about 15 ms.
+- Whatever is asked for every person or every tile at midnight is counted once and kept for that moment (`life.brood`, `life.hazardMult`, `land.inUse`, `hangbuehne.kept`, `forst.reach`).
+- `client/three/weld.ts` joins the parts of a figure; it gives the same result as `mergeVertices` in three.js, about eleven times as fast.
+
 ## 73. Newer laws (`server/gesetze.ts`)
 90 entries appended to `TREE` with `extra: true`. `when` names a condition from `WHEN` (what the village must have), `soft` makes the hardships of a gate rarer (`entw.soften`, used in `reife.level`), `entw.law(id)` asks whether a law is in effect. `entw.baseLaws()` counts only the older laws, for gates and eras. `knowledge.ts` raises the chance to notice and to try out by the share of newer laws, and gives them room of their own in people's heads. List: `docs/laws.md`.
 
@@ -964,10 +970,11 @@ Project `dampfersteg`, 180 people, 1400 coins, after the engine house, by the ri
 The five buildings are in `client/three/models/dampfer.ts`; embers, loaves, raft, rods, scale, hands, figures, vine, flower, goat, newspaper, ship, pier and sandbank in `client/three/dampfer3d.ts`, drawn by `werk3d.ts` (`fourteenth`, `sail`).
 
 ## 159. How the program for the browser is split (`server/buendel.ts`, `client/spaeter.ts`)
-`bundle()` builds an entry and several parts. The page `client/index3d.html` lists the parts that the first picture needs (`@PARTS`) and loads them side by side with one progress bar. Two parts follow by themselves afterwards: the scenes of the expansions (`client/three/szenen.ts`, class `Scenes`) while the ground is being built, and the Land tab (`client/land.ts`) when it is opened, or when the browser has nothing else to do.
+`bundle()` builds an entry and several parts. The page `client/index3d.html` lists the parts that the first picture needs (`@PARTS`) and loads them side by side with one progress bar. Three parts follow by themselves: the models of later buildings (`client/three/models/entw.ts`, see below), the scenes of the expansions (`client/three/szenen.ts`, class `Scenes`) while the ground is being built, and the Land tab (`client/land.ts`) when it is opened, or when the browser has nothing else to do.
 
 - The name of a part contains a hash of its contents, so it can be cached for ever. After a deploy the old names are gone: `spaeter.ts` tries again after 1.5 and 5 seconds and then reloads the page once (`sessionStorage`, key `thecity.parts`). If it still fails, the village works without its fairs and ferris wheels.
-- Never import `szenen.ts`, `land.ts` or anything that only they need from the start program; otherwise it moves back into the first download. `tools/budget-check.ts` measures this: at most 530 KB packed for the first picture, 130 KB later, and the late parts may not be fetched at the start.
+- Never import `szenen.ts`, `land.ts` or anything that only they need from the start program; otherwise it moves back into the first download. `tools/budget-check.ts` measures this: at most 460 KB packed for the first picture, 240 KB later, and the late parts may not be fetched at the start. The same goes for `models/entw.ts`: ask `isEntwKind()` in `client/three/models/arten.ts`, which holds only the list of kinds.
+- The server looks at the village: if it has such a building, the page lists the models too (`models` in `buendel.ts`) and the first picture waits for them. Otherwise they follow later, and `scene.ts` (`modelsHere`) then builds the houses that had been waiting. A new kind of building in `entw.ts` must be added to `arten.ts`.
 
 ## 160. Scarecrow contest (`server/vogelscheuche.ts`, class `Vogelscheuchen`, `sim.scheuchen`)
 ![Scarecrows on the fields](images/scarecrows.jpg)
@@ -1164,3 +1171,12 @@ Check: `tools/nature-check.ts`.
 ![The tea house](images/tea-house.jpg)
 
 Check: `tools/country-check.ts`.
+
+## 179. Building book (`server/hausbuch.ts`, class `Hausbuch`, `sim.hausbuch`)
+What the panel of a shared building shows (`client/hausbuch.ts`, `GET /building?id=…`, type `BuildingStory`). The book only watches: it draws no random numbers and changes nothing in the village.
+
+- **Use:** `visit()` is called by `sim.arrive`; `step()` looks every ten minutes who is there. Work out of doors counts for the workplace, and whoever stands right beside a well or a stall counts for it. Kept per building: people and minutes of the last 14 days, the busiest hour, the record, the regulars. Removed buildings leave the book.
+- **Age:** `opened()` looks up older buildings (`entw.builtDay`, first goods); later ones are seen when they open. If nothing is known, the panel says so.
+- **Goods and achievements** are read when somebody asks. A new kind of building needs a line in `COUNT` (module, field, label) or `MAKES` (good, sources in `economy.ts`), and its label in `server/text/hausbuch.ts`. Facts for one kind only are in `own()`.
+
+Check: `tools/building-book-check.ts`, in all languages.

@@ -50,10 +50,10 @@ export class Straeucher {
       const by = B.length && r.chance(0.6) ? r.pick(B) : s.tiles.forest.length ? r.pick(s.tiles.forest) : undefined; if (!by) break; const x = Math.floor(by.x) + r.int(-4, 4), y = Math.floor(by.y) + r.int(-4, 4); if (!this.free(x, y, taken)) continue;
       taken.add(y * W + x); m.props.push({ kind: "bush", x: Math.round((x + r.range(0.25, 0.75)) * 1000) / 1000, y: Math.round((y + r.range(0.25, 0.75)) * 1000) / 1000, v: Math.round(r.next() * 1000) / 1000 }); n++;
     }
-    if (n) { m.props.sort((a, b) => a.y - b.y); s.outbox.push(s.initMsg()); }
+    if (n) { m.props.sort((a, b) => a.y - b.y); s.renew(); }
   }
   /** old bushes die, but never so many that a landscape is bare in spring */
-  private wither() { const s = this.s, m = s.map, B = m.props.filter((p) => p.kind === "bush"); if (B.length < 60) return; const gone = new Set(this.r.shuffle(B).slice(0, Math.min(STRAUCH.die, Math.floor(B.length / 40)))); m.props = m.props.filter((p) => !gone.has(p)); s.outbox.push(s.initMsg()); }
+  private wither() { const s = this.s, m = s.map, B = m.props.filter((p) => p.kind === "bush"); if (B.length < 60) return; const gone = new Set(this.r.shuffle(B).slice(0, Math.min(STRAUCH.die, Math.floor(B.length / 40)))); m.props = m.props.filter((p) => !gone.has(p)); s.renew(); }
   /** everything that can be picked today */
   ripe() {
     const s = this.s, d = s.dayAbs(), doy = this.doy(), m = s.map; if (this.cache?.day === d) return this.cache.L; const again = s.entw.law("rueckschnitt"), eaten = this.eaten(), L: { p: Prop; k: BushKind; i: number }[] = [];

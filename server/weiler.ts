@@ -133,7 +133,7 @@ export class Weiler {
     for (const [g, n] of Object.entries(w.mat)) s.economy.take(g, n);
     h.bau = { what: k, id: b.id, done: 0, step: 0 };
     s.addChron("event", T.start[k](h.name), who.slice(0, 4).map((a) => a.info.id), 0);
-    s.outbox.push(s.initMsg()); // clients rebuild the world (site + track)
+    s.renew(); // clients rebuild the world (site + track)
   }
   private place(h: Hamlet, k: Good3): Building | undefined {
     const s = this.s, w = WORKS[k], hs = this.houses(h);

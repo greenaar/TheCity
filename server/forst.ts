@@ -56,6 +56,8 @@ export class Forst {
 
   reseed(at = 0) { this.rng = new Rng(this.s.seed * 53 + 11 + Math.floor(at)); }
   private get hut() { return this.s.buildings.find((b) => b.kind === "woodcutter")?.door; }
+  /** near() for many places in a row: the hut is looked up once */
+  reach() { const h = this.hut; return h && ((x: number, y: number) => Math.abs(x - h.x) <= TUNE.radius && Math.abs(y - h.y) <= TUNE.radius); }
   near(p: { x: number; y: number }) { const h = this.hut; return !!h && Math.abs(p.x - h.x) <= TUNE.radius && Math.abs(p.y - h.y) <= TUNE.radius; }
   private inForest(p: Prop) { return this.s.map.terrain[Math.floor(p.y) * this.s.map.width + Math.floor(p.x)] === "forest"; }
   private woods() { return this.s.map.props.filter((p) => (isTree(p) || p.kind === "stump") && this.near(p) && this.inForest(p)); }
@@ -160,7 +162,7 @@ export class Forst {
     const st = this.stand();
     if (!this.low && st < 0.65) { this.low = true; s.story("wald_duenn", 90, "event", T.thin, [], 2); }
     else if (this.low && st > 0.85) { this.low = false; s.story("wald_jung", 90, "event", T.recovered, [], 2); }
-    if (this.changes >= PUSH_CHANGES && Date.now() - this.lastPush >= PUSH_MS) { this.changes = 0; this.lastPush = Date.now(); s.outbox.push(s.initMsg()); }
+    if (this.changes >= PUSH_CHANGES && Date.now() - this.lastPush >= PUSH_MS) { this.changes = 0; this.lastPush = Date.now(); s.renew(); }
   }
 
   /** the forest left to itself: gaps close, and at its edge it slowly takes back the open land that nobody uses */
@@ -176,9 +178,9 @@ export class Forst {
     if (M.play) mark(M.play.x, M.play.y);
     for (const p of s.land.places) if (p.kind === "fertile") for (const i of p.tiles ?? []) used[i] = 1; // kept for fields
     const add = (i: number, wild: boolean) => { const p: Prop = { kind: "tree_oak", x: i % W + r.range(0.2, 0.8), y: Math.floor(i / W) + r.range(0.25, 0.9), v: r.next() }; if (wild) p.wild = true; M.props.push(p); this.sapling(p); };
-    const thin = clamp(this.stand(), 0, 1), room = forest < land * this.base * TUNE.most, won: number[] = []; let n = 0;
+    const thin = clamp(this.stand(), 0, 1), near = this.reach(), room = forest < land * this.base * TUNE.most, won: number[] = []; let n = 0;
     for (let i = 0; i < T.length; i++) {
-      const x = i % W, y = (i / W) | 0, cut = this.near({ x, y }) ? TUNE.cutShare + (1 - TUNE.cutShare) * thin : 1;
+      const x = i % W, y = (i / W) | 0, cut = near?.(x, y) ? TUNE.cutShare + (1 - TUNE.cutShare) * thin : 1;
       if (T[i] === "forest") { if (!taken.has(i) && !s.blocked[i] && s.pfade.level(i) < 2 && r.chance(TUNE.fill * care * cut)) { add(i, false); n++; } continue; }
       if (!room || (T[i] !== "grass" && T[i] !== "meadow") || used[i] || taken.has(i) || s.blocked[i] || s.pfade.level(i) || s.freizeit.onPlay(x, y)) continue;
       const k = (x > 0 && T[i - 1] === "forest" ? 1 : 0) + (x < W - 1 && T[i + 1] === "forest" ? 1 : 0) + (y > 0 && T[i - W] === "forest" ? 1 : 0) + (y < H - 1 && T[i + W] === "forest" ? 1 : 0);

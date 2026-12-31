@@ -3,6 +3,20 @@
 What changed in this fork of TheCity, newest first. It builds on [Anselm68/TheCity](https://github.com/Anselm68/TheCity) (the original) and [Marx2/TheCity](https://github.com/Marx2/TheCity). Details of the mechanics are in
 [docs/](docs/).
 
+## 2026-12-31 – shared buildings tell their story
+
+### Added
+- **Shared buildings tell their story:** click on the church, a well, a farm, the inn, the school, the mine or any other building that is not a home. The panel now shows how old it is and who works there, how many people come in a day, the busiest hour, the most people at once and the regulars, what is in stock and what has been made so far, what has been achieved there (matches won, lives saved, letters sent and so on) and what the chronicle says about it.
+- Visits, weddings and funerals are counted from this version on; the panel says since when. Everything the village had already counted, such as harvests, goods made and hotel guests, is there at once.
+
+## 2026-12-31 – smaller first download and shorter midnight pauses
+
+### Changed
+- **A smaller first download:** 444 KB packed instead of 523. The models of buildings that only a grown town has now come in a part of their own. A new village starts without waiting for them; a grown town fetches them straight away with everything else.
+- **The first picture comes sooner:** 14.6 instead of 16.1 seconds for a town of 199 people on a test computer without a graphics card. The figures of the villagers are put together about five times as fast and look exactly the same.
+- **Shorter pauses at midnight:** the daily accounts of a town of 199 people take 37 ms instead of 64, and the longest pause 0.2 seconds instead of 0.34. A whole village day costs about 7 % less. The rules are unchanged.
+- The performance budget has new limits: 460 KB for the first picture (was 530), because the program became smaller, and 240 KB for the parts that follow (was 150), because the models moved there.
+
 ## 2026-12-31 – maps, nature reserve, tea house and regional express
 
 ### Added

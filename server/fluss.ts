@@ -181,7 +181,7 @@ export class Fluss {
     const site = best && { y: best.y, x0: best.x0, x1: best.x1 }; this.siteCache = { day: d, at: L?.id, site }; return site;
   }
   private siteCache?: { day: number; at?: string; site?: { y: number; x0: number; x1: number } };
-  openFerry() { const f = this.ferrySite(); if (!f) return; this.s.map.ferry = f; this.s.outbox.push(this.s.initMsg()); }
+  openFerry() { const f = this.ferrySite(); if (!f) return; this.s.map.ferry = f; this.s.renew(); }
   /** tile number: is this water the way of the ferry? */
   onFerry(i: number): boolean { const f = this.s.map.ferry, W = this.s.map.width; return !!f && (i / W | 0) === f.y && i % W >= f.x0 && i % W <= f.x1; }
   /** the tile on the bank in front of the raft: -1 = west, 1 = east */

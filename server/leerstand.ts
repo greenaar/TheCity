@@ -59,7 +59,7 @@ export class Leerstand {
     }
     for (const id of Object.keys(this.since)) if (!s.bById.has(id)) delete this.since[id];
     this.grownUp();
-    if (this.redraw) s.outbox.push(s.initMsg()); // grass over (or away from) the flower beds
+    if (this.redraw) s.renew(); // grass over (or away from) the flower beds
   }
   private leave(b: Building) {
     const s = this.s; b.abandoned = s.dayAbs();

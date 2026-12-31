@@ -94,7 +94,7 @@ export class Freizeit {
       if (all(x, y, (a, b) => free(a, b) && !taken.has(b * M.width + a) && !s.zaun?.yard(b * M.width + a))) { best = { x, y }; bd = d; }
     }
     if (best) M.props = M.props.filter((p) => Math.abs(Math.floor(p.x) - best!.x) > PLAY.w || Math.abs(Math.floor(p.y) - best!.y) > PLAY.h);
-    if (best || M.play) { M.play = best; if (s.T > 0) s.outbox.push(s.initMsg()); }
+    if (best || M.play) { M.play = best; if (s.T > 0) s.renew(); }
     return best;
   }
   /** the same for a tile number: new lanes go around it */

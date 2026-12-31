@@ -4,6 +4,7 @@ import { ACTIVITY, CARRY, EMOTION, GOD, KIND_COLOR, KIND_LABEL, SEASON, job } fr
 import { EMO_COLOR, emoIcon } from "./three/overlay.ts";
 import { S } from "./state.ts";
 import { showInside } from "./innen.ts"; // [Inside]
+import { showStory } from "./hausbuch.ts"; // [Building book]
 import { GOD_DRAMA, drawDorfordnung, rufHtml } from "./drama.ts"; // [Drama]
 import { drawPlaceMarks, drawVillages, drawTowns } from "./landmarken.ts"; // [Land]
 import { land } from "./spaeter.ts"; // [Smaller download]
@@ -584,7 +585,7 @@ export function closeBuilding() {
   if (!selBuilding) return;
   selBuilding = null;
   $("bpanel").classList.remove("open");
-  onBuildingChange(null); showInside(null);
+  onBuildingChange(null); showInside(null); showStory(null);
 }
 
 function miniNeeds(st: AgentState) {
@@ -625,6 +626,7 @@ export function updateBuildingPanel(force = false) {
     if (a.info.homeId === id) residents.push(aid);
   }
   { const hh = document.getElementById("bHouse"); if (hh) hh.innerHTML = houseHtml(b); } // [Houses]
+  showStory(b.id); // [Building book]
   updateSitePanel(b); // [Transport] ore mine / charcoal kiln / smelting furnace
   updateWohnenPanel(b, residents.length); // [Housing] tier, places, supply, building site
   updateWesenPanel(b, S.stats?.wesen); // [Being] altar: tier, power, wishes, miracles, oracle words
@@ -632,7 +634,7 @@ export function updateBuildingPanel(force = false) {
   updateGeldPanel(b, S.stats?.geld); // [Money] household goods / condition of a council work
   $("bIcon").innerHTML = ico(b.kind, "", 30); $("bIcon").title = KIND[b.kind]; // [UI] line icon instead of emoji
   $("bName").textContent = b.name;
-  $("bSub").textContent = T.bSub(KIND[b.kind], residents.length, inside.length);
+  $("bSub").textContent = b.kind === "house" || residents.length ? T.bSub(KIND[b.kind], residents.length, inside.length) : KIND[b.kind];
   // summary
   if (inside.length) {
     let m = 0; const cnt = new Map<Emotion, number>();

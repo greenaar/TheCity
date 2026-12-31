@@ -525,7 +525,7 @@ export class Wohnen {
     this.sites.push(site);
     this.c(`start.neubau${ziel}`);
     b.wohnen = this.siteView(site);
-    s.outbox.push(s.initMsg()); // clients rebuild the world once (new plot + road)
+    s.renew(); // clients rebuild the world once (new plot + road)
     s.story(`baustelle:${u.head.info.id}`, 20, "event", T.startStory(this.names(u), u.members.length > 1, ziel), [u.head.info.id], 0);
     for (const m of u.members) s.remember(m, T.startMem(ziel));
     if (ham && far) { this.c("weiler"); s.story(`weiler:${ham.name}`, 120, "event", T.hamletStory(this.names(u), ham.name), [u.head.info.id], 0); }
@@ -784,7 +784,7 @@ export class Wohnen {
         // given up
         this.c("abandoned");
         this.sites.splice(this.sites.indexOf(site), 1);
-        if (b.kind === "baustelle") { s.buildings.splice(s.buildings.indexOf(b), 1); s.indexWorld(); s.outbox.push(s.initMsg()); }
+        if (b.kind === "baustelle") { s.buildings.splice(s.buildings.indexOf(b), 1); s.indexWorld(); s.renew(); }
         else { b.construction = undefined; b.wohnen = undefined; this.send(b); }
         s.story(`aufgegeben:${site.id}`, 60, "misc", T.abandoned(site.name), owner ? [owner.info.id] : [], 0);
         return;

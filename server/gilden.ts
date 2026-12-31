@@ -1032,7 +1032,7 @@ export class Gilden {
     if (!door) { this.c("turm_platzfehler"); return false; }
     const b: Building = { id: KOLLEG_ID, kind: "kollegium", name: DEF.kollegium.name, x: best.x, y: best.y, w: 2, h: 2, door, construction: 0 };
     tr.addBuilding(b); tr.carveTrack(b); s.indexWorld(); tr.revealSites([b]);
-    s.outbox.push(s.initMsg());
+    s.renew();
     this.c("turm_platziert");
     return true;
   }

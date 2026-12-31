@@ -61,6 +61,7 @@ Was auf dem Bildschirm zu sehen ist, wie man sich darin bewegt und wo man was fi
 
 - **Suche** (`/` oder `Strg+F`) nach lebenden, verstorbenen und fortgezogenen Bewohnern.
 - **Gott-Modus** (mit Passwort): Ereignisse auslösen, Tempo ändern.
+- Ein Klick auf ein gemeinsames Gebäude (Kirche, Brunnen, Hof, Wirtshaus, Schule, Mine …) zeigt, wie alt es ist, wie viel dort los ist, welche Waren es gibt und was dort erreicht wurde.
 - Ein Klick auf eine Baustelle zeigt, wie weit sie ist, welches Material fehlt, wie viele Tage es noch dauert und wer dort gearbeitet hat.
 - **Zeitraffer** der Karte, ein Bild pro Jahreszeit, und der **Klang** des Dorfes (anfangs aus).
 - Ein Klick auf ein Haus hebt das Dach ab; der Knopf im Fenster setzt es wieder auf.

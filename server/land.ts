@@ -420,12 +420,14 @@ export class Land {
     if (this.useCache?.day === d) return this.useCache.use;
     const s = this.s, W = this.W, H = s.map.height, T = s.map.terrain, R = this.reach();
     const places = this.places.filter((p) => p.found !== undefined && !p.hazard);
+    const works = new Uint8Array(W * H); for (const p of places) for (let y = Math.max(0, Math.ceil(p.y - p.r)); y <= Math.min(H - 1, p.y + p.r); y++) for (let x = Math.max(0, Math.ceil(p.x - p.r)); x <= Math.min(W - 1, p.x + p.r); x++) works[y * W + x] = 1; // [Performance] marked once, not asked for every tile
+    const near = s.forst?.reach();
     let n = 0, u = 0;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const i = y * W + x, t = T[i];
       if (t === "water" || t === "rock") continue;
       n++;
-      if (t === "road" || t === "plaza" || R[i]! <= GROW.around || (t === "forest" && s.forst?.near({ x, y })) || places.some((p) => Math.abs(p.x - x) <= p.r && Math.abs(p.y - y) <= p.r)) u++;
+      if (t === "road" || t === "plaza" || R[i]! <= GROW.around || works[i] || (t === "forest" && near && near(x, y))) u++;
     }
     this.useCache = { day: d, use: n ? u / n : 0 };
     return this.useCache.use;
@@ -453,7 +455,7 @@ export class Land {
     const other = [...new Set(fresh.map((p) => landOfTile(m, p.y * W + p.x)))].filter((l) => l !== (m.land ?? "valley") && !L.lands.includes(l)); L.lands.push(...other);
     s.addChron("discovery", (why === "tamed" ? T.grownTamed : T.grown)(L.grown), [], 0);
     for (const l of other) s.addChron("discovery", T.newLand[l], [], 0);
-    s.outbox.push(s.initMsg()); // clients rebuild the world
+    s.renew(); // clients rebuild the world
     return true;
   }
   /** [Landscapes] which other landscapes the village has seen */ lands: Landscape[] = [];
@@ -933,7 +935,7 @@ export class Land {
       for (const a of s.living().filter((x) => x.info.job === "farmer" || x.info.job === "woodcutter")) s.setEmotion(a, "joy", 0.4);
     } else s.story(`rodung:${p.id}`, 6, "misc", T.clearingProgress(p.at, c.done, c.tiles.length), []);
     // clients rebuild the world (new fields + cart track)
-    s.outbox.push(s.initMsg());
+    s.renew();
   }
 
   private startClearing(p: Place) {

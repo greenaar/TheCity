@@ -98,7 +98,7 @@ export class Transport {
     for (const b of added) this.carveTrack(b);
     s.indexWorld();
     this.revealSites(added);
-    s.outbox.push(s.initMsg()); // clients rebuild the world (new buildings + tracks)
+    s.renew(); // clients rebuild the world (new buildings + tracks)
   }
 
   private addBuilding(b: Building) {

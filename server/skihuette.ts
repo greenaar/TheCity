@@ -36,7 +36,7 @@ export class Skihuette {
   private line(top: P): P[] { const b = this.house()!, n = Math.max(1, Math.floor(Math.hypot(top[0] - b.door.x, top[1] - b.door.y))), L: P[] = []; for (let i = 0; i < n - 1; i++) L.push([Math.round(top[0] + (b.door.x - top[0]) * i / n), Math.round(top[1] + (b.door.y - top[1]) * i / n)]); return L; }
   /** nobody builds on the slope */
   kept(x: number, y: number) { const p = this.top, q = this.foot; if (!p || !q) return false; const dx = q[0] - p[0], dy = q[1] - p[1], k = clamp(((x - p[0]) * dx + (y - p[1]) * dy) / Math.max(1, dx * dx + dy * dy)); return Math.hypot(x - p[0] - dx * k, y - p[1] - dy * k) < 1.6; }
-  private clear() { const s = this.s, m = s.map; for (let y = 0; y < m.height; y++) for (let x = 0; x < m.width; x++) { const i = y * m.width + x; if (m.terrain[i] === "forest" && this.kept(x, y)) m.terrain[i] = "grass"; } m.props = m.props.filter((p) => !this.kept(p.x, p.y)); s.indexWorld(); s.outbox.push(s.initMsg()); }
+  private clear() { const s = this.s, m = s.map; for (let y = 0; y < m.height; y++) for (let x = 0; x < m.width; x++) { const i = y * m.width + x; if (m.terrain[i] === "forest" && this.kept(x, y)) m.terrain[i] = "grass"; } m.props = m.props.filter((p) => !this.kept(p.x, p.y)); s.indexWorld(); s.renew(); }
 
   daily() {
     this.register(); const s = this.s, r = this.r, d = s.dayAbs(), doy = d % 360, y = Math.floor(d / 360); const b = this.house(); this.foot = b ? [b.door.x, b.door.y] : undefined; if (!b) return; if (!this.top) { this.top = this.summit(); if (this.top) this.clear(); } let a = alive(s, this.who); if (a && s.age(a) > 72) a = undefined; if (this.hay && !this.today()) this.hay = undefined;

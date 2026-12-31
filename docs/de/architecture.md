@@ -37,6 +37,7 @@ server/            Simulation und Server (Bun, TypeScript)
   reife.ts         die Schwellen: welche Härte ein Dorf schon verkraftet
   ausdehnung.ts, straucher.ts   alles zieht mit, wenn die Karte nach Norden und Westen wächst; Sträucher
   wueste.ts, rast.ts      Oase, versunkene Stadt, Sandstürme; Karawanserei, Kamele, Fernhandel
+  hausbuch.ts             Gebäudebuch: Alter, Nutzung, Waren und Erreichtes der gemeinsamen Gebäude
   natur.ts, verbund.ts    Kartenzeichner, Naturschutzgebiet, botanischer Garten; Teehaus, Staffellauf, Regionalexpress
   kueste.ts, gebirge.ts   Ebbe und Flut, Perlen, Wale; Adler, Eishöhle, Aquädukt, Steinschlag
   weite.ts, tiefwald.ts   Windmühle, Wildpferde, Schäferwagen, Grasbrände; Körbe, Sirup, Trüffeln
