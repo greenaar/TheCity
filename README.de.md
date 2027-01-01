@@ -14,7 +14,7 @@
 
 - **Eine Welt mit Folgen.** Korn wird angebaut, gemahlen und gebacken. Häuser verfallen, Winter sind lang, Schulden werden fällig.
 - **Leute mit eigenem Kopf.** Temperament, Gewissen, Erinnerungen, Freundschaften und Fehden bestimmen, was jemand als Nächstes tut.
-- **Ein Dorf, das erwachsen wird.** Aus 50 Siedlern kann eine Stadt mit Eisenbahn, Theater und Rohrpost werden. 163 [Erweiterungen](docs/de/features.md) beginnen von selbst, wenn es so weit ist.
+- **Ein Dorf, das erwachsen wird.** Aus 50 Siedlern kann eine Stadt mit Eisenbahn, Theater und Rohrpost werden. 169 [Erweiterungen](docs/de/features.md) beginnen von selbst, wenn es so weit ist.
 - **Härten, die warten.** Gefährliches geschieht erst, wenn das Dorf es [verkraftet](docs/de/gates.md).
 - **KI, wenn man will.** Lokale Sprachmodelle können Gespräche und Zeitung schreiben. Ohne sie läuft das Dorf nach Regeln und hat trotzdem viel zu sagen.
 - **Drei Sprachen:** Englisch, Deutsch und Polnisch.
