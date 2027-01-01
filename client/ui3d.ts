@@ -49,14 +49,8 @@ let send: (m: ClientMsg) => void = () => {};
 export function setSender(fn: (m: ClientMsg) => void) { send = fn; }
 // [Password hardening] server verdict on the god-mode password
 let pendingGodOpen = false;
-/** [Password hardening] change the village speed: needs the god password (asked once, checked by the server) */
-export function sendSpeed(speed: number) {
-  let pw = localStorage.getItem("thecity.godpw");
-  if (!pw) { pw = prompt(T.speedPrompt); if (!pw) return; localStorage.setItem("thecity.godpw", pw); }
-  send({ type: "setSpeed", speed, pw });
-}
-export function onGodAuth(ok: boolean, ctx?: "speed") {
-  if (!ok && ctx === "speed") { localStorage.removeItem("thecity.godpw"); alert(T.speedWrong); return; }
+export function sendSpeed(speed: number) { send({ type: "setSpeed", speed }); }
+export function onGodAuth(ok: boolean) {
   const gp = $("godPanel");
   if (ok) { if (pendingGodOpen) { gp.classList.add("open"); $("godBtn").classList.add("on"); } }
   else {

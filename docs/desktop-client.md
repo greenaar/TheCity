@@ -27,7 +27,7 @@ The client remembers the server, the size and the window, maximised or not.
 
 ## Good to know
 
-- **Password for god mode and speed:** the client asks for it in a small window, like the browser does.
+- **Password for god mode:** the client asks for it in a small window, like the browser does.
 - **Server with a login:** if a proxy in front of the game asks for a name and password, the client asks you for them, once after every start.
 - **Server not running:** the client keeps trying by itself and enters the village as soon as somebody answers.
 - **Certificate you made yourself:** your computer has to trust it first, otherwise the client says that nobody vouches for it.

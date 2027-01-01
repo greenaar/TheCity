@@ -28,7 +28,7 @@ Optionen beim Start, Umgebungsvariablen und Dateien, die der Server liest. Was j
 | `LLM_REASONING_EFFORT` | – | geht als `reasoning_effort` an die Modellserver (für Modelle, die zu lange nachdenken) |
 | `THECITY_NO_RESPAWN=1` | aus | Laden und „Neues Dorf“ starten den Server neu: Damit beendet er sich nur, und systemd oder `tools/run-server.sh` startet ihn wieder. In Containern ist das von selbst so |
 | `THECITY_ROOT` | Ort des Skripts | Wurzel des Repositorys für die Shell- und Python-Helfer in `ai/` und `tools/` |
-| `data/god-password.txt` | fehlt = gesperrt | Passwort für Gott-Modus und Tempowechsel |
+| `data/god-password.txt` | fehlt = gesperrt | Passwort für den Gott-Modus |
 | `data/discord.json` | – | `{"channel": "…", "mention": "…"}` für die Discord-Skripte |
 
 ## Spielgleichgewicht

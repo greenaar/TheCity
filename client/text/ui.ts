@@ -5,8 +5,6 @@ import type { BuildingKind } from "../../shared/protocol.ts";
 
 const en = {
   // ---- passwords / alerts
-  speedPrompt: "Change speed: password",
-  speedWrong: "Wrong password – the speed stays unchanged.",
   godWrong: "Wrong password – God mode stays locked.",
   godInvalid: "God mode: password invalid, please enter it again.",
   godPrompt: "God mode: password",
@@ -131,8 +129,6 @@ const en = {
 };
 
 const de: typeof en = {
-  speedPrompt: "Tempo ändern: Passwort",
-  speedWrong: "Falsches Passwort – das Tempo bleibt unverändert.",
   godWrong: "Falsches Passwort – der Gott-Modus bleibt verschlossen.",
   godInvalid: "Gott-Modus: Passwort ungültig, bitte neu eingeben.",
   godPrompt: "Gott-Modus: Passwort",
@@ -248,8 +244,6 @@ const de: typeof en = {
 };
 
 const pl: typeof en = {
-  speedPrompt: "Zmień tempo: hasło",
-  speedWrong: "Błędne hasło – tempo pozostaje bez zmian.",
   godWrong: "Błędne hasło – tryb Boga pozostaje zamknięty.",
   godInvalid: "Tryb Boga: hasło nieprawidłowe, wpisz je ponownie.",
   godPrompt: "Tryb Boga: hasło",

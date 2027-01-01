@@ -101,6 +101,9 @@ const START: Record<Good, number> = {
   holzkohle: 6, erz: 0, eisen: 3, werkzeug: 4, naegel: 300, spiesse: 3, leder: 0, obst: 0, mus: 0, keramik: 0, honig: 0, bier: 0,
 };
 
+/** [Work] day of the year by which the grain is in, rations per head and day, days of reserve beyond that; grain on one cart, coins per grain */
+const HARVEST_IN = 130, EAT = 1.6, SAFE_DAYS = 45, CART = 120, GRAIN_PRICE = 0.1;
+
 export class Economy {
   g: Record<Good, number> = { ...START };
   plots: Plot[] = [];
@@ -685,9 +688,26 @@ export class Economy {
   private tuchTarget() { return 10 + this.pop() * 0.25 + (this.want.tuch ?? 0); }
   private target(g: Good) { return g === "ziegel" ? 80 + (this.want.ziegel ?? 0) : g === "kalk" ? 30 + (this.want.kalk ?? 0) : 20 + (this.want.glas ?? 0); }
 
+  // ------------------------------------------------------------ until the next harvest
+  /** days until the next grain is in */
+  toHarvest() { const doy = this.doy(); return doy < HARVEST_IN ? HARVEST_IN - doy : DAYS_PER_YEAR - doy + HARVEST_IN; }
+  /** [Work] rations that are left over when everybody has eaten until the next harvest is in: the village grows meanwhile, and a reserve stays. Negative: it may get tight */
+  spareFood() {
+    const P = Math.max(1, this.pop()), days = this.toHarvest();
+    return this.s.food - this.seedNeed() * 0.75 - P * EAT * (1 + days / DAYS_PER_YEAR * 0.3) * (days + SAFE_DAYS);
+  }
+  /** more farmers than the fields need, and nobody goes hungry: some may learn a trade that is short of people */
+  private spareFarmers() { const { want, have } = this.demandTable(), w = want.farmer ?? 0; return (have.farmer ?? 0) - w - Math.max(1, Math.floor(w * 0.2)); }
+  /** grain nobody will need goes to the neighbours by the cart; only when the harvest is in */
+  private sellGrain() {
+    const s = this.s, d = this.day(), n = Math.floor(Math.min(CART * Math.ceil(this.pop() / 40), this.spareFood() / 0.75 * 0.5, this.g.korn)); if (d % 10 !== 5 || this.doy() < HARVEST_IN || n < CART / 2) return;
+    const who = s.living().filter((a) => a.info.job === "merchant")[0], coins = n * GRAIN_PRICE; if (!who) return;
+    this.change("korn", -n); s.treasury += coins; this.cnt("sold:korn", n); s.story("kornverkauf", 60, "misc", T.grainSold(who.info.name, n, Math.round(coins)), [who.info.id], 0);
+  }
+
   // ------------------------------------------------------------ labour market
   /** desired number of workers per market job */
-  private demandTable() {
+  demandTable() {
     const d = this.day();
     if (this.wantCache && this.wantCache.day === d) return this.wantCache;
     this.ensurePlots();
@@ -704,7 +724,7 @@ export class Economy {
       baker: P < 20 ? 0 : Math.max(1, Math.ceil(P / 70)),
       smith: Math.max(1, Math.ceil(toolUsers / 32) + ((this.want.naegel ?? 0) > this.g.naegel ? 1 : 0)),
       woodcutter: 1 + Math.ceil(P / 70) + (this.g.holz < this.holzTarget() * 0.5 || this.g.stein < this.steinTarget() * 0.3 ? 1 : 0),
-      carpenter: P < 30 ? 0 : 1 + Math.floor(P / 110) + (this.g.bretter < this.bretterTarget() * 0.4 && P >= 60 ? 1 : 0),
+      carpenter: P < 30 ? 0 : 1 + Math.floor(P / 110) + (this.g.bretter < this.bretterTarget() * 0.6 && P >= 60 ? 1 : 0),
       hunter: Math.max(1, Math.round(P / (hungry ? 30 : 45))),
       healer: Math.max(1, Math.round(P / 40) + s.krank.healersWanted()), // [Illness]
       shepherd: have.shepherd ? s.herde.shepherdsWanted() : 0, // [Herds] the first one is found by herde.ts
@@ -741,7 +761,8 @@ export class Economy {
   /** a job for a newcomer / a young adult without trade: the biggest shortage, else the wish, else farmer */
   pickJob(a: Agent | undefined, wish?: Job): Job {
     const { want, have } = this.demandTable();
-    if (wish && MARKET.includes(wish) && (this.jobDemand(wish) ?? 0) > -1) return wish;
+    const enough = wish === "farmer" && this.spareFarmers() > 0; // [Work] the fields have people enough: a trade that is short comes first
+    if (wish && !enough && MARKET.includes(wish) && (this.jobDemand(wish) ?? 0) > -1) return wish;
     if (wish && !MARKET.includes(wish) && wish !== "child") return wish;
     const gaps = MARKET.filter((j) => j !== "farmer" && (want[j] ?? 0) - (have[j] ?? 0) >= 1).map((j) => ({ j, v: ((want[j] ?? 0) - (have[j] ?? 0)) / Math.max(1, want[j] ?? 1) + ((a && TALENT[j]?.(a)) ?? 0.2) * 0.3 }));
     if (gaps.length && this.r.chance(0.75)) return gaps.sort((p, q) => q.v - p.v)[0]!.j;
@@ -753,6 +774,7 @@ export class Economy {
     const { want, have } = this.demandTable();
     const surplus: { j: Job; n: number }[] = MARKET.filter((j) => j !== "farmer").map((j) => ({ j, n: (have[j] ?? 0) - (want[j] ?? 0) - Math.max(1, Math.floor((want[j] ?? 0) * 0.2)) })).filter((o) => o.n > 0).sort((p, q) => q.n - p.n);
     const short = MARKET.map((j) => ({ j, n: (want[j] ?? 0) - (have[j] ?? 0) })).filter((o) => o.n >= 1).sort((p, q) => q.n / Math.max(1, want[q.j] ?? 1) - p.n / Math.max(1, want[p.j] ?? 1));
+    const fields = this.spareFarmers(); if (fields > 0 && short.some((o) => o.j !== "farmer") && s.land.ration <= 0) { surplus.push({ j: "farmer", n: fields }); surplus.sort((p, q) => q.n - p.n); } // [Work] farmers too, but only towards a trade that is short
     const big = (surplus[0]?.n ?? 0) > 5;
     // a vital trade nobody does (baker died, no smith …): the least-needed trade gives one person even without a real surplus
     const VITAL: Job[] = ["baker", "miller", "smith", "woodcutter"];
@@ -765,6 +787,7 @@ export class Economy {
     if (!surplus.length || d - this.lastRetrain < (big ? 1 : 3)) return;
     const from = surplus[0]!.j;
     const to: Job = (empty && from !== empty && !(surplus[0]!.n > 1) ? empty : undefined) ?? short.find((o) => o.j !== from)?.j ?? "farmer";
+    if (to === "farmer" && fields > 0) return; // [Work] nobody is needed anywhere: better stay with the own trade
     const dr = s.drama as unknown as { injured?: Record<string, number> };
     const cands = s.living().filter((a) => a.info.job === from && s.age(a) >= 17 && s.age(a) <= 55 && !a.life?.apprentice && !this.asking.has(a.info.id)
       && d - (this.retrained[a.info.id] ?? -999) > 200 && d - (this.declined[a.info.id] ?? -999) > 40 && !dr.injured?.[a.info.id])
@@ -921,6 +944,7 @@ export class Economy {
     this.dailyWorkshops();
     this.dailyStories();
     for (const g of Object.keys(this.want) as Good[]) { this.want[g] = (this.want[g] ?? 0) * 0.85; if ((this.want[g] ?? 0) < 1) delete this.want[g]; }
+    this.sellGrain();
     // sell large surpluses of building goods to traders (keeps stocks bounded)
     const cap: Partial<Record<Good, number>> = { holz: 400 + this.pop() * 2, bretter: 300 + this.pop() * 2, stein: 400, lehm: 150, sand: 120, ziegel: 600, kalk: 200, glas: 120, tuch: 120, wolle: 150, flachs: 120 };
     for (const [g, c] of Object.entries(cap)) if (this.g[g as Good] > c!) { const n = this.g[g as Good] - c!; this.change(g as Good, -n); s.treasury += n * 0.2; this.cnt("sold:" + g, n); }

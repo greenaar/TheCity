@@ -12,6 +12,7 @@ bun run test                                      # type check, client bundles a
 bun run dev                                       # server with --watch
 bun server/main.ts --port 8497 --data /tmp/copy --no-ai   # test server on a copy of the world
 bun tools/shot.ts "http://localhost:8420/?cam=40,30,30,20" shot.png   # headless screenshot
+curl http://localhost:8420/check                   # what the running village is short of (read-only)
 bun tools/llm-usage.ts                            # what the LLM is used for (needs capture)
 ```
 

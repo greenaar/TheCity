@@ -1,5 +1,5 @@
 // [Saves] game menu: save the running village, load / delete saves, start a new village (language + seed).
-// All requests carry the god password; loading and starting a new village restart the server, the page reloads afterwards.
+// Open to everybody who opens the game, only god mode has a password; loading and starting a new village restart the server, the page reloads afterwards.
 import { setShadows, shadows, type Shadows } from "./three/quality.ts";
 import { setWeather, weatherOn } from "./wetter.ts"; // [Weather]
 import type { ClientMsg, GameOpError, SaveMeta, ServerMsg } from "../shared/protocol.ts";
@@ -18,12 +18,9 @@ const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 let send: (m: ClientMsg) => void = () => {};
 let dlg: HTMLElement | null = null;
 let saves: SaveMeta[] = [];
-let opening = false; // the password was sent, waiting for the first list
 let llmDebug = 0; // [LLM debug] level as the server reports it
 /** set once the server announced a restart: the next init message means a different world, so the page reloads */
 export let reloadOnInit = false;
-
-const pw = () => localStorage.getItem("thecity.godpw") ?? "";
 
 function note(text: string, bad = false) {
   const el = $("gMsg"); el.textContent = text; el.classList.toggle("bad", bad);
@@ -61,24 +58,24 @@ function build() {
     const name = $<HTMLInputElement>("gSaveName").value.trim();
     if (!name) return;
     if (saves.some((s) => s.name.toLowerCase() === name.toLowerCase()) && !confirm(G.confirmOverwrite(name))) return;
-    send({ type: "saveGame", name, pw: pw() });
+    send({ type: "saveGame", name });
   };
   $("gNewBtn").onclick = () => {
     if (!confirm(G.confirmNew)) return;
     const raw = $<HTMLInputElement>("gSeed").value.trim();
     const seed = raw === "" ? undefined : Number(raw);
-    send({ type: "newGame", lang: $<HTMLSelectElement>("gLang").value as Lang, seed: seed !== undefined && Number.isSafeInteger(seed) ? seed : undefined, start: { land: $<HTMLSelectElement>("gLand").value as Landscape, story: $<HTMLSelectElement>("gStory").value as Story, goals: START_GOALS.filter((g) => dlg!.querySelector<HTMLInputElement>(`[data-goal="${g}"]`)?.checked) }, pw: pw() });
+    send({ type: "newGame", lang: $<HTMLSelectElement>("gLang").value as Lang, seed: seed !== undefined && Number.isSafeInteger(seed) ? seed : undefined, start: { land: $<HTMLSelectElement>("gLand").value as Landscape, story: $<HTMLSelectElement>("gStory").value as Story, goals: START_GOALS.filter((g) => dlg!.querySelector<HTMLInputElement>(`[data-goal="${g}"]`)?.checked) } });
   };
-  $("gPetitions").onchange = () => send({ type: "petitions", on: $<HTMLInputElement>("gPetitions").checked, pw: pw() }); // [Petitions]
+  $("gPetitions").onchange = () => send({ type: "petitions", on: $<HTMLInputElement>("gPetitions").checked }); // [Petitions]
   $("gShadows").onchange = () => setShadows($<HTMLSelectElement>("gShadows").value as Shadows); // [Shadows]
-  $("gWeather").onchange = () => setWeather($<HTMLInputElement>("gWeather").checked); // [Weather] of this browser, no password
-  $("gDebug").onchange = () => send({ type: "llmDebug", level: Number($<HTMLSelectElement>("gDebug").value), pw: pw() });
+  $("gWeather").onchange = () => setWeather($<HTMLInputElement>("gWeather").checked); // [Weather] of this browser
+  $("gDebug").onchange = () => send({ type: "llmDebug", level: Number($<HTMLSelectElement>("gDebug").value) });
   $("gList").addEventListener("click", (e) => {
     const b = (e.target as HTMLElement).closest("button[data-act]") as HTMLElement | null;
     const name = b?.dataset.name;
     if (!b || !name) return;
-    if (b.dataset.act === "load" && confirm(G.confirmLoad(name))) send({ type: "loadGame", name, pw: pw() });
-    if (b.dataset.act === "del" && confirm(G.confirmDelete(name))) send({ type: "deleteSave", name, pw: pw() });
+    if (b.dataset.act === "load" && confirm(G.confirmLoad(name))) send({ type: "loadGame", name });
+    if (b.dataset.act === "del" && confirm(G.confirmDelete(name))) send({ type: "deleteSave", name });
   });
   window.addEventListener("keydown", (e) => { if (e.key === "Escape" && dlg?.classList.contains("open")) close(); });
 }
@@ -109,10 +106,7 @@ export function initGameMenu(sender: (m: ClientMsg) => void) {
   $("gameBtn").insertAdjacentHTML("afterbegin", ico("game"));
   $("gameBtn").onclick = () => {
     if (dlg?.classList.contains("open")) { close(); return; }
-    let p = pw();
-    if (!p) { p = prompt(T.godPrompt) ?? ""; if (!p) return; localStorage.setItem("thecity.godpw", p); }
-    opening = true;
-    send({ type: "saveList", pw: p });
+    open(); send({ type: "saveList" });
   };
 }
 
@@ -123,7 +117,7 @@ export function onGameMsg(m: ServerMsg) {
       saves = m.saves;
       llmDebug = m.llmDebug ?? llmDebug;
       if (dlg) $<HTMLSelectElement>("gDebug").value = String(llmDebug);
-      if (opening) { opening = false; open(); } else if (dlg?.classList.contains("open")) renderList();
+      if (dlg?.classList.contains("open")) renderList();
       break;
     case "gameOp":
       if (!dlg) break;
@@ -136,12 +130,4 @@ export function onGameMsg(m: ServerMsg) {
       if (dlg?.classList.contains("open")) note(G.restarting);
       break;
   }
-}
-
-/** god password refused for a game-menu request */
-export function onGameAuthFailed() {
-  const wasOpening = opening;
-  opening = false;
-  localStorage.removeItem("thecity.godpw");
-  if (wasOpening) alert(T.godWrong); else { close(); alert(T.godInvalid); }
 }

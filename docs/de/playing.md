@@ -18,7 +18,7 @@ Was auf dem Bildschirm zu sehen ist, wie man sich darin bewegt und wo man was fi
 | `Pos1` | Kamera zurücksetzen |
 | Klick | Person oder Gebäude auswählen |
 | `Esc` | Fenster schließen |
-| `Leertaste` | Pause / 1× (Passwort nötig) |
+| `Leertaste` | Pause / 1× |
 | `/`, `Strg+F` | Suche |
 
 ## Was man sieht
@@ -60,7 +60,7 @@ Was auf dem Bildschirm zu sehen ist, wie man sich darin bewegt und wo man was fi
 ## Was es noch gibt
 
 - **Suche** (`/` oder `Strg+F`) nach lebenden, verstorbenen und fortgezogenen Bewohnern.
-- **Gott-Modus** (mit Passwort): Ereignisse auslösen, Tempo ändern.
+- **Gott-Modus** (mit Passwort): Ereignisse auslösen.
 - Ein Klick auf ein gemeinsames Gebäude (Kirche, Brunnen, Hof, Wirtshaus, Schule, Mine …) zeigt, wie alt es ist, wie viel dort los ist, welche Waren es gibt und was dort erreicht wurde.
 - Ein Klick auf eine Baustelle zeigt, wie weit sie ist, welches Material fehlt, wie viele Tage es noch dauert und wer dort gearbeitet hat.
 - **Zeitraffer** der Karte, ein Bild pro Jahreszeit, und der **Klang** des Dorfes (anfangs aus).
@@ -73,10 +73,10 @@ Was auf dem Bildschirm zu sehen ist, wie man sich darin bewegt und wo man was fi
 - **Leistungsanzeige** (`F3` oder `?perf=1`): Bilder pro Sekunde, Zeichenaufrufe, Dreiecke und Zeichengröße. Bei automatischer Qualität richtet sich die Zeichengröße nach dem Tempo der Grafikkarte.
 - **Schatten** (Einstellungen → Optionen, nur für diesen Browser): voll, begrenzt oder aus.
 - Ein **Ladebalken** zeigt beim ersten Laden, wie viel noch fehlt.
-- **Einstellungen** (mit Passwort): speichern, laden, Optionen (Bitten und Wetter-Effekte, beide von Haus aus aus) und ein neues Dorf mit Landschaft, Gründungsgeschichte und Zielen.
+- **Einstellungen:** speichern, laden, Optionen (Bitten und Wetter-Effekte, beide von Haus aus aus) und ein neues Dorf mit Landschaft, Gründungsgeschichte und Zielen.
 
 ## Feste Ansichten und die alte Karte
 
 URL-Parameter für feste Ansichten (auch für Screenshots): `?cam=x,z,abstand,drehungGrad&minute=720&season=summer`.
 
-Die alte 2D-Ansicht gibt es noch unter `/2d`. Dort kann man nur zuschauen, weil sie kein Passwort mitschickt.
+Die alte 2D-Ansicht gibt es noch unter `/2d`. Sie ist zum Zuschauen gedacht.

@@ -24,12 +24,12 @@ import type { Scenes } from "./three/szenen.ts";
 import { clamp } from "./util.ts";
 import { addZeitung, initZeitung, setZeitung } from "./zeitung.ts"; // [Knowledge & Chronicle] Dorfzeitung
 import { initBerichte, onBericht } from "./berichte.ts"; // [Monthly report] Berichte panel
-import { drawPetitions, initPetitions, petitionsRefused } from "./bitten.ts"; // [Petitions]
+import { drawPetitions, initPetitions } from "./bitten.ts"; // [Petitions]
 import { CALM, weatherAt, weatherOn, type Weather } from "./wetter.ts"; // [Weather]
 import { drawDay, eyesOf, initDay } from "./alltag.ts"; // [A day in a life]
 import { closeAnimal, initAnimals, openAnimal } from "./tiere.ts"; // [Animals]
 import { initInside } from "./innen.ts"; // [Inside]
-import { initGameMenu, onGameAuthFailed, onGameMsg, reloadOnInit } from "./menu.ts"; // [Saves] save / load / new village
+import { initGameMenu, onGameMsg, reloadOnInit } from "./menu.ts"; // [Saves] save / load / new village
 import { setPortraitRenderer } from "./three/portrait.ts"; // [UI]
 import { initVisit, passes, tellBuilding, tellPerson, visitClock, visitStep, visiting } from "./tochter.ts"; // [Daughter village]
 import { FlussFx } from "./three/fluss3d.ts"; // [River] boats, ferry
@@ -292,7 +292,7 @@ function handle(m: ServerMsg) {
     }
     case "fog": if (S.map) { S.map.known = m.known; world.setKnown(m.known); } break; // [Land] exploration
     case "paths": if (S.map) { S.map.trodden = m.trodden; world.terrain?.setTrodden(S.map); } break; // [Paths]
-    case "godAuth": if (!m.ok) petitionsRefused(); if (m.ctx === "game") onGameAuthFailed(); else onGodAuth(m.ok, m.ctx); break; // [Password hardening]
+    case "godAuth": onGodAuth(m.ok); break; // [Password hardening]
     case "saves": case "gameOp": case "restarting": onGameMsg(m); break; // [Saves]
     case "next": showNext(m.all); break; // [What comes next]
     case "agentDetail": if (m.detail.id === S.selected) { S.detail = m.detail; updateDetail(); updatePanel(); } break;

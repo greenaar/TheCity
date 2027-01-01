@@ -27,7 +27,7 @@ Das Programm merkt sich den Server, die Größe und das Fenster, auch ob es maxi
 
 ## Gut zu wissen
 
-- **Passwort für Gottmodus und Tempo:** Das Programm fragt in einem kleinen Fenster danach, wie der Browser.
+- **Passwort für den Gott-Modus:** Das Programm fragt in einem kleinen Fenster danach, wie der Browser.
 - **Server mit Anmeldung:** Verlangt ein Proxy vor dem Spiel Name und Passwort, fragt das Programm danach, einmal nach jedem Start.
 - **Server läuft nicht:** Das Programm versucht es von selbst weiter und betritt das Dorf, sobald jemand antwortet.
 - **Selbst gemachtes Zertifikat:** Der Computer muss ihm erst vertrauen, sonst meldet das Programm, dass niemand dafür bürgt.

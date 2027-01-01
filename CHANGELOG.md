@@ -3,6 +3,31 @@
 What changed in this fork of TheCity, newest first. It builds on [Anselm68/TheCity](https://github.com/Anselm68/TheCity) (the original) and [Marx2/TheCity](https://github.com/Marx2/TheCity). Details of the mechanics are in
 [docs/](docs/).
 
+## 2026-12-31 – only god mode asks for a password
+
+### Changed
+- **Only god mode asks for a password.** Speed, settings, saves, new villages, petitions and the care of animals no longer do. Whoever can open the page can use them; [Security](docs/security.md) says how to put a login in front. Pages of other websites cannot use them through your browser.
+
+### Fixed
+- The Land tab said the map grows above 90 % explored and subjugated land; the limit has been 85 % for a while.
+
+## 2026-12-31 – missing trades, spare grain and a village check
+
+### Added
+- **Spare grain is sold:** when the harvest is in and the barns hold more than the village can eat until the next one, a merchant sends a few carts of grain to the neighbours and the village treasury gets the money. What people need until the next harvest, a reserve of 45 days and the seed always stay.
+- **Village check for operators:** `GET /check` says in plain text what the running village is short of: building work that waits for material, empty stores, trades without people, too many quarrels, too many deaths. It only reads. The deploy script prints it with `--check`, and every deploy ends with it.
+- The deploy script lists, with `--tidy`, the copies of the world and the images of old versions beyond the last ten. They are only deleted with `--tidy --yes`.
+
+### Changed
+- **People learn the trades that are missing:** when the fields have more hands than they need and nobody is on rations, farmers may learn a trade that is short of people, such as healer, woodcutter or carpenter. Newcomers and young people who would have become farmers do the same. The fields always keep the people they need.
+- A second carpenter is wanted earlier, before the planks run out.
+- Traders no longer buy food that the village needs until the next harvest.
+- The log of AI requests (`llm-capture.jsonl`) no longer stops at 1 GB: the older half is dropped and it goes on.
+- Newer versions of TypeScript, the Bun types and Playwright. Three.js stays at 0.187, because 0.188 no longer has the soft corner shadows the game uses.
+
+### Fixed
+- A wrong word in the Polish report on a bad harvest.
+
 ## 2026-12-31 – shared buildings tell their story
 
 ### Added

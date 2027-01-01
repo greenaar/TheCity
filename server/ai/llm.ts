@@ -10,8 +10,9 @@ export interface LlmOpts { name: string; url: string; model: string; apiKey?: st
 const MAX_CONCURRENT = 3;
 
 // [LLM capture] every request + answer is appended to data/llm-capture.jsonl (purpose, prompts, params,
-// answer, tokens, latency): usage analysis and a possible distillation dataset. Off when the file grows past 1 GB.
-import { appendFile, stat } from "node:fs/promises";
+// answer, tokens, latency): usage analysis and a possible distillation dataset. Past 1 GB the older half is dropped.
+import { appendFile, rename, stat } from "node:fs/promises";
+import { createReadStream, createWriteStream } from "node:fs"; import { pipeline } from "node:stream/promises";
 export const CAPTURE = { file: "", maxBytes: 1024 ** 3, off: false };
 function callerTag(): string {
   const st = (new Error().stack ?? "").split("\n").slice(2);
@@ -72,10 +73,16 @@ export function llmView(): LlmView {
   const recent = recs.slice(-40).reverse().map((r) => ({ t: r.t, client: r.client, tag: r.tag, status: r.status, ms: r.ms, waitMs: r.waitMs, tokOut: r.tokOut, tokPerSec: r.tokOut && r.ms ? Math.round((r.tokOut / (r.ms / 1000)) * 10) / 10 : undefined }));
   return { since: STARTED, total: recs.length, ok: okRecs.length, errors: count("error"), timeouts: count("timeout"), backoff: count("backoff"), clients, tags, recent };
 }
+/** a log that has grown past `max` bytes keeps its newer half (whole lines); the copy is made beside it, so a crash loses nothing */
+export async function trimLog(file: string, max: number): Promise<boolean> {
+  const z = await stat(file).catch(() => null); if (!z || z.size <= max) return false;
+  const from = z.size - Math.floor(max / 2), head = new Uint8Array(await Bun.file(file).slice(from, Math.min(z.size, from + 4_000_000)).arrayBuffer()), nl = head.indexOf(10); if (nl < 0) return false;
+  const tmp = file + ".tmp"; await pipeline(createReadStream(file, { start: from + nl + 1 }), createWriteStream(tmp)); /* not Bun.write(slice): Bun 1.4.5 copies the whole file */ await rename(tmp, file); console.log(`[ai] ${file.split("/").pop()}: the older half was dropped (over ${Math.round(max / 1024 ** 2)} MB)`); return true;
+}
 async function capture(rec: object) {
   if (!CAPTURE.file || CAPTURE.off) return;
   try {
-    if (Date.now() - capChecked > 600_000) { capChecked = Date.now(); const z = await stat(CAPTURE.file).catch(() => null); if (z && z.size > CAPTURE.maxBytes) { CAPTURE.off = true; console.log("[ai] LLM capture stopped (file > 1 GB)"); return; } }
+    if (Date.now() - capChecked > 600_000) { capChecked = Date.now(); await trimLog(CAPTURE.file, CAPTURE.maxBytes); }
     await appendFile(CAPTURE.file, JSON.stringify(rec) + "\n");
   } catch { /* never break the sim for logging */ }
 }

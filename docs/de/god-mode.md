@@ -8,7 +8,7 @@ Von außen eingreifen: einen Sturm schicken, oder als Ausgleich eine reiche Ernt
 
 ## Einschalten
 
-Gott-Modus und Tempo-Knöpfe brauchen ein Passwort. Es ist der Inhalt der Datei `god-password.txt` im Datenverzeichnis; ohne diese Datei bleiben sie gesperrt.
+Der Gott-Modus braucht ein Passwort, alles andere nicht, auch Tempo und Einstellungen nicht. Es ist der Inhalt der Datei `god-password.txt` im Datenverzeichnis; ohne diese Datei bleibt er gesperrt.
 
 - Direkt auf dem eigenen Rechner: siehe [Ohne Docker](bare-metal.md#gott-modus-und-tempo).
 - In Docker: siehe [Docker](docker.md#gott-modus-und-tempo).

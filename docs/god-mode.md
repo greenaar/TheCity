@@ -8,7 +8,7 @@ Step in from outside: send a storm, or a rich harvest to make up for it.
 
 ## Switching it on
 
-God mode and the speed buttons need a password. It is the content of the file `god-password.txt` in the data folder; without that file they stay locked.
+God mode needs a password; everything else, the speed and the settings included, does not. It is the content of the file `god-password.txt` in the data folder; without that file it stays locked.
 
 - On your own machine: see [Bare metal](bare-metal.md#god-mode-and-speed).
 - In Docker: see [Docker](docker.md#god-mode-and-speed).

@@ -1,6 +1,5 @@
 // [Animals] While petitions are on: click an animal and do something good for it (server/tiere.ts). Off with the petitions.
 import type { AnimalCare, ClientMsg } from "../shared/protocol.ts";
-import { password } from "./bitten.ts";
 import { S } from "./state.ts";
 import { T } from "./text/tiere.ts";
 
@@ -19,6 +18,6 @@ function show(b: Beast, px: number, py: number) {
   const acts: AnimalCare[] = !v ? [] : PETS.includes(b.kind) ? ["treat"] : WILD.includes(b.kind) ? ["wild"] : farm ? ["water", "fodder", "heal"] : []; if (!acts.length && !b.name) return; const own = acts.length > 1;
   box.textContent = ""; const add = (tag: string, cls: string, text: string) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; box.append(e); return e; };
   add("div", "petH", `${b.name ? `${b.name} · ` : ""}${T.kind[b.kind] ?? T.kind.other}${b.by ? ` · ${b.by}` : ""}${own ? ` · ${farm!.name}` : ""}`); if (own && v?.ill.includes(farm!.id)) add("p", "bad", T.ill);
-  for (const a of acts) { const at = own ? farm!.id : "", wait = v!.wait[`${a}:${at}`] ?? 0, e = add("button", "", wait ? `${T.act[a]} (${T.wait(wait)})` : T.act[a]) as HTMLButtonElement; e.disabled = wait > 0; e.onclick = () => { const pw = password(); if (!pw) return; send({ type: "animal", act: a, ...(at ? { at } : {}), pw }); closeAnimal(); }; }
+  for (const a of acts) { const at = own ? farm!.id : "", wait = v!.wait[`${a}:${at}`] ?? 0, e = add("button", "", wait ? `${T.act[a]} (${T.wait(wait)})` : T.act[a]) as HTMLButtonElement; e.disabled = wait > 0; e.onclick = () => { send({ type: "animal", act: a, ...(at ? { at } : {}) }); closeAnimal(); }; }
   box.classList.add("open"); const w = box.offsetWidth, h = box.offsetHeight; box.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, px + 14))}px`; box.style.top = `${Math.max(8, Math.min(innerHeight - h - 8, py - h / 2))}px`;
 }

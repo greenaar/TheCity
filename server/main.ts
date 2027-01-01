@@ -9,6 +9,7 @@ import { Slim } from "../shared/takt.ts";
 import { Patcher } from "../shared/karte.ts"; // [Small updates]
 import { ROOT, args, DATA, SAVE, FRESH_FLAG, port, savedWorld, saveError, WORLD_LANG, newGame, NEWGAME_FILE } from "./config.ts"; // must stay the first import: it fixes the world language
 import { bundle, type Part } from "./buendel.ts"; // [Smaller download]
+import { lage, lageText } from "./lage.ts"; // [Village check]
 import { isEntwKind } from "../client/three/models/arten.ts";
 import { copyFileSync, mkdirSync, existsSync, readFileSync, writeFileSync, renameSync, unlinkSync, statSync, readdirSync } from "node:fs";
 import { createHash, timingSafeEqual } from "node:crypto"; // [password hardening]
@@ -277,6 +278,13 @@ function serveFile(req: Request, path: string, cache: string, type?: string): Re
 }
 
 // ---------------------------------------------------------------- server
+/** [Only god mode has a password] speed, saves and settings are open to whoever opens the game; a page of some other site must not use a
+ *  visitor's browser for them. Only the names count, some proxies drop the port. No Origin: not a browser */
+function fromHere(req: Request): boolean {
+  const o = req.headers.get("origin"); if (!o) return true;
+  const name = (h: string | null) => { try { return h ? new URL(`http://${h.split(",")[0]!.trim()}`).hostname : ""; } catch { return ""; } };
+  try { const n = new URL(o).hostname; return n !== "" && (n === name(req.headers.get("host")) || n === name(req.headers.get("x-forwarded-host"))); } catch { return false; }
+}
 // [God password] god mode needs the password in data/god-password.txt (read on every request; missing file = god mode locked)
 // [Password hardening] the submitted value is only ever hashed and compared: never parsed, evaluated, fetched,
 // rendered, logged or handed to an LLM — a link or an instruction as "password" is just a wrong password.
@@ -327,11 +335,10 @@ function switchWorld(lang: Lang) {
   server.publish("world", JSON.stringify({ type: "restarting" } satisfies ServerMsg));
   setTimeout(() => { try { server.stop(true); } catch {} restartProcess(lang); }, 600);
 }
-function gameMsg(ws: { send(s: string): unknown }, msg: ClientMsg, ip: string) {
+function gameMsg(ws: { send(s: string): unknown }, msg: ClientMsg) {
   const out = (m: ServerMsg) => ws.send(JSON.stringify(m));
   const op = (o: "save" | "delete" | "load" | "new", error?: GameOpError) => out({ type: "gameOp", op: o, ok: !error, error });
   if (switching) return;
-  if (!godPwOk((msg as { pw?: unknown }).pw, ip)) { out({ type: "godAuth", ok: false, ctx: "game" }); console.log("[saves] rejected (password)"); return; }
   switch (msg.type) {
     case "saveList": out({ type: "saves", saves: listSaves(), llmDebug: getLlmDebug() }); break;
     case "llmDebug": {
@@ -374,7 +381,7 @@ function gameMsg(ws: { send(s: string): unknown }, msg: ClientMsg, ip: string) {
 
 const GODS: GodEvent[] = ["harvest_fail", "harvest_bless", "storm", "fair_weather", "festival", "plague", "healing", "stranger", "new_priest", "found_purse", "romance_friend", "romance_date_now", "romance_night", ...DRAMA_GODS, ...FIG_GODS /* [Figures] */, ...SEELEN_GODS /* [Angel/Demon] */, ...WESEN_GODS /* [Being] */, ...GILDEN_GODS /* [Guilds] */, ...ENTW_GODS /* [Development] */, ...GELD_GODS /* [Money] */];
 
-const server = Bun.serve<{ ip: string; slim?: boolean; patch?: boolean }, never>({
+const server = Bun.serve<{ ip: string; home: boolean; slim?: boolean; patch?: boolean }, never>({
   hostname: "0.0.0.0",
   port,
   async fetch(req, srv) {
@@ -382,7 +389,7 @@ const server = Bun.serve<{ ip: string; slim?: boolean; patch?: boolean }, never>
     const p = url.pathname;
     try { decodeURIComponent(p); } catch { return new Response("bad request", { status: 400 }); } // malformed %-escapes
     if (p === WS_PATH) {
-      if (srv.upgrade(req, { data: { ip: clientIp(req, srv.requestIP(req)?.address), slim: !!url.searchParams.get("slim"), patch: url.searchParams.get("slim") === "2" } })) return undefined; // [Password hardening] ip for lockout
+      if (srv.upgrade(req, { data: { ip: clientIp(req, srv.requestIP(req)?.address), home: fromHere(req), slim: !!url.searchParams.get("slim"), patch: url.searchParams.get("slim") === "2" } })) return undefined; // [Password hardening] ip for lockout
       return new Response("WebSocket expected", { status: 400 });
     }
     // 3D client is the default; the old 2D client stays reachable at /2d
@@ -435,6 +442,7 @@ const server = Bun.serve<{ ip: string; slim?: boolean; patch?: boolean }, never>
     if (p === "/day") { const v = sim.alltag.view(url.searchParams.get("id") ?? ""); return v ? Response.json(v, { headers: { "cache-control": "no-store" } }) : new Response("not found", { status: 404 }); } // [A day in a life]
     if (p === "/daughter") { const v = sim.tochter.world(); return v ? Response.json(v, { headers: { "cache-control": "no-store" } }) : new Response("not found", { status: 404 }); } // [Daughter village] read-only
     if (p === "/book") return new Response(sim.buch.html(), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } }); // [Book] read-only
+    if (p === "/check") return new Response(lageText(lage(sim)), { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } }); // [Village check] read-only
     if (p === "/health") return Response.json({ ok: true, lang: WORLD_LANG, time: sim.time(), population: sim.living().length, ai: sim.ai?.status() ?? { enabled: false } });
     return new Response("not found", { status: 404 });
   },
@@ -452,9 +460,9 @@ const server = Bun.serve<{ ip: string; slim?: boolean; patch?: boolean }, never>
       try { msg = JSON.parse(String(raw)); } catch { return; }
       if (!msg || typeof msg !== "object" || typeof (msg as { type?: unknown }).type !== "string") return; // [Password hardening]
       const ip = ws.data?.ip ?? "?";
+      if (!ws.data?.home && !["inspect", "next", "godAuth", "god"].includes(msg.type)) { console.log(`[ws] ${JSON.stringify(String(msg.type).slice(0, 20))} from a page of another site ignored (behind a proxy: does it pass on Host?)`); return; } // [Only god mode has a password]
       switch (msg.type) {
         case "setSpeed": {
-          if (!godPwOk(msg.pw, ip)) { ws.send(JSON.stringify({ type: "godAuth", ok: false, ctx: "speed" })); console.log("[speed] rejected (password)"); break; } // [Speed password]
           const s = Number(msg.speed);
           if (Number.isFinite(s)) sim.speed = Math.max(0, Math.min(3600, s));
           break;
@@ -469,19 +477,16 @@ const server = Bun.serve<{ ip: string; slim?: boolean; patch?: boolean }, never>
           ws.send(JSON.stringify({ type: "godAuth", ok: godPwOk(msg.pw, ip) }));
           break;
         }
-        case "saveList": case "saveGame": case "deleteSave": case "loadGame": case "newGame": case "llmDebug": gameMsg(ws, msg, ip); break; // [Saves] [LLM debug]
+        case "saveList": case "saveGame": case "deleteSave": case "loadGame": case "newGame": case "llmDebug": gameMsg(ws, msg); break; // [Saves] [LLM debug]
         case "petitions": { // [Petitions] the setting
-          if (!godPwOk(msg.pw, ip)) { ws.send(JSON.stringify({ type: "godAuth", ok: false })); break; }
           if (typeof msg.on === "boolean") { sim.bitten.enable(msg.on); console.log(`[petitions] ${msg.on ? "on" : "off"}`); }
           break;
         }
         case "answer": { // [Petitions] what the player says
-          if (!godPwOk(msg.pw, ip)) { ws.send(JSON.stringify({ type: "godAuth", ok: false })); break; }
           if (Number.isSafeInteger(msg.id) && typeof msg.choice === "string" && msg.choice.length < 20) sim.bitten.answer(msg.id, msg.choice);
           break;
         }
         case "animal": { // [Animals] only while petitions are on (tiere.ts checks that and the place)
-          if (!godPwOk(msg.pw, ip)) { ws.send(JSON.stringify({ type: "godAuth", ok: false })); break; }
           if (typeof msg.act === "string" && (msg.at === undefined || (typeof msg.at === "string" && msg.at.length < 64))) sim.tiere.care(msg.act, msg.at);
           break;
         }

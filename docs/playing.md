@@ -18,7 +18,7 @@ What is on the screen, how to move around in it, and where to find what. The ser
 | `Home` | reset camera |
 | Click | select a person or building |
 | `Esc` | close panel |
-| `Space` | pause / 1× (password needed) |
+| `Space` | pause / 1× |
 | `/`, `Ctrl+F` | search |
 
 ## What you see
@@ -61,8 +61,8 @@ What is on the screen, how to move around in it, and where to find what. The ser
 
 - **Time-lapse** of the map, one picture per season, and the **sound** of the village (off at first).
 - **Search** (`/` or `Ctrl+F`) for living, dead and departed villagers.
-- **God mode** (password protected): trigger events, change the speed.
-- **Settings** (password protected): save, load, options (petitions and weather effects, both off by default), and a new village with its landscape, founders and goals.
+- **God mode** (password protected): trigger events.
+- **Settings:** save, load, options (petitions and weather effects, both off by default), and a new village with its landscape, founders and goals.
 - Click a shared building (church, well, farm, inn, school, mine …) to see its age, how much it is used, its goods and what has been achieved there.
 - Click a house to lift its roof; "Put the roof back" in the panel closes it again.
 - Click a building site to see how far it is, what material is missing, how many days are left and who worked there.
@@ -79,4 +79,4 @@ What is on the screen, how to move around in it, and where to find what. The ser
 
 URL parameters for fixed views (also used for screenshots): `?cam=x,z,distance,yawDeg&minute=720&season=summer`.
 
-A legacy 2D view is still available at `/2d`. It is read-only, because it cannot send the password.
+A legacy 2D view is still available at `/2d`. It is meant for watching.
