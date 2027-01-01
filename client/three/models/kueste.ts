@@ -9,11 +9,10 @@ import { box, cyl, sphere } from "./kit.ts";
 import { barrel, boxFaces, chimney, crate, doorway, gableRoof, windowAt, type WallStyle } from "./parts.ts";
 import type { BCtx } from "./kinds.ts";
 
-const POST = 0x5e3f26, BOARD = 0xa98058, STONE = 0xb8ae9c;
+export const POST = 0x5e3f26, BOARD = 0xa98058, STONE = 0xb8ae9c;
 /** height of the lamp above the ground */
 export const LAMP = 3.05;
-const style = (c: BCtx, shutter: number, timber = false): WallStyle => ({ timber, timberCol: POST, frameCol: 0xe8dcc0, shutterCol: shutter, flowerBoxes: false, litChance: 0.6, rnd: c.rnd });
-
+export const style = (c: BCtx, shutter: number, timber = false): WallStyle => ({ timber, timberCol: POST, frameCol: 0xe8dcc0, shutterCol: shutter, flowerBoxes: false, litChance: 0.6, rnd: c.rnd });
 export function hafen(c: BCtx, W: number, D: number) {
   const { kit, snow, rnd } = c, w = W * 0.52, d = D * 0.62, cx = -W / 2 + w / 2 + 0.12, cz = -D / 2 + d / 2 + 0.12, h = 0.86;
   kit.add("stone", box(w + 0.08, 0.14, d + 0.08), { pos: [cx, 0.05, cz], color: STONE }); kit.add("planks", box(w, h, d), { pos: [cx, h / 2 + 0.05, cz], color: 0x8a6a4c });
@@ -32,7 +31,6 @@ export function hafen(c: BCtx, W: number, D: number) {
   // an anchor against the wall
   kit.add("metal", box(0.03, 0.42, 0.03), { pos: [w * 0.46, 0.27, 0.07], color: 0x34383c, matrix: F.front }); kit.add("metal", box(0.2, 0.026, 0.026), { pos: [w * 0.46, 0.42, 0.07], color: 0x34383c, matrix: F.front }); kit.add("metal", new THREE.TorusGeometry(0.13, 0.017, 6, 14, Math.PI), { pos: [w * 0.46, 0.18, 0.07], rot: [0, 0, Math.PI], color: 0x34383c, matrix: F.front });
 }
-
 export function leuchtturm(c: BCtx, W: number, D: number) {
   const { kit, snow } = c, x = -W / 2 + 0.74, z = -D / 2 + 0.74, H = 2.6, n = 5;
   kit.add("stone", cyl(0.62, 0.68, 0.2, 24), { pos: [x, 0.1, z], color: STONE });
@@ -47,7 +45,6 @@ export function leuchtturm(c: BCtx, W: number, D: number) {
   const hx = W / 2 - 0.42, hz = D / 2 - 0.5; kit.add("plaster", box(0.62, 0.5, 0.6), { pos: [hx, 0.27, hz], color: 0xf0e8d8 }); const F = boxFaces(0.62, 0.6, 0.02, hx, hz); doorway(kit, F.front, -0.12, { w: 0.2, h: 0.4, col: 0x5a3a26, frame: POST, steps: 1 }); windowAt(kit, F.right, 0, 0.3, style(c, 0xb8402e));
   gableRoof(kit, snow, { key: "roof", color: 0x8a4a34, length: 0.62, span: 0.6, eaveY: 0.52, pitch: 1, cx: hx, cz: hz, gableKey: "plaster", gableColor: 0xf0e8d8, gableTimber: null, overhang: 0.08, thick: 0.045 }); c.chimneys.push(chimney(kit, snow, hx + 0.16, hz - 0.12, 0.6, 0.95, "brick", 0x9a5240)); barrel(kit, -0.02, D / 2 - 0.24, 0, 0.8);
 }
-
 export function bankhaus(c: BCtx, W: number, D: number) {
   const { kit, snow } = c, w = W * 0.78, d = D * 0.68, cz = -0.12, h = 1.0, LIGHT = 0xd8cfbc, IRON = 0x34383c;
   for (let i = 0; i < 3; i++) kit.add("stone", box(w + 0.32 - i * 0.12, 0.06, d + 0.4 - i * 0.14), { pos: [0, 0.03 + i * 0.06, cz + 0.05], color: STONE });
@@ -60,20 +57,4 @@ export function bankhaus(c: BCtx, W: number, D: number) {
   for (const [f, x] of [[F.front, -w * 0.29], [F.front, w * 0.29], [F.left, -0.3], [F.left, 0.3], [F.right, -0.3], [F.right, 0.3]] as const) { kit.add("glassDark", box(0.2, 0.3, 0.02), { pos: [x, 0.5, 0.006], color: 0x2a3036, matrix: f }); for (let i = -1; i <= 1; i++) kit.add("metal", box(0.012, 0.32, 0.014), { pos: [x + i * 0.06, 0.5, 0.022], color: IRON, matrix: f }); kit.add("stone", box(0.26, 0.04, 0.04), { pos: [x, 0.33, 0.014], color: 0xeae2d0, matrix: f }); }
   // golden scales in the pediment
   const gy = h + 0.28, gz = cz + 0.08 + (d + 0.26) / 2 + 0.03, GOLD = 0xe0b040; kit.add("metal", box(0.016, 0.2, 0.016), { pos: [0, gy + 0.16, gz], color: GOLD }); kit.add("metal", box(0.28, 0.014, 0.016), { pos: [0, gy + 0.24, gz], color: GOLD }); for (const s of [-1, 1]) { kit.add("metal", cyl(0.055, 0.03, 0.025, 12), { pos: [s * 0.13, gy + 0.13, gz], color: GOLD }); kit.add("metal", box(0.006, 0.1, 0.006), { pos: [s * 0.13, gy + 0.19, gz], color: GOLD }); }
-}
-
-export function druckerei(c: BCtx, W: number, D: number) {
-  const { kit, snow, rnd } = c, w = W * 0.66, d = D * 0.62, cx = -W / 2 + w / 2 + 0.12, cz = -D / 2 + d / 2 + 0.14, h = 0.94, WALL = 0xe6dcc2, INK = 0x2a2622;
-  kit.add("stone", box(w + 0.06, 0.14, d + 0.06), { pos: [cx, 0.05, cz], color: STONE }); kit.add("plaster", box(w, h, d), { pos: [cx, h / 2 + 0.05, cz], color: WALL }); const F = boxFaces(w, d, 0.05, cx, cz);
-  for (const f of [F.front, F.back]) { for (const s of [-1, 0.12, 1]) kit.add("timber", box(0.05, h, 0.02), { pos: [s * (w / 2 - 0.025), h / 2, 0.008], color: POST, matrix: f }); for (const y of [0.03, h - 0.03]) kit.add("timber", box(w, 0.05, 0.02), { pos: [0, y, 0.008], color: POST, matrix: f }); }
-  doorway(kit, F.front, w * 0.31, { w: 0.25, h: 0.5, col: 0x4a5a3a, frame: POST, steps: 1 });
-  // the big window with the press behind it
-  kit.add("glassDark", box(w * 0.42, 0.42, 0.02), { pos: [-w * 0.2, 0.48, 0.01], color: 0x35404a, matrix: F.front }); for (let i = 0; i < 4; i++) kit.add("wood", box(0.014, 0.42, 0.02), { pos: [-w * 0.2 + (i - 1.5) * w * 0.14, 0.48, 0.02], color: 0xe8dcc0, matrix: F.front }); kit.add("wood", box(w * 0.42, 0.014, 0.02), { pos: [-w * 0.2, 0.48, 0.02], color: 0xe8dcc0, matrix: F.front }); kit.add("timber", box(w * 0.48, 0.04, 0.07), { pos: [-w * 0.2, 0.25, 0.03], color: POST, matrix: F.front });
-  windowAt(kit, F.left, -0.24, 0.48, style(c, 0x4a5a3a)); windowAt(kit, F.left, 0.24, 0.48, style(c, 0x4a5a3a)); windowAt(kit, F.right, 0, 0.48, style(c, 0x4a5a3a));
-  gableRoof(kit, snow, { key: "roof", color: 0x7a4a3a, length: w, span: d, eaveY: h + 0.05, pitch: 1.1, cx, cz, gableKey: "plaster", gableColor: WALL, gableTimber: { col: POST, frame: 0xe8dcc0, rnd: c.rnd, litChance: 0.6 }, overhang: 0.12, thick: 0.05 }); c.chimneys.push(chimney(kit, snow, cx - w * 0.3, cz - d * 0.16, h, 0.75, "brick", 0x9a5240));
-  // sign: a block of type with the letter A
-  kit.add("metal", box(0.012, 0.012, 0.26), { pos: [w * 0.1, 0.86, 0.13], color: 0x3a3430, matrix: F.front }); kit.add("paint", box(0.2, 0.22, 0.03), { pos: [w * 0.1, 0.72, 0.2], color: 0xf4ecd8, matrix: F.front }); for (const s of [-1, 1]) kit.add("paint", box(0.022, 0.16, 0.034), { pos: [w * 0.1 + s * 0.034, 0.72, 0.2], rot: [0, 0, s * 0.42], color: INK, matrix: F.front }); kit.add("paint", box(0.07, 0.02, 0.034), { pos: [w * 0.1, 0.7, 0.2], color: INK, matrix: F.front });
-  // sheets drying on two lines
-  const x0 = W / 2 - 0.3, z0 = -D / 2 + 0.22, z1 = D / 2 - 0.3; for (const q of [0, 0.2]) { for (const z of [z0, z1]) kit.add("wood", cyl(0.016, 0.02, 0.6, 6), { pos: [x0 + q, 0.3, z], color: POST }); kit.add("wood", cyl(0.005, 0.005, z1 - z0, 4), { pos: [x0 + q, 0.56, (z0 + z1) / 2], rot: [Math.PI / 2, 0, 0], color: 0xd8c8a0 }); for (let i = 0; i < 7; i++) { const z = z0 + 0.14 + i * ((z1 - z0 - 0.28) / 6), a = (rnd() - 0.5) * 0.3; kit.add("paint", box(0.008, 0.2, 0.14), { pos: [x0 + q, 0.455, z], rot: [0, 0, a], color: 0xf6f0de }); for (let k = 0; k < 3; k++) kit.add("paint", box(0.012, 0.012, 0.1), { pos: [x0 + q + Math.sin(a) * (0.04 - k * 0.05), 0.5 - k * 0.045, z], rot: [0, 0, a], color: INK }); } }
-  for (let i = 0; i < 3; i++) kit.add("paint", box(0.26, 0.09, 0.2), { pos: [-W / 2 + 0.3 + (i === 2 ? 0.14 : i * 0.3), i === 2 ? 0.135 : 0.045, D / 2 - 0.22], rot: [0, i * 0.12, 0], color: 0xeee4c8 }); barrel(kit, 0.26, D / 2 - 0.24, 0, 0.65);
 }

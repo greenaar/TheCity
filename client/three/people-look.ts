@@ -119,7 +119,7 @@ function ageBucket(age: number, job: Job): number {
   return 18 + Math.floor((age - 18) / 6);
 }
 export function lookKey(info: AgentInfo, season: Season): string {
-  return `${ageBucket(ageOf(info), info.job)}|${season}|${PEOPLE_ENV.tierOf(info.homeId) ?? -1}|${info.job}|${info.look.hat ?? ""}|${info.look.shirt}|${info.look.hair}|${info.look.cut ?? 0}|${info.look.ache ? 1 : 0}|${info.look.mask ?? 0}`;
+  return `${ageBucket(ageOf(info), info.job)}|${season}|${PEOPLE_ENV.tierOf(info.homeId) ?? -1}|${info.job}|${info.look.hat ?? ""}|${info.look.shirt}|${info.look.hair}|${info.look.cut ?? 0}|${info.look.ache ? 1 : 0}|${info.look.mask ?? 0}|${info.look.green ? 1 : 0}`;
 }
 
 const EYES = [0x4a2e1e, 0x3a2416, 0x5a7aa0, 0x4f6f8f, 0x6a7a4a, 0x7a5a30, 0x3a4a5a];
@@ -171,7 +171,7 @@ function buildFigure0(info: AgentInfo, season: Season): FigureSpec {
   const stoop = old && job !== "elder" ? 0.1 : 0;
 
   // ---- colours
-  const skin = tag(vary(L.skin, r, 0.012, 0.1, 0.035), SKIN);
+  const skin = tag(vary(L.green ? "#62b046" /* [Soap maker] strong, since the light on skin is warm */ : L.skin, r, 0.012, 0.1, 0.035), SKIN);
   const skinD = tag(darken(skin, 0.9), SKIN);
   let hair = new THREE.Color(L.hair);
   if (kid) hair = mix(hair, 0xe0c080, 0.12 + (toddler ? 0.15 : 0));

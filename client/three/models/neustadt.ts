@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { box, cyl, gable, sphere } from "./kit.ts";
 import { barrel, bench, boxFaces, chimney, doorway, gableRoof, lantern, windowAt, type WallStyle } from "./parts.ts";
 import type { BCtx } from "./kinds.ts";
-import { LAMP } from "../neustadt3d.ts";
+import { LAMP } from "../leuchtfeuer3d.ts";
 
 const POST = 0x5e3f26, STONE = 0xa8a090, PALE = 0xe6dcc6, GOLD = 0xd8a840, IRON = 0x3a3a3e, CREAM = 0xf6ecd8, COPPER = 0x5fa894, BRICK = 0xb0604a, GREEN = 0x2f5a4c, LIE: [number, number, number] = [Math.PI / 2, 0, 0];
 const walls = (c: BCtx, shutter: number, flowers = false): WallStyle => ({ timber: false, timberCol: POST, frameCol: CREAM, shutterCol: shutter, flowerBoxes: flowers, litChance: 0.7, rnd: c.rnd });

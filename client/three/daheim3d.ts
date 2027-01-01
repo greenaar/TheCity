@@ -2,8 +2,7 @@
 import * as THREE from "three";
 import { Mx, box, cyl, type Part } from "./bits.ts";
 
-const WOOD = 0x9a7a54, DARK = 0x5e4028, IRON = 0x3a3a40, GOLD = 0xd8a840, SKIN = 0xf0c8a0, LIE = Math.PI / 2, ball = (r: number, a = 10, b = 7) => new THREE.SphereGeometry(r, a, b);
-
+export const WOOD = 0x9a7a54, DARK = 0x5e4028, IRON = 0x3a3a40, GOLD = 0xd8a840, SKIN = 0xf0c8a0, LIE = Math.PI / 2, ball = (r: number, a = 10, b = 7) => new THREE.SphereGeometry(r, a, b);
 /** a ladder against the eaves (+z = away from the wall), a bucket, a pile of tiles */
 export function ladder(): Part[] { const P: Part[] = [], t = -0.26; for (const s of [-0.09, 0.09]) P.push([box(0.022, 1.05, 0.022), WOOD, Mx(s, 0.51, 0, t)]); for (let i = 0; i < 8; i++) { const y = 0.08 + i * 0.125; P.push([box(0.18, 0.016, 0.016), 0xb89468, Mx(0, y, -(y - 0.51) * Math.tan(-t) , t)]); } P.push([cyl(0.055, 0.042, 0.09, 12), 0x8a8f96, Mx(0.26, 0.045, 0.06)]); for (let i = 0; i < 4; i++) P.push([box(0.13, 0.018, 0.09), i % 2 ? 0xb8583c : 0xc86a48, Mx(-0.27, 0.012 + i * 0.02, 0.05, 0, i * 0.12)]); return P; }
 /** one pumpkin with ribs, a stalk and two leaves; radius 1 */
@@ -21,16 +20,3 @@ export function treasures(k: number): Part[] {
     () => { for (const s of [-1, 1]) P.push([box(0.05, 0.035, 0.1), 0x5a3a22, at(-0.02 + s * 0.035, -0.12, 0.022, 0)], [box(0.045, 0.07, 0.04), 0x5a3a22, at(-0.02 + s * 0.035, -0.15, 0.06, 0)]); }];
   for (let i = 0; i < 5; i++) T[(i * 2 + k) % T.length]!(); P.push([box(0.3, 0.2, 0.22), 0xb08a5a, Mx(0.66, 0.1, -0.1, 0, 0.3)], [box(0.31, 0.02, 0.04), DARK, Mx(0.66, 0.15, 0, 0, 0.3)]); return P;
 }
-/** the car towards +x: open, red, brass lamps, two people in it if it drives, `flag` = somebody ahead with a flag */
-export function motorcar(people: number, flag: boolean): Part[] {
-  const R = 0xb8302c, B = 0x2a2426, P: Part[] = [[box(0.8, 0.04, 0.26), B, Mx(0, 0.15, 0)], [box(0.26, 0.13, 0.22), R, Mx(0.27, 0.23, 0)], [cyl(0.11, 0.11, 0.26, 16, ), R, Mx(0.27, 0.27, 0, 0, 0, LIE)], [box(0.03, 0.19, 0.22), GOLD, Mx(0.41, 0.24, 0)], [box(0.018, 0.14, 0.17), 0x3a3230, Mx(0.424, 0.24, 0)], [box(0.44, 0.12, 0.3), R, Mx(-0.13, 0.22, 0)], [box(0.05, 0.2, 0.28), 0x5a2a22, Mx(-0.3, 0.34, 0)], [box(0.18, 0.04, 0.27), 0x5a2a22, Mx(-0.2, 0.29, 0)], [box(0.1, 0.07, 0.24), 0x7a4a2c, Mx(-0.41, 0.26, 0)], [box(0.012, 0.13, 0.26), 0xc8dce4, Mx(0.1, 0.36, 0, 0, 0, 0.15)], [box(0.015, 0.016, 0.28), GOLD, Mx(0.09, 0.43, 0, 0, 0, 0.15)], [cyl(0.008, 0.008, 0.14, 6), IRON, Mx(0.03, 0.32, -0.06, 0, 0, 0.7)], [new THREE.TorusGeometry(0.045, 0.008, 6, 16), B, Mx(-0.02, 0.37, -0.06, 0, LIE, 0).multiply(Mx(0, 0, 0, -0.6))], [new THREE.CylinderGeometry(0.03, 0.01, 0.08, 10), GOLD, Mx(0.08, 0.32, -0.17, 0, 0, -LIE)], [ball(0.018, 7, 5), B, Mx(0.03, 0.32, -0.17)]];
-  for (const s of [-1, 1]) { P.push([cyl(0.036, 0.03, 0.05, 12), GOLD, Mx(0.43, 0.32, s * 0.12, 0, 0, LIE)], [cyl(0.03, 0.03, 0.052, 12), 0xfff0b8, Mx(0.434, 0.32, s * 0.12, 0, 0, LIE)], [box(0.34, 0.012, 0.07), B, Mx(-0.02, 0.13, s * 0.19)]); for (const x of [0.29, -0.31]) { P.push([new THREE.TorusGeometry(0.095, 0.02, 8, 20), 0x26262a, Mx(x, 0.115, s * 0.17)], [cyl(0.022, 0.022, 0.05, 10), GOLD, Mx(x, 0.115, s * 0.17, LIE)], [new THREE.TorusGeometry(0.125, 0.012, 4, 12, Math.PI * 0.85), R, Mx(x, 0.125, s * 0.18, 0, 0, 0.24)]); for (let i = 0; i < 4; i++) P.push([box(0.18, 0.009, 0.009), 0xf0d890, Mx(x, 0.115, s * 0.17, 0, 0, i * Math.PI / 4)]); } }
-  for (let i = 0; i < people; i++) { const z = i ? 0.07 : -0.07, col = i ? 0x3a6a8a : 0x6a5a44; P.push([cyl(0.045, 0.06, 0.14, 10), col, Mx(-0.19, 0.38, z)], [ball(0.05), SKIN, Mx(-0.185, 0.5, z)], [ball(0.053, 10, 6).scale(1, 0.75, 1), i ? 0xc89a3c : 0x3a2c24, Mx(-0.193, 0.522, z)], [box(0.12, 0.024, 0.024), col, Mx(-0.12, 0.4, z + (i ? 0.03 : -0.02), 0, 0, i ? 0.7 : -0.1)]); if (!i) for (const s of [-1, 1]) P.push([cyl(0.014, 0.014, 0.012, 9), 0x2a2624, Mx(-0.138, 0.505, z + s * 0.018, 0, 0, LIE)]); }
-  if (flag) { const x = 1.05; P.push([cyl(0.045, 0.075, 0.3, 10), 0x2f3a4a, Mx(x, 0.2, 0)], [ball(0.05), SKIN, Mx(x, 0.41, 0)], [cyl(0.04, 0.045, 0.08, 12), 0x18181c, Mx(x, 0.48, 0)], [cyl(0.07, 0.07, 0.01, 14), 0x18181c, Mx(x, 0.445, 0)], [cyl(0.006, 0.006, 0.4, 5), WOOD, Mx(x + 0.09, 0.42, 0.06, 0, 0, -0.2)], [box(0.17, 0.12, 0.008), 0xd82a24, Mx(x + 0.04, 0.55, 0.06)]); }
-  return P;
-}
-export function duck(): Part[] { return [[ball(0.06).scale(1.4, 0.75, 0.9), 0xf8f4e8, Mx(0, 0.035, 0)], [ball(0.033), 0xf8f4e8, Mx(0.075, 0.1, 0)], [cyl(0.015, 0.02, 0.05, 7), 0xf8f4e8, Mx(0.06, 0.07, 0)], [box(0.035, 0.01, 0.022), 0xe8902a, Mx(0.118, 0.095, 0)], [ball(0.025, 6, 5).scale(1.2, 0.8, 0.8), 0xe8e2d2, Mx(-0.085, 0.06, 0)]]; }
-/** a ring that spreads from the mast */
-export function wave(): Part[] { return [[new THREE.TorusGeometry(1, 0.03, 5, 40), 0xffd890, Mx(0, 0, 0, LIE)]]; }
-/** a note over a roof */
-export function note(): Part[] { return [[ball(0.05, 9, 6).scale(1.2, 0.85, 0.6), 0x3a2c4a, Mx(-0.03, 0, 0, 0, 0, 0.3)], [box(0.012, 0.2, 0.012), 0x3a2c4a, Mx(0.022, 0.1, 0)], [box(0.07, 0.03, 0.012), 0x3a2c4a, Mx(0.05, 0.185, 0, 0, 0, -0.4)]]; }

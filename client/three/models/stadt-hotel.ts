@@ -1,0 +1,14 @@
+// [Smaller download] Part of what only a grown town needs (stadt.ts): buildings from about 100 people on.
+import { box, cyl } from "./kit.ts";
+import { bench, boxFaces, chimney, doorway, gableRoof, lantern, windowAt } from "./parts.ts";
+import { arch } from "./akademie.ts";
+import type { BCtx } from "./kinds.ts";
+import { CREAM, IRON, LIE, PLANK, POST, STONE, walls } from "./hotel.ts";
+
+export function telegrafenamt(c: BCtx, W: number, D: number) {
+  const { kit, snow } = c, w = W * 0.72, d = D * 0.58, h = 0.92, cz = -D / 2 + d / 2 + 0.16, Z = cz + d / 2, F = boxFaces(w, d, 0.1, 0, cz), G = 0x3f6a54; kit.add("stone", box(w + 0.08, 0.14, d + 0.08), { pos: [0, 0.07, cz], color: STONE }); kit.add("plaster", box(w, h, d), { pos: [0, h / 2 + 0.1, cz], color: 0xf0e4c4 }); for (const y of [0.14, 0.58, h + 0.08]) kit.add("wood", box(w + 0.03, 0.05, d + 0.03), { pos: [0, y, cz], color: G }); for (const a of [-1, 1]) for (const b of [-1, 1]) kit.add("wood", box(0.06, h, 0.06), { pos: [a * w / 2, h / 2 + 0.1, cz + b * d / 2], color: G }); gableRoof(kit, snow, { key: "slate", color: 0x505c60, length: w, span: d, eaveY: h + 0.12, pitch: 0.75, cx: 0, cz, gableKey: "plaster", gableColor: 0xf0e4c4 });
+  doorway(kit, F.front, -0.3, { w: 0.25, h: 0.48, col: G, frame: CREAM, steps: 1 }); arch(kit, 0.24, 0.32, Z, 0.42, 0.24, G); for (const s of [F.left, F.right]) windowAt(kit, s, 0, 0.42, walls(c, G)); kit.add("paint", box(0.62, 0.14, 0.02), { pos: [0, 0.89, Z + 0.03], color: 0x24382e }); for (let i = 0; i < 7; i++) kit.add("paint", box(i % 3 ? 0.022 : 0.06, 0.022, 0.012), { pos: [-0.22 + i * 0.072, 0.89, Z + 0.044], color: 0xf4e8c0 });
+  // the mast on the roof with cross arms, porcelain and wires that come in over the gable
+  const x = w * 0.26, y0 = h + 0.34, H = 1.05; kit.add("wood", cyl(0.026, 0.034, H, 9), { pos: [x, y0 + H / 2, cz], color: POST }); for (const [y, L] of [[0.62, 0.5], [0.86, 0.38]] as const) { kit.add("wood", box(L, 0.03, 0.03), { pos: [x, y0 + y, cz], color: POST }); for (const s of [-0.44, -0.18, 0.18, 0.44]) kit.add("paint", cyl(0.012, 0.02, 0.05, 8), { pos: [x + s * L, y0 + y + 0.04, cz], color: 0xf4f6f4 }); } for (const s of [-1, 1]) kit.add("metal", cyl(0.004, 0.004, 0.74, 4), { pos: [x + s * 0.13, y0 + 0.3, cz], rot: [0, 0, s * 0.36], color: IRON }); kit.add("metal", cyl(0.006, 0.006, 0.62, 4), { pos: [x - 0.3, y0 + 0.36, cz + 0.02], rot: [0, 0, -0.9], color: IRON });
+  c.chimneys.push(chimney(kit, snow, -w * 0.32, cz - 0.1, h, h + d * 0.4 + 0.3)); bench(kit, W * 0.24, D / 2 - 0.22, 0, 0.5); lantern(kit, F.front, -0.1, 0.6); kit.add("wood", cyl(0.13, 0.13, 0.16, 16), { pos: [-W / 2 + 0.24, 0.13, D / 2 - 0.26], rot: LIE, color: PLANK }); kit.add("metal", cyl(0.1, 0.1, 0.12, 16), { pos: [-W / 2 + 0.24, 0.13, D / 2 - 0.26], rot: LIE, color: 0xb87a3c });
+}

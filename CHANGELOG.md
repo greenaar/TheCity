@@ -3,6 +3,25 @@
 What changed in this fork of TheCity, newest first. It builds on [Anselm68/TheCity](https://github.com/Anselm68/TheCity) (the original) and [Marx2/TheCity](https://github.com/Marx2/TheCity). Details of the mechanics are in
 [docs/](docs/).
 
+## 2026-12-31 – evening classes, beavers, soap, salt, paper and bells
+
+### Added
+- **Evening classes:** from 60 people on the council may pay for lamps in the school. Three evenings a week adults learn a second trade, first of all one that is short of hands, and step in when people are missing. Two teachers can teach the opposite.
+- **Beavers:** a family dams up a pond beside the river, fells a few trees and has young. The council decides whether they may stay, are carried to a quieter place, or find their dam open. The pond can reach the gardens.
+- **Soap maker** (65 people): a shorter wash day, less illness, and scented bars as presents. Now and then a batch turns half the village green.
+- **Salt works** (80 people): an explorer finds a salt spring, and beside it brine steams in long pans. Food lasts longer, and the towns pay well. The spring can run weak for a season.
+- **Paper mill** (100 people): rags become paper with the village's own watermark. Children collect the rags; thieves take them from the washing line.
+- **Bell foundry** (120 people): everybody watches the casting. Every bell has a name, a weight and its own note, and the church strikes the hours with the village's own bells. A bell can crack at its first ring.
+- All six have a [gate](docs/gates.md), a pair of god mode events, a line in the Land tab and texts in English, German and Polish.
+
+### Changed
+- **Less to download for young villages:** what only a grown town has (railway, tram, fountain, steamer and more) is fetched when there is something of it to see. After the first picture a village now loads about 177 KB instead of about 220; a grown town loads about 56 KB more.
+- New posts rather go to people who do not have one already.
+
+### Fixed
+- The haystack beside a crashed flying machine and the one at the ski contest no longer take each other's place.
+- Things that need free ground, such as a hot spring or a festival meadow, no longer appear in the churchyard or a park, and no house is built on top of a spring.
+
 ## 2026-12-31 – only god mode asks for a password
 
 ### Changed

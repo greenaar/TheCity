@@ -8,7 +8,7 @@ import type { AgentView } from "./state.ts";
 import { T } from "./text/klang.ts";
 
 const KEY = "thecity.sound", LAYERS: Layer[] = ["wind", "rain", "river", "birds", "crickets", "mill", "smithy", "inn", "stage", "crowd", "band"];
-export interface Scene { x: number; z: number; dist: number; minute: number; season: Ear["season"]; rain: boolean; wind?: number; perHour: number; buildings: Building[]; agents: Map<string, AgentView>; river?: RiverView; stage?: { x: number; y: number; on: boolean }; /** [Band] */ band?: BandView; known?: boolean; forest?: number; mapW: number }
+export interface Scene { x: number; z: number; dist: number; minute: number; season: Ear["season"]; rain: boolean; wind?: number; perHour: number; buildings: Building[]; agents: Map<string, AgentView>; river?: RiverView; stage?: { x: number; y: number; on: boolean }; /** [Band] */ band?: BandView; /** [Bell foundry] */ bells?: { f: number }[]; known?: boolean; forest?: number; mapW: number }
 
 let on = localStorage.getItem(KEY) === "1", ctx: AudioContext | undefined, master: GainNode, G: Record<Layer, GainNode>, noise: AudioBuffer;
 let lastMinute = -1, lastCalc = 0, tolledDay = "", next: Partial<Record<Layer, number>> = {}, level: Record<Layer, number> | undefined;
@@ -90,6 +90,6 @@ export function updateKlang(s: Scene) {
     const church = D(best((b) => b.kind === "church")), h = Math.floor(s.minute / 60), day = `${h}`; // a funeral: a slow deep bell
     if (mourners >= 4 && h >= 9 && h < 12 && tolledDay !== day && church !== undefined) { tolledDay = day; for (let i = 0; i < 6; i++) bell(now + 0.1 + i * 2.6, 196, 0.5 * (0.35 + 0.65 * Math.max(0, 1 - church / 60))); } else if (h >= 12) tolledDay = "";
   }
-  if (lastMinute >= 0) { const n = strokes(lastMinute, s.minute, s.perHour); if (n) { const c = s.buildings.find((b) => b.kind === "church"), d = c ? Math.hypot(c.x - s.x, c.y - s.z) : 99; if (c) for (let i = 0; i < n; i++) bell(now + 0.05 + i * 1.15, 262, 0.55 * (0.3 + 0.7 * Math.max(0, 1 - d / 60))); } }
+  if (lastMinute >= 0) { const n = strokes(lastMinute, s.minute, s.perHour); if (n) { const c = s.buildings.find((b) => b.kind === "church"), d = c ? Math.hypot(c.x - s.x, c.y - s.z) : 99; if (c) for (let i = 0; i < n; i++) bell(now + 0.05 + i * 1.15, s.bells?.length ? s.bells[i % s.bells.length]!.f : 262 /* [Bell foundry] the village's own, in turn */, 0.55 * (0.3 + 0.7 * Math.max(0, 1 - d / 60))); } }
   lastMinute = s.minute; if (level) events(now, level, s.season);
 }

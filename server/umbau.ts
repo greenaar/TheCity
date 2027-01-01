@@ -21,7 +21,7 @@ export const UMBAU = {
   work: { new: 1500, down: 420, road: 70 }, save: 0.45, price: { base: 60, tile: 22, home: 40, road: 5 }, street: { near: 6, far: 15, longer: 1.5, lane: 7 }, bad: 0.05, comfort: 25,
 };
 /** public buildings that may move: nothing about them belongs to the place */
-export const MOVES = new Set(["schulhaus", "buecherei", "spital", "brauhaus", "druckerei", "hochschule", "erfinderhaus", "posthaus", "museum", "musikpavillon", "glashaus", "kaffeehaus", "akademie", "alchemie", "malstube", "spritzenhaus", "kassenhaus", "telegrafenamt", "fotoatelier", "kaeserei", "spielzeug", "kino", "barbierstube", "tischlerei", "zahnstube", "konditorei", "kaufhaus", "kinderstube", "fundbuero", "backofen", "redaktion", "tierarztpraxis", "detektei", "schokofabrik", "hotel", "altbauhof", "vermessung"]);
+export const MOVES = new Set(["schulhaus", "buecherei", "spital", "brauhaus", "druckerei", "hochschule", "erfinderhaus", "posthaus", "museum", "musikpavillon", "glashaus", "kaffeehaus", "akademie", "alchemie", "malstube", "spritzenhaus", "kassenhaus", "telegrafenamt", "fotoatelier", "kaeserei", "seifensiederei", "papiermuehle", "spielzeug", "kino", "barbierstube", "tischlerei", "zahnstube", "konditorei", "kaufhaus", "kinderstube", "fundbuero", "backofen", "redaktion", "tierarztpraxis", "detektei", "schokofabrik", "hotel", "altbauhof", "vermessung"]);
 const CREW = new Set(["carpenter", "woodcutter", "smith", "brickmaker", "limeburner", "miner", "charcoaler", "farmer", "potter"]);
 type Pt = { x: number; y: number };
 export type RebuildKind = "ruin" | "lane" | "roll" | "move" | "replace" | "street";

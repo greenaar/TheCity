@@ -1,0 +1,16 @@
+// [Smaller download] Part of what only a grown town needs (stadt.ts): buildings from about 100 people on.
+import * as THREE from "three";
+import { box, cyl } from "./kit.ts";
+import type { BCtx } from "./kinds.ts";
+import { CREAM, PLANK, POST, STONE } from "./sommer.ts";
+
+export function flugfeld(c: BCtx, W: number, D: number) {
+  const { kit } = c, w = W * 0.56, d = D * 0.66, cx = -W * 0.18, cz = -D / 2 + d / 2 + 0.12, z = cz + d / 2, h = 0.5, R = w / 2, SHED = 0x8a9a8a; kit.add("stone", box(w + 0.08, 0.06, d + 0.08), { pos: [cx, 0.03, cz], color: STONE }); for (const s of [-1, 1]) kit.add("planks", box(0.06, h, d), { pos: [cx + s * (R - 0.03), h / 2 + 0.04, cz], color: SHED }); kit.add("planks", box(w, h, 0.05), { pos: [cx, h / 2 + 0.04, cz - d / 2 + 0.025], color: SHED });
+  // the round roof, with ribs, and the end wall under it
+  const arc = (r: number, len: number) => new THREE.CylinderGeometry(r, r, len, 26, 1, true, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2).scale(1, 0.62, 1); kit.add("metal", arc(R + 0.05, d + 0.12), { pos: [cx, h + 0.04, cz], color: 0x9a5a48 }); kit.add("metal", arc(R + 0.02, d + 0.1), { pos: [cx, h + 0.03, cz], color: 0x4a3a34 }); for (let i = 0; i < 6; i++) kit.add("metal", new THREE.TorusGeometry(R + 0.055, 0.014, 5, 26, Math.PI).scale(1, 0.62, 1), { pos: [cx, h + 0.04, cz - d / 2 + (i * d) / 5], color: 0x7a4438 }); const back = new THREE.CircleGeometry(R, 24, 0, Math.PI).scale(1, 0.62, 1); kit.add("planks", back, { pos: [cx, h + 0.04, cz - d / 2 + 0.052], color: 0x76867a }); kit.add("planks", back.clone().rotateY(Math.PI), { pos: [cx, h + 0.04, cz - d / 2 - 0.004], color: SHED });
+  // inside: a floor, a workbench, a wing on trestles; a name board across the front
+  kit.add("planks", box(w - 0.1, 0.02, d - 0.05), { pos: [cx, 0.07, cz], color: 0x8a6a48 }); kit.add("wood", box(w * 0.7, 0.03, 0.18), { pos: [cx, 0.3, cz - d / 2 + 0.16], color: PLANK }); for (const s of [-1, 1]) kit.add("wood", box(0.04, 0.24, 0.14), { pos: [cx + s * w * 0.3, 0.18, cz - d / 2 + 0.16], color: POST }); kit.add("paint", box(w * 0.62, 0.13, 0.025), { pos: [cx, h + 0.34, z + 0.05], color: CREAM }); for (let i = 0; i < 10; i++) kit.add("paint", box(0.024 + (i * 5 % 3) * 0.01, 0.055, 0.01), { pos: [cx - w * 0.24 + i * w * 0.053, h + 0.34, z + 0.067], color: 0x2f4a6a });
+  // the windsock on its mast, spare wings against the wall, cans
+  const mx = W / 2 - 0.22, mz = D / 2 - 0.26; kit.add("wood", cyl(0.018, 0.026, 1.5, 7), { pos: [mx, 0.75, mz], color: CREAM }); for (let i = 0; i < 5; i++) kit.add("cloth", new THREE.CylinderGeometry(0.075 - i * 0.008, 0.083 - i * 0.008, 0.11, 12, 1, true), { pos: [mx - 0.09 - i * 0.105, 1.42 - i * i * 0.012, mz], rot: [0, 0, Math.PI / 2 + i * 0.05], color: i % 2 ? 0xfaf6ee : 0xd8482c });
+  for (let i = 0; i < 2; i++) { kit.add("cloth", box(0.24, 0.6, 0.018), { pos: [cx + R + 0.13 + i * 0.05, 0.31, cz + 0.06 - i * 0.2], rot: [0, Math.PI / 2, 0.1 + i * 0.05], color: 0xf0e8d4 }); for (let k = 0; k < 5; k++) kit.add("wood", box(0.24, 0.012, 0.022), { pos: [cx + R + 0.13 + i * 0.05, 0.09 + k * 0.11, cz + 0.06 - i * 0.2], rot: [0, Math.PI / 2, 0.1 + i * 0.05], color: PLANK }); } for (const [x, q, col] of [[0.62, -0.5, 0xc8392c], [0.74, -0.42, 0x3a6ab0]] as const) kit.add("paint", box(0.1, 0.14, 0.06), { pos: [x, 0.07, q], rot: [0, x, 0], color: col });
+}

@@ -10,5 +10,7 @@ async function late<T>(get: () => Promise<T>): Promise<T | undefined> {
 export const scenes = () => late(() => import("./three/szenen.ts"));
 /** the tab "Land" of the overview */
 export const land = () => late(() => import("./land.ts"));
-/** the models of all buildings a young village does not have yet */
+/** the models of the buildings a young village does not have yet */
 export const models = () => late(() => import("./three/models/entw.ts"));
+/** what only a grown town has: railway, tram, fountain … and their buildings */
+export const town = () => late(() => import("./three/stadt.ts"));

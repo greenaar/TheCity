@@ -4,7 +4,6 @@
 // Local frame as in kinds.ts: origin = footprint centre on the ground, front (+Z) faces the door, footprint W × D.
 import * as THREE from "three";
 import { box, cyl, sphere } from "./kit.ts";
-import { bench } from "./parts.ts";
 import type { BCtx } from "./kinds.ts";
 
 const POST = 0x8a2f26, DARK = 0x3a2a22, ROOF = 0x2f5f5a;
@@ -22,13 +21,3 @@ export function teehaus(c: BCtx, W: number, D: number) {
 }
 /** middle of bed i (0 … 5) in the frame of the building */
 export const bedSpot = (i: number): [number, number] => [-0.98 + (i % 3) * 0.62, i < 3 ? -0.42 : 0.3];
-export function botanik(c: BCtx, W: number, D: number) {
-  const { kit, snow } = c, X = W / 2 - 0.12, Z = D / 2 - 0.12; kit.add("stone", box(W - 0.2, 0.02, D - 0.2), { pos: [0, 0.012, 0], color: 0xd8c8a4 });
-  for (const [x, z, l, along] of [[0, -Z, 2 * X, true], [-X, 0, 2 * Z, false], [X, 0, 2 * Z, false], [-X / 2 - 0.13, Z, X - 0.26, true], [X / 2 + 0.13, Z, X - 0.26, true]] as const) { kit.add("brick", box(along ? l : 0.08, 0.2, along ? 0.08 : l), { pos: [x, 0.1, z], color: 0xb87858 }); kit.add("stone", box(along ? l : 0.11, 0.03, along ? 0.11 : l), { pos: [x, 0.215, z], color: 0xd8d0c0 }); snow.add("snow", box(along ? l : 0.1, 0.02, along ? 0.1 : l), { pos: [x, 0.24, z] }); const n = Math.floor(l / 0.13); for (let i = 0; i <= n; i++) { const q = -l / 2 + i * l / n; kit.add("wood", cyl(0.008, 0.008, 0.2, 5), { pos: [x + (along ? q : 0), 0.32, z + (along ? 0 : q)], color: 0x2f4a3a }); } kit.add("wood", box(along ? l : 0.014, 0.014, along ? 0.014 : l), { pos: [x, 0.4, z], color: 0x2f4a3a }); }
-  // beds with stone rims and little signs
-  for (let i = 0; i < 6; i++) { const [x, z] = bedSpot(i); kit.add("stone", cyl(0.235, 0.245, 0.08, 20), { pos: [x, 0.05, z], color: 0xc8bca4 }); kit.add("paint", cyl(0.2, 0.2, 0.03, 18), { pos: [x, 0.085, z], color: 0x5a3e28 }); kit.add("wood", cyl(0.005, 0.005, 0.13, 4), { pos: [x + 0.17, 0.15, z + 0.17], color: 0x5e3f26 }); kit.add("paint", box(0.075, 0.045, 0.008), { pos: [x + 0.17, 0.22, z + 0.172], rot: [-0.3, 0, 0], color: 0xf4eedc }); }
-  // the glasshouse on the right
-  { const gx = 0.98, gz = -0.16, w = 0.62, d = 1.0, h = 0.46, F = 0xeef2ec; kit.add("brick", box(w, 0.14, d), { pos: [gx, 0.07, gz], color: 0xb87858 }); kit.add("glassLit", box(w - 0.04, h - 0.1, d - 0.04), { pos: [gx, 0.32, gz], color: 0xc8e8dc, win: [0.35, 0.5] }); for (const s of [-1, 1]) { kit.add("glassLit", box(0.37, 0.012, d), { pos: [gx + s * w / 4, 0.63, gz], rot: [0, 0, -s * 0.72], color: 0xc8e8dc, win: [0.35, 0.5] }); for (let k = 0; k <= 5; k++) { kit.add("paint", box(0.38, 0.018, 0.016), { pos: [gx + s * w / 4, 0.636, gz - d / 2 + k * d / 5], rot: [0, 0, -s * 0.72], color: F }); kit.add("paint", box(0.016, h - 0.08, 0.016), { pos: [gx + s * w / 2, 0.32, gz - d / 2 + k * d / 5], color: F }); } snow.add("snow", box(0.36, 0.02, d), { pos: [gx + s * w / 4, 0.65, gz], rot: [0, 0, -s * 0.72] }); } kit.add("paint", box(0.03, 0.03, d + 0.04), { pos: [gx, 0.76, gz], color: F }); for (const s of [-1, 1]) for (const x of [-1, 0, 1]) kit.add("paint", box(0.016, x ? h : 0.62, 0.016), { pos: [gx + x * w / 2, x ? 0.3 : 0.42, gz + s * d / 2], color: F }); kit.add("paint", box(0.2, 0.4, 0.02), { pos: [gx, 0.22, gz + d / 2 + 0.004], color: 0x3a6a4a }); }
-  // pergola over the gate with climbing green
-  for (const s of [-1, 1]) for (const z of [Z - 0.14, Z + 0.06]) kit.add("wood", box(0.035, 0.72, 0.035), { pos: [s * 0.22, 0.36, z], color: 0xf0e8d8 }); for (let k = 0; k < 6; k++) kit.add("wood", box(0.56, 0.02, 0.025), { pos: [0, 0.74, Z - 0.18 + k * 0.055], color: 0xf0e8d8 }); for (let i = 0; i < 22; i++) { const s = i % 2 ? 1 : -1, y = 0.12 + (i * 0.037) % 0.66; kit.add("paint", sphere(0.042 + (i % 3) * 0.012, 7, 5), { pos: [i < 14 ? s * 0.23 : -0.25 + (i - 14) * 0.07, i < 14 ? y : 0.77, Z - 0.13 + (i % 4) * 0.055], color: i % 5 === 0 ? 0xe08aa0 : [0x4a7a3a, 0x5a8a44][i % 2]! }); } bench(kit, 0.42, 0.56, 0, 0.34);
-}

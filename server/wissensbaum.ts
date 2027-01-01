@@ -209,7 +209,7 @@ export interface ProjectDef {
   work: number;
   needs?: string[]; pop?: number; era?: number; stadt?: boolean; after?: string[];
   /** building placed for it (kind, size, near what) */
-  bld?: { kind: string; w: number; h: number; near: "plaza" | "sea" | "river" | "stream" | "school" | "mill" | "edge" | "hills" | "forest" | "spring" | "peak" | "well" };
+  bld?: { kind: string; w: number; h: number; near: "brine" | "plaza" | "sea" | "river" | "stream" | "school" | "mill" | "edge" | "hills" | "forest" | "spring" | "peak" | "well" };
   /** improves the building of another project instead of placing one: [project id or "church", stage] */
   improves?: [string, 2 | 3];
   mods?: Partial<Record<Lever, number>>;
@@ -312,6 +312,11 @@ const PROJECT_DATA: Omit<ProjectDef, "name" | "the" | "what" | "benefit">[] = [
   { id: "zoo", taler: 260, mat: { bretter: 80, stein: 50, eisen: 10, naegel: 60 }, work: 12000, pop: 80, bld: { kind: "zoo", w: 4, h: 4, near: "edge" }, mods: {} },
   { id: "dynamo", taler: 680, mat: { eisen: 24, ziegel: 40, glas: 12 }, work: 16000, pop: 160, after: ["gaswerk"], improves: ["maschinenhaus", 2], mods: {} },
   // [Dairy] [Toys] [Telephone] [Moving pictures] [Tram] (server/kaeserei.ts, spielzeug.ts, telefon.ts, kino.ts, tram.ts)
+  // [Soap maker] [Salt works] [Paper mill] [Bell foundry] (server/seife.ts, salz.ts, papier.ts, glocke.ts)
+  { id: "seifensiederei", taler: 130, mat: { bretter: 30, ziegel: 30, eisen: 2 }, work: 6500, pop: 65, needs: ["seife"], bld: { kind: "seifensiederei", w: 2, h: 2, near: "edge" }, mods: {} },
+  { id: "saline", taler: 260, mat: { bretter: 60, stein: 50, eisen: 5, naegel: 40 }, work: 10000, pop: 80, bld: { kind: "saline", w: 3, h: 2, near: "brine" }, mods: {} },
+  { id: "papiermuehle", taler: 320, mat: { bretter: 80, stein: 50, eisen: 4, naegel: 60 }, work: 12000, pop: 100, needs: ["papier"], bld: { kind: "papiermuehle", w: 3, h: 2, near: "river" }, mods: {} },
+  { id: "glockengiesserei", taler: 380, mat: { ziegel: 80, stein: 50, bretter: 40, eisen: 6 }, work: 13000, pop: 120, bld: { kind: "glockengiesserei", w: 3, h: 2, near: "edge" }, mods: {} },
   { id: "kaeserei", taler: 110, mat: { bretter: 40, stein: 40, naegel: 30 }, work: 6500, pop: 45, bld: { kind: "kaeserei", w: 2, h: 2, near: "edge" }, mods: {} },
   { id: "spielzeug", taler: 120, mat: { bretter: 50, naegel: 40 }, work: 6000, pop: 55, bld: { kind: "spielzeug", w: 2, h: 2, near: "plaza" }, mods: {} },
   { id: "fernsprechamt", taler: 520, mat: { ziegel: 70, bretter: 40, eisen: 16, glas: 8 }, work: 14000, pop: 150, after: ["telegrafenamt"], bld: { kind: "fernsprechamt", w: 2, h: 2, near: "plaza" }, mods: {} },

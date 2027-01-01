@@ -57,6 +57,8 @@ server/            Simulation und Server (Bun, TypeScript)
   storchennest.ts, seifenkiste.ts, fundbuero.ts   Storchennest; Seifenkistenrennen; Fundbüro
   zeitkapsel.ts, schokofabrik.ts, seilbahn.ts   Zeitkapsel; Schokoladenfabrik; Seilbahn
   backofen.ts, angeln.ts, uhrmacher.ts   Backhaus; Seilfloß und Wettangeln; Uhrturm
+  abend.ts, biber.ts, seife.ts     Abendkurs; Biber; Seifensiederei
+  salz.ts, papier.ts, glocke.ts    Saline; Papiermühle; Glockengießerei
   palmenhaus.ts, redaktion.ts, raddampfer.ts   Palmenhaus; Zeitungsredaktion; Raddampfer
   vogelscheuche.ts, eiswagen.ts, tierarzt.ts   Vogelscheuchen; Eiswagen; Tierarztpraxis
   detektei.ts, skihuette.ts, rohrpost.ts   Detektei; Skihang; Rohrpost

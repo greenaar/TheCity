@@ -970,11 +970,12 @@ Project `dampfersteg`, 180 people, 1400 coins, after the engine house, by the ri
 The five buildings are in `client/three/models/dampfer.ts`; embers, loaves, raft, rods, scale, hands, figures, vine, flower, goat, newspaper, ship, pier and sandbank in `client/three/dampfer3d.ts`, drawn by `werk3d.ts` (`fourteenth`, `sail`).
 
 ## 159. How the program for the browser is split (`server/buendel.ts`, `client/spaeter.ts`)
-`bundle()` builds an entry and several parts. The page `client/index3d.html` lists the parts that the first picture needs (`@PARTS`) and loads them side by side with one progress bar. Three parts follow by themselves: the models of later buildings (`client/three/models/entw.ts`, see below), the scenes of the expansions (`client/three/szenen.ts`, class `Scenes`) while the ground is being built, and the Land tab (`client/land.ts`) when it is opened, or when the browser has nothing else to do.
+`bundle()` builds an entry and several parts. The page `client/index3d.html` lists the parts that the first picture needs (`@PARTS`) and loads them side by side with one progress bar. Four parts follow by themselves: the models of later buildings (`client/three/models/entw.ts`, see below), the scenes of the expansions (`client/three/szenen.ts`, class `Scenes`) while the ground is being built, the Land tab (`client/land.ts`) when it is opened, or when the browser has nothing else to do, and what only a grown town has (`client/three/stadt.ts`) as soon as there is something of it to draw.
 
 - The name of a part contains a hash of its contents, so it can be cached for ever. After a deploy the old names are gone: `spaeter.ts` tries again after 1.5 and 5 seconds and then reloads the page once (`sessionStorage`, key `thecity.parts`). If it still fails, the village works without its fairs and ferris wheels.
-- Never import `szenen.ts`, `land.ts` or anything that only they need from the start program; otherwise it moves back into the first download. `tools/budget-check.ts` measures this: at most 460 KB packed for the first picture, 240 KB later, and the late parts may not be fetched at the start. The same goes for `models/entw.ts`: ask `isEntwKind()` in `client/three/models/arten.ts`, which holds only the list of kinds.
+- Never import `szenen.ts`, `land.ts` or anything that only they need from the start program; otherwise it moves back into the first download. `tools/budget-check.ts` measures this: at most 460 KB packed for the first picture, 200 KB later for every village, 80 KB more for a grown town, and the late parts may not be fetched at the start. The same goes for `models/entw.ts`: ask `isEntwKind()` in `client/three/models/arten.ts`, which holds only the list of kinds.
 - The server looks at the village: if it has such a building, the page lists the models too (`models` in `buendel.ts`) and the first picture waits for them. Otherwise they follow later, and `scene.ts` (`modelsHere`) then builds the houses that had been waiting. A new kind of building in `entw.ts` must be added to `arten.ts`.
+- **The grown town** (`stadt.ts`): railway, tram, gas and arc lamps, fountain, steamer, Ferris wheel and the like from about 100 people on. Moving things are in `TownFx` (`stadt3d.ts`), the models in `buildTown()` (`models/stadt.ts`), which kinds and figures count in `TOWN` and `THINGS` (`arten.ts`). `main3d.ts` asks `isTown()` every two seconds and fetches the part; if the village has such a building when the page opens, the first picture waits for it. `WerkFx` (`werk3d.ts`) and `TownFx` share the base class `Things` (`dinge3d.ts`). Whatever a village can have with less than about 80 people belongs in `werk3d.ts` and `entw.ts`, everything else in the town's part.
 
 ## 160. Scarecrow contest (`server/vogelscheuche.ts`, class `Vogelscheuchen`, `sim.scheuchen`)
 ![Scarecrows on the fields](images/scarecrows.jpg)
@@ -1188,3 +1189,47 @@ Check: `tools/building-book-check.ts`, in all languages.
 - **Village check** (`server/lage.ts`, `GET /check`): plain text in English, read-only; the limits are in `LAGE`.
 
 Check: `tools/work-check.ts`, in all languages.
+
+## 181. Evening classes (`server/abend.ts`, class `Abendschule`, `sim.abend`)
+From 60 people on, with a school and a teacher, the council may pay for lamps (vote `abend_licht`, `ABEND.price`). On the days in `ABEND.days` there is class from 18:18 to 21:00.
+
+- `enrol()` picks somebody between 17 and 55, more likely the curious and farmers. The subject is the trade that is shortest of hands (`economy.demandTable()`), otherwise one of `LIKED`.
+- An evening adds 3 to 5.5 % (`gain`), so a trade takes about two seasons. Then `stepIn()` may send the person over with `economy.becomes()`: only if the new trade is short and the old one can spare somebody, at most one every three days. The old trade stays in `pupils` with skill 1, so the way back is open.
+- Gate `twoteachers`: everybody loses 15 %. The book (`abend_buch`) makes it rare.
+
+Check: `tools/evening-check.ts`, in all languages.
+
+## 182. Beavers (`server/biber.ts`, class `Biber`, `sim.biber`)
+From 40 people and day 50 on a family may settle on free ground within 4.5 tiles of the river. The pond (4 × 3 tiles) is full after a month, costs 7 per tile to walk through (`wade()` in `sim.walkCost`), and no building or tree takes its place (`keep()`).
+
+- `forst.gnaw()` fells the nearest grown tree, one in five days and at most seven.
+- Votes: `biber_frage` (leave them?), then `biber_umzug` (carry them 30 to 62 tiles out, or open the dam). An open dam is mended; after the second time they leave for 120 to 220 days.
+- Gate `beaverpond`: the pond tramples part of the crop. `biber_rohr` lays a pipe.
+
+Drawn by `client/three/biber3d.ts` and `beavers()` in `werk3d.ts`; in winter they stay in the lodge. Check: `tools/beaver-check.ts`, in all languages.
+
+## 183. Soap maker (`server/seife.ts`, class `Seifensieder`, `sim.seife`)
+Project `seifensiederei` (65 people, law `seife`). A kettle every six days. Bars go to the households (`geld.supply("seife")`, those with least first), to wash day (`quick()`: 65 % of the time), to friends as presents and to the towns.
+
+Gate `greensoap`: about half the village gets `look.green` for three to five days; `client/three/people-look.ts` paints the skin. `seife_probe` makes it rare. Check: `tools/soap-check.ts`, in all languages.
+
+## 184. Salt works (`server/salz.ts`, class `Saline`, `sim.saline`)
+From day 220 on, with a tenth of the country explored, an explorer finds a spring: 7 × 5 free tiles, so that the works fit beside it. Project `saline` (80 people, `near: "brine"`) makes about a sack a day and burns a little wood; without wood it is half as much. Salt goes to households and towns; levers `verderb` 0.92 and `handel` 1.01.
+
+Gate `brine`: 30 % for 60 to 90 days, twice as likely in a dry summer. `salz_tiefer` digs a shaft. Check: `tools/salt-check.ts`, in all languages.
+
+`freeSpot()` (`platz.ts`) now leaves out every building, also those one can walk through such as the churchyard, and everything in `map.keep`. `transport.nearBuilding()` keeps houses off the hot spring, the beaver pond and the salt spring.
+
+## 185. Paper mill (`server/papier.ts`, class `Papiermuehle`, `sim.papiermuehle`)
+Project `papiermuehle` (100 people, law `papier`, by the river). Rags come from the households (0.022 per person and day) and from children who go round after school; one rag makes seven sheets, more with practice. The village uses 0.09 sheets per person and day, the rest is sold by the 90. Levers `lehre` 1.04 and `forschung` 1.03 while there is paper.
+
+Gate `rags`: 5 to 12 pieces of washing disappear. `papier_lumpen` buys rags outside. Check: `tools/papermill-check.ts`, in all languages.
+
+## 186. Bell foundry (`server/glocke.ts`, class `Glockengiesser`, `sim.glocke`)
+Project `glockengiesserei` (120 people). Metal collects for about two months, then a casting day is set; from 17:00 to 21:00 people stand round the pit. The bell cools for 5 to 8 days and is rung. The first three hang in the church, lowest note first (about 220, 277 and 330 Hz), and `client/klang.ts` strikes the hours with them in turn. Later ones are sold for 150 coins.
+
+Gate `crackedbell`: it cracks at the first ring, and 55 % of the metal is left. `glocke_ruhe` lets bells cool twice as long. Check: `tools/bell-check.ts`, in all languages.
+
+Salt works, paper mill and bell foundry are in `client/three/models/stadt-gewerke.ts`, pit and spring in `client/three/gewerke3d.ts` (part of the grown town); the soap house is in `client/three/models/siederei.ts`.
+
+In `amt.ts`, `choose()` now rather takes somebody who has no other post.

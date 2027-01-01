@@ -96,6 +96,8 @@ server/            simulation and server (Bun, TypeScript)
   storchennest.ts, seifenkiste.ts, fundbuero.ts   stork nest; soapbox race; lost property office
   zeitkapsel.ts, schokofabrik.ts, seilbahn.ts   time capsule; chocolate factory; cable car
   backofen.ts, angeln.ts, uhrmacher.ts   village oven; raft on a rope and fishing contest; clock tower
+  abend.ts, biber.ts, seife.ts               evening classes; beavers; soap maker
+  salz.ts, papier.ts, glocke.ts             salt works; paper mill; bell foundry
   palmenhaus.ts, redaktion.ts, raddampfer.ts   palm house; newspaper office; paddle steamer
   vogelscheuche.ts, eiswagen.ts, tierarzt.ts   scarecrow contest; ice cream cart; vet
   detektei.ts, skihuette.ts, rohrpost.ts   detective; ski hill; tube mail
