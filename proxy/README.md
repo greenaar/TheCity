@@ -36,6 +36,6 @@ Optional and off by default. [Caddy](https://caddyserver.com) runs as one more c
 ## Good to know
 
 - **`BIND_ADDR=127.0.0.1` and `TRUST_PROXY=1` belong together.** With `TRUST_PROXY=1` the village believes the address the proxy reports. If its own port stays open, anybody can go around the login, and invent addresses to get around the lockout for wrong god-mode passwords.
-- The login decides who may **watch**. God mode, saves and the speed have their own password (`data/god-password.txt`).
+- The login decides who gets in. Whoever is in can also change the speed and the settings, load and delete saves and start a new village. Only god mode has a password of its own (`data/god-password.txt`).
 - The desktop client in `desktop/` cannot answer a login. Use a browser, or remove `basic_auth`.
 - Your own proxy (nginx, Traefik, ...) works too. It has to pass WebSocket upgrades for `/ws` and append the visitor's address as the last entry of `X-Forwarded-For`.
