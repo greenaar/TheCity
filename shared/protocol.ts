@@ -974,7 +974,7 @@ export type ServerMsg =
   | { type: "chronicle"; entry: ChronicleEntry }
   | { type: "agentDetail"; detail: AgentDetail }
   | { type: "next"; all: { k: string; need: string[] }[] } // [What comes next] the whole list, on request
-  | { type: "godAuth"; ok: boolean; ctx?: "speed" | "game" }   // [God password] ctx "speed": a speed change was refused; "game": the game menu was refused
+  | { type: "godAuth"; ok: boolean }   // [God password]
   // [Knowledge & Chronicle] a new issue of the village newspaper (the init message carries the last ones in `zeitung`)
   | { type: "zeitung"; issue: ZeitungIssue }
   // [Land] the explored-tiles mask changed (same encoding as WorldMap.known)
@@ -1112,21 +1112,21 @@ export type GodEvent = "harvest_fail" | "stranger" | "storm" | "festival" | "pla
   | "romance_night";
 
 export type ClientMsg =
-  | { type: "setSpeed"; speed: number; pw?: string }   // 0 (pause), 1, 10, 60, 600 — [Speed password] needs the god password
+  | { type: "setSpeed"; speed: number }   // 0 (pause), 1, 10, 60, 600
   | { type: "inspect"; id: string }       // server replies with agentDetail
   | { type: "god"; event: GodEvent; pw?: string; target?: string }   // [God password] pw required by the server; target = selected agent for person events
   | { type: "next" }                    // [What comes next] asks for the whole list
   | { type: "godAuth"; pw: string }                  // [God password] server answers with godAuth ok
   // [Saves] all need the god password; the server answers with saves / gameOp (or godAuth ok=false, ctx "game")
-  | { type: "saveList"; pw?: string }
-  | { type: "llmDebug"; level: number; pw?: string }  // [LLM debug] 0 off, 1 requests, 2 deep; answered with saves
-  | { type: "saveGame"; name: string; pw?: string }
-  | { type: "deleteSave"; name: string; pw?: string }
-  | { type: "loadGame"; name: string; pw?: string }              // restarts the server into that save
-  | { type: "petitions"; on: boolean; pw?: string }            // [Petitions] the setting (off by default)
-  | { type: "answer"; id: number; choice: string; pw?: string } // [Petitions] the player's answer
-  | { type: "animal"; act: AnimalCare; at?: string; pw?: string } // [Animals] only while petitions are on
-  | { type: "newGame"; lang: Lang; seed?: number; start?: Start; pw?: string }; // restarts the server into a fresh village (random seed if absent)
+  | { type: "saveList" }
+  | { type: "llmDebug"; level: number }  // [LLM debug] 0 off, 1 requests, 2 deep; answered with saves
+  | { type: "saveGame"; name: string }
+  | { type: "deleteSave"; name: string }
+  | { type: "loadGame"; name: string }              // restarts the server into that save
+  | { type: "petitions"; on: boolean }            // [Petitions] the setting (off by default)
+  | { type: "answer"; id: number; choice: string } // [Petitions] the player's answer
+  | { type: "animal"; act: AnimalCare; at?: string } // [Animals] only while petitions are on
+  | { type: "newGame"; lang: Lang; seed?: number; start?: Start }; // restarts the server into a fresh village (random seed if absent)
 
 // ---------- [Monthly report] monthly report of innovations (server/monatsbericht.ts, GET /reports, /reports/<id>) ----------
 export interface BerichtItem { text: string; tag?: "neu" | "weg" | "plus" | "minus" | "info" }

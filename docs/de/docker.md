@@ -39,7 +39,7 @@ Dauerhaft geht es mit `THECITY_AI=0` in der `.env`. Dann überall, wo auf dieser
 
 ## Gott-Modus und Tempo
 
-Gott-Modus und Tempo-Knöpfe bleiben gesperrt, bis es ein Passwort gibt. Es liegt im Datenvolume und gilt sofort, ohne Neustart:
+Der Gott-Modus bleibt gesperrt, bis es ein Passwort gibt. Es liegt im Datenvolume und gilt sofort, ohne Neustart:
 
 ```bash
 docker compose exec thecity sh -c "printf '%s' 'passwort-waehlen' > /app/data/god-password.txt"

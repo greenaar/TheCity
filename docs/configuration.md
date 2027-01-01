@@ -27,7 +27,7 @@ Command-line options, environment variables and files the server reads. Options 
 | `LLM_REASONING_EFFORT` | — | passed to the model servers as `reasoning_effort` (for models that think too long) |
 | `THECITY_NO_RESPAWN=1` | off | loading a save or starting a new village restarts the server: with this it only exits, and a supervisor such as systemd or `tools/run-server.sh` starts it again. Containers do this by themselves |
 | `THECITY_ROOT` | script location | repository root for the shell/Python helpers in `ai/` and `tools/` |
-| `data/god-password.txt` | missing = locked | password for god mode and speed changes |
+| `data/god-password.txt` | missing = locked | password for god mode |
 | `data/discord.json` | — | `{"channel": "…", "mention": "…"}` for the Discord helper scripts |
 
 ## Game balance

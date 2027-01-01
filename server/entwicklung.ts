@@ -1080,7 +1080,7 @@ export class Entwicklung {
     const reserveFood = P * 1.8 * TUNING.vorratTage; // rations
     const food: Record<string, number> = { korn: 0.75, mehl: 0.9, brot: 1, fleisch: 1.2, gemuese: 0.7, kaese: 1.1 };
     if (food[g]) {
-      const extra = s.food - reserveFood;
+      const extra = Math.min(s.food - reserveFood, ec.spareFood()); // [Work] never what is needed until the next harvest
       if (extra <= 0) return 0;
       const keep = g === "brot" ? P * 1.2 : g === "korn" ? P * 30 : 0;
       return Math.max(0, Math.min((st[g] ?? 0) - keep, extra / food[g]! * 0.5));

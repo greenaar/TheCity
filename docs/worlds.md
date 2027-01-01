@@ -35,7 +35,7 @@ Everything the running village produces lives in `data/` (git-ignored):
 - `world.json`: the save game, written regularly and on shutdown (`SIGINT`)
 - `saves/`: worlds saved by name under Settings, and `autosave`, the world that was running before you loaded another one or started a new village
 - `reports/`: season reports (older ones: monthly, yearly) and look-backs as Markdown
-- `dialogues.jsonl`, `llm-capture.jsonl`: dialogue log and optional prompt capture
+- `dialogues.jsonl`, `llm-capture.jsonl`: dialogue log and optional prompt capture (past 1 GB the older half of the capture is dropped)
 - `god-password.txt`, `discord.json`: local secrets and settings
 
 To back up the village, copy `data/world.json` while the server is stopped, or any time (it is written atomically). To start a new village, stop the server and move `world.json` away.

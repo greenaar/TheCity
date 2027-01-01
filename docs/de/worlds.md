@@ -34,7 +34,7 @@ Alles, was das laufende Dorf erzeugt, liegt in `data/` (von Git ignoriert):
 - `world.json`: der Spielstand, regelmäßig und beim Beenden (`SIGINT`) geschrieben
 - `saves/`: unter Einstellungen mit Namen gespeicherte Welten und `autosave`, die Welt, die vor dem Laden oder dem neuen Dorf lief
 - `reports/`: Berichte jeder Jahreszeit (ältere: monatlich, jährlich) und Rückblicke als Markdown
-- `dialogues.jsonl`, `llm-capture.jsonl`: Protokoll der Dialoge und die optionale Prompt-Erfassung
+- `dialogues.jsonl`, `llm-capture.jsonl`: Protokoll der Dialoge und die optionale Prompt-Erfassung (über 1 GB entfällt die ältere Hälfte der Erfassung)
 - `god-password.txt`, `discord.json`: lokale Geheimnisse und Einstellungen
 
 Zum Sichern kopiert man `data/world.json`, jederzeit, denn die Datei wird atomar geschrieben. Für ein neues Dorf den Server stoppen und `world.json` beiseitelegen.

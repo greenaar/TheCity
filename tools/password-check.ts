@@ -1,0 +1,19 @@
+// Only god mode has a password: speed, settings and saves work without it, god events do not, and a page of another site can use none of it.
+// Usage: bun run tools/password-check.ts
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"; import { tmpdir } from "node:os"; import { join, resolve } from "node:path";
+import { GROW } from "../server/wachstum.ts"; import { T as LAND } from "../client/text/land.ts";
+let fails = 0; const ok = (x: boolean, what: string) => { console.log(`  ${x ? "ok" : "FAIL"}: ${what}`); if (!x) fails++; };
+const dir = mkdtempSync(join(tmpdir(), "pw-")), port = 20000 + Math.floor(Math.random() * 20000); writeFileSync(join(dir, "god-password.txt"), "pw");
+const proc = Bun.spawn([process.execPath, "run", resolve(import.meta.dir, "../server/main.ts"), "--no-ai", "--port", String(port), "--data", dir], { env: { ...process.env, THECITY_NO_RESPAWN: "1" }, stdout: "ignore", stderr: "ignore" });
+for (let k = 0; k < 150; k++) { try { if ((await fetch(`http://127.0.0.1:${port}/health`)).ok) break; } catch { /* not yet */ } await Bun.sleep(200); }
+async function talk(msgs: object[], headers: Record<string, string> = {}) { const got: any[] = [], ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers } as any); ws.onmessage = (e) => got.push(JSON.parse(String(e.data))); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; }); for (const m of msgs) { ws.send(JSON.stringify(m)); await Bun.sleep(150); } await Bun.sleep(300); ws.close(); return got; }
+const speed = async () => (await talk([])).find((m) => m.type === "init").time.speed as number, saves = async () => ((await talk([{ type: "saveList" }])).find((m) => m.type === "saves")?.saves ?? []).map((s: any) => s.name) as string[], refused = (r: any[]) => r.some((m) => m.type === "godAuth" && !m.ok), page = { origin: `http://127.0.0.1:${port}` }, other = { origin: "https://example.org" };
+try {
+  await talk([{ type: "setSpeed", speed: 0 }], page); ok(await speed() === 0, "the speed needs no password");
+  const r = await talk([{ type: "saveGame", name: "home" }, { type: "llmDebug", level: 0 }, { type: "petitions", on: true }], page); ok((await saves()).includes("home") && !refused(r), "neither do saves and settings"); ok(!!(await talk([])).find((m) => m.type === "init"), "the village still answers");
+  ok(refused(await talk([{ type: "god", event: "storm" }], page)) && refused(await talk([{ type: "god", event: "storm", pw: "no" }], page)), "god events are refused without the right password"); ok(!refused(await talk([{ type: "god", event: "fair_weather", pw: "pw" }], page)), "and work with it");
+  await talk([{ type: "setSpeed", speed: 60 }, { type: "deleteSave", name: "home" }], other); ok(await speed() === 0 && (await saves()).includes("home"), "a page of another site can do nothing"); ok((await talk([], other)).some((m) => m.type === "init"), "but it may watch");
+  await talk([{ type: "setSpeed", speed: 1 }], { origin: "https://city.example", host: "city.example" }); ok(await speed() === 1, "behind a proxy the name counts"); await talk([{ type: "setSpeed", speed: 10 }], { origin: "https://city.example:8443", "x-forwarded-host": "city.example" }); ok(await speed() === 10, "also when only the proxy knows it");
+} finally { proc.kill(); await proc.exited; rmSync(dir, { recursive: true, force: true }); }
+const line = LAND.mapLine(128, 96, 10, 10, false), next = (u: number, t: number) => LAND.mapLine(128, 96, u, t, false).includes(String(Math.round(GROW.tamed * 100))); ok(line.includes(`${Math.round(GROW.at * 100)} %`) && line.includes(`${Math.round(GROW.tamed * 100)} %`), `the Land tab names the limits that count: ${line}`); ok(!next(10, 90) && next(10, 80), "and says so when they are reached");
+console.log(fails ? `${fails} FAILED` : "all ok"); process.exit(fails ? 1 : 0);

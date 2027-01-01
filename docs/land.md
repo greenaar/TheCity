@@ -1180,3 +1180,11 @@ What the panel of a shared building shows (`client/hausbuch.ts`, `GET /building?
 - **Goods and achievements** are read when somebody asks. A new kind of building needs a line in `COUNT` (module, field, label) or `MAKES` (good, sources in `economy.ts`), and its label in `server/text/hausbuch.ts`. Facts for one kind only are in `own()`.
 
 Check: `tools/building-book-check.ts`, in all languages.
+
+## 180. Work and spare grain (`server/economy.ts`)
+- **`spareFood()`**: rations left over when everybody has eaten until the next harvest is in (day 130), with 45 days on top, some growth of the village and the seed. A full barn in autumn is therefore not spare: it has to last until summer. `entw.surplus()` (caravans, neighbour towns) follows the same limit.
+- **`sellGrain()`**: every ten days between the harvest and the end of the year, if there is a merchant; at most half of what is spare and one cart (120) per 40 people, 0.1 coins each, booked as surplus in the ledger.
+- **`spareFarmers()`**: farmers beyond the number needed plus a fifth. In `dailyRetrain()` they count as surplus, but only towards a trade that is short of people and never while food is rationed. `pickJob()` sends newcomers to such a trade first.
+- **Village check** (`server/lage.ts`, `GET /check`): plain text in English, read-only; the limits are in `LAGE`.
+
+Check: `tools/work-check.ts`, in all languages.

@@ -39,7 +39,7 @@ To make this permanent, set `THECITY_AI=0` in `.env`. Then use `docker compose u
 
 ## God mode and speed
 
-God mode and the speed buttons stay locked until there is a password. It lives in the data volume and works at once, without a restart:
+God mode stays locked until there is a password. It lives in the data volume and works at once, without a restart:
 
 ```bash
 docker compose exec thecity sh -c "printf '%s' 'choose-a-password' > /app/data/god-password.txt"
