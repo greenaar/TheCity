@@ -96,6 +96,9 @@ Ausgelöste Ereignisse kümmern sich nicht um die [Schwellen](gates.md): Sie tre
 | Springflut | Wale | Steinschlag | Adlerjahr |
 | Ein Pferd geht durch | Wilde Herde | Grasbrand | Alles grün |
 | Das Schwein frisst sie | Trüffeljahr | | |
+| Streit im Abendkurs | Heller Abend | Biberflut | Biberfamilie |
+| Grüne Seife | Rosenseife | Schwache Sole | Weißes Gold |
+| Lumpendiebe | Feines Papier | Glocke springt | Alle Glocken läuten |
 
 Weitere Knöpfe gibt es für Feste, Fremde, Karawanen, Entdeckungen, Projekte, Gilden, Gäste, das höhere Wesen und die Liebe.
 

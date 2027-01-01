@@ -17,7 +17,8 @@ import { isEntwKind } from "./models/arten.ts"; // [Development] schoolhouse, gr
 
 /** [Smaller download] the models of later buildings arrive after the start; until then such a building stands there without a body (scene.ts builds it anew) */
 let later: typeof import("./models/entw.ts") | undefined;
-export const giveModels = (m: typeof import("./models/entw.ts")) => { later = m; };
+export const giveModels = (m: typeof import("./models/entw.ts")) => { later = m; later.giveTown(town); };
+let town: typeof import("./models/stadt.ts").buildTown | undefined; export const giveTown = (b: typeof town) => { town = b; later?.giveTown(b); };
 
 /** [Stork nest] every building that is on screen right now, with its chimneys */
 const ROOFS = new Map<string, { root: THREE.Object3D; flues: THREE.Vector3[] }>(), RAY = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0);

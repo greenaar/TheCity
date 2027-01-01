@@ -8,9 +8,8 @@ import { box, cyl, sphere } from "./kit.ts";
 import { bench, boxFaces, doorway, gableRoof, windowAt, type WallStyle } from "./parts.ts";
 import type { BCtx } from "./kinds.ts";
 
-const POST = 0x5e3f26, PLANK = 0x9a7a54, STONE = 0xa8a090, GOLD = 0xd8a840, IRON = 0x3a3a3e, CREAM = 0xf0e6d0, LIE: [number, number, number] = [Math.PI / 2, 0, 0];
+export const POST = 0x5e3f26, PLANK = 0x9a7a54, STONE = 0xa8a090, GOLD = 0xd8a840, IRON = 0x3a3a3e, CREAM = 0xf0e6d0, LIE: [number, number, number] = [Math.PI / 2, 0, 0];
 const walls = (c: BCtx, shutter: number): WallStyle => ({ timber: false, timberCol: POST, frameCol: CREAM, shutterCol: shutter, flowerBoxes: true, litChance: 0.6, rnd: c.rnd });
-
 export function imkerei(c: BCtx, W: number, D: number) {
   const { kit, snow, rnd } = c, w = W * 0.52, d = D * 0.42, h = 0.56, cx = -W / 2 + w / 2 + 0.14, cz = -D / 2 + d / 2 + 0.14, F = boxFaces(w, d, 0.06, cx, cz); kit.add("stone", box(w + 0.06, 0.1, d + 0.06), { pos: [cx, 0.05, cz], color: STONE }); kit.add("planks", box(w, h, d), { pos: [cx, h / 2 + 0.06, cz], color: 0x6f8a5a });
   gableRoof(kit, snow, { key: "wood", color: 0x7a5a3a, length: w, span: d, eaveY: h + 0.06, pitch: 0.8, cx, cz, gableKey: "planks", gableColor: 0x6f8a5a, gableTimber: null, overhang: 0.12, thick: 0.05 }); doorway(kit, F.front, -0.2, { w: 0.22, h: 0.42, col: 0xe0b848, frame: CREAM }); windowAt(kit, F.front, 0.24, 0.24, walls(c, 0xe0b848));
@@ -23,7 +22,6 @@ export function imkerei(c: BCtx, W: number, D: number) {
   // flowers in front
   kit.add("paint", box(W - 0.3, 0.05, 0.34), { pos: [0, 0.025, D / 2 - 0.26], color: 0x5a4028 }); kit.details(() => { const K = [0x8a5ac8, 0xe8c040, 0xe86a8a, 0xf4f0e8, 0x5a7ad8]; for (let i = 0; i < 34; i++) { const x = (rnd() - 0.5) * (W - 0.4), q = D / 2 - 0.26 + (rnd() - 0.5) * 0.28, y = 0.1 + rnd() * 0.12; kit.add("paint", cyl(0.006, 0.008, y, 4), { pos: [x, y / 2 + 0.04, q], color: 0x5a8a3a }); kit.add("paint", sphere(0.024 + rnd() * 0.014, 6, 5), { pos: [x, y + 0.05, q], color: K[Math.floor(rnd() * 5)]! }); } });
 }
-
 /** a straight fence of posts and two rails (or iron bars) from a to b */
 function fence(c: BCtx, x0: number, z0: number, x1: number, z1: number, iron = false, H = 0.42) {
   const { kit } = c, L = Math.hypot(x1 - x0, z1 - z0), yaw = -Math.atan2(z1 - z0, x1 - x0), n = Math.max(1, Math.round(L / (iron ? 0.085 : 0.42))), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2; for (let i = 0; i <= n; i++) kit.add(iron ? "metal" : "wood", iron ? cyl(0.008, 0.008, H, 4) : box(0.05, H, 0.05), { pos: [x0 + (x1 - x0) * i / n, H / 2, z0 + (z1 - z0) * i / n], color: iron ? IRON : POST });
@@ -43,11 +41,4 @@ export function zoo(c: BCtx, W: number, D: number) {
   // the gate with a sign, a trough, benches, a few shrubs
   for (const s of [-1, 1]) { kit.add("wood", box(0.08, 0.98, 0.08), { pos: [s * 0.27, 0.49, Z], color: POST }); kit.add("gold", sphere(0.045, 10, 7), { pos: [s * 0.27, 1.02, Z], color: GOLD }); } kit.add("planks", box(0.72, 0.2, 0.04), { pos: [0, 0.88, Z], color: 0x3a6a4a }); for (const [x, y, r] of [[0, 0.875, 0.042], [-0.05, 0.93, 0.018], [0, 0.945, 0.018], [0.05, 0.93, 0.018]] as const) kit.add("paint", cyl(r, r, 0.05, 12), { pos: [x, y, Z], rot: LIE, color: CREAM });
   bench(kit, 0.14, 0.75, -Math.PI / 2, 0.42); kit.add("wood", box(0.4, 0.1, 0.14), { pos: [0.62, 0.06, 0.52], color: PLANK }); kit.add("thatch", box(0.36, 0.04, 0.1), { pos: [0.62, 0.12, 0.52], color: 0xd8c060 }); for (let i = 0; i < 6; i++) kit.add("paint", sphere(0.09 + rnd() * 0.05, 8, 6), { pos: [(i % 2 ? 1 : -1) * 0.2, 0.08, -1.6 + i * 0.12], color: i % 2 ? 0x4f7f38 : 0x6a9a48 });
-}
-
-export function dynamo(c: BCtx, W: number, D: number) {
-  const { kit } = c, x = W * 0.3, z = D / 2 - 0.3, CU = 0xc87a3c; kit.add("stone", box(0.6, 0.08, 0.36), { pos: [x, 0.04, z], color: STONE }); kit.add("metal", cyl(0.15, 0.15, 0.32, 20), { pos: [x, 0.24, z], rot: [0, 0, Math.PI / 2], color: 0x2f5a4a }); for (const s of [-0.12, -0.04, 0.04, 0.12]) kit.add("metal", new THREE.TorusGeometry(0.152, 0.018, 6, 20), { pos: [x + s, 0.24, z], rot: [0, Math.PI / 2, 0], color: CU });
-  kit.add("metal", cyl(0.022, 0.022, 0.52, 8), { pos: [x, 0.24, z], rot: [0, 0, Math.PI / 2], color: 0xb0b0b4 }); kit.add("metal", cyl(0.1, 0.1, 0.03, 18), { pos: [x - 0.24, 0.24, z], rot: [0, 0, Math.PI / 2], color: IRON }); kit.add("gold", box(0.12, 0.07, 0.012), { pos: [x, 0.25, z + 0.156], color: GOLD });
-  // a mast with four insulators, a lamp that shows that it works
-  const m = W / 2 - 0.14, q = D / 2 - 0.16; kit.add("wood", cyl(0.026, 0.036, 1.7, 8), { pos: [m, 0.85, q], color: POST }); for (const y of [1.36, 1.56]) { kit.add("wood", box(0.4, 0.03, 0.03), { pos: [m - 0.08, y, q], color: POST }); for (const s of [-0.24, -0.08, 0.08]) kit.add("paint", cyl(0.012, 0.02, 0.05, 7), { pos: [m + s, y + 0.04, q], color: 0xf4f6f4 }); } kit.add("glassLit", sphere(0.06, 12, 8), { pos: [m - 0.1, 1.18, q], color: 0xfff4d0 }); kit.add("metal", cyl(0.02, 0.05, 0.05, 10), { pos: [m - 0.1, 1.255, q], color: IRON }); kit.add("metal", box(0.12, 0.014, 0.014), { pos: [m - 0.05, 1.28, q], color: IRON });
 }

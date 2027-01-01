@@ -1,0 +1,11 @@
+// [Salt works] [Bell foundry] Things of the two trades that change: the salt spring in the grass, and the casting pit with the metal running.
+import * as THREE from "three";
+import { Mx, box, cyl, type Part } from "./bits.ts";
+import { ball } from "./dinge3d.ts";
+import { PIT, bellShape } from "./models/stadt-gewerke.ts";
+
+/** the spring as the explorer finds it: a pool with white crusts, and a goat's footprints */
+export const brineSpring = (weak: boolean) => (): Part[] => { const P: Part[] = [[cyl(0.56, 0.62, 0.05, 20), 0xe8e4d8, Mx(0, 0.02, 0)], [cyl(weak ? 0.24 : 0.44, weak ? 0.24 : 0.44, 0.02, 20), 0xa8dcd8, Mx(0, 0.045, 0)]]; for (let i = 0; i < 18; i++) { const a = i * 0.35, r = 0.5 + (i * 5 % 4) * 0.05; P.push([ball(0.05 + (i * 7 % 4) * 0.014), i % 4 === 1 ? 0xb8ae9c : 0xfafaf6, Mx(Math.cos(a) * r, 0.045, Math.sin(a) * r)]); } for (let i = 0; i < 5; i++) P.push([new THREE.ConeGeometry(0.03, 0.09 + i % 2 * 0.05, 5), 0xfcfcfa, Mx(Math.cos(i * 1.3) * 0.5, 0.09, Math.sin(i * 1.3) * 0.5, 0, i)]); return P; };
+/** round the pit, in the frame of the building: earth on top of a bell that cools, or the glowing metal */
+export const coolingPit = (W: number, D: number) => (): Part[] => { const p = PIT(W, D), P: Part[] = [[new THREE.ConeGeometry(0.34, 0.2, 14), 0x7a5f42, Mx(p.x, 0.11, p.z)], [bellShape(0.12), 0xb08038, Mx(p.x, 0.2, p.z)]]; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.78; P.push([cyl(0.012, 0.014, 0.3, 5), 0x5e4028, Mx(p.x + Math.cos(a) * 0.48, 0.15, p.z + Math.sin(a) * 0.48)]); } for (const s of [-1, 1]) P.push([box(0.68, 0.008, 0.008), 0xd8c8a0, Mx(p.x, 0.28, p.z + s * 0.34)], [box(0.008, 0.008, 0.68), 0xd8c8a0, Mx(p.x + s * 0.34, 0.28, p.z)]); return P; };
+export const moltenPit = (W: number, D: number) => (): Part[] => { const p = PIT(W, D), P: Part[] = [[cyl(0.27, 0.27, 0.03, 22), 0xffb030, Mx(p.x, 0.045, p.z)], [cyl(0.14, 0.14, 0.034, 18), 0xfff0a0, Mx(p.x, 0.047, p.z)], [box(0.06, 0.02, 0.5), 0xff9a20, Mx(p.x + 0.05, 0.1, p.z - 0.5)]]; for (let i = 0; i < 14; i++) { const a = i * 2.4; P.push([ball(0.012), i % 2 ? 0xffd060 : 0xff8a20, Mx(p.x + Math.cos(a) * (0.1 + i * 0.018), 0.12 + (i * 5 % 7) * 0.07, p.z + Math.sin(a) * (0.1 + i * 0.018))]); } return P; };

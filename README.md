@@ -12,7 +12,7 @@
 
 - **A world with consequences.** Bread is grown, milled and baked. Houses decay, winters are long, debts are due.
 - **People with a mind of their own.** Temperament, conscience, memory, friends and feuds decide what somebody does next.
-- **A village that grows up.** 50 settlers can become a town with a railway, a theatre and tube mail. 163 [expansions](docs/features.md) start by themselves when the time has come.
+- **A village that grows up.** 50 settlers can become a town with a railway, a theatre and tube mail. 169 [expansions](docs/features.md) start by themselves when the time has come.
 - **Hardships that wait.** Nothing dangerous happens until the village [can bear it](docs/gates.md).
 - **AI if you want it.** Local language models can write conversations and the newspaper. Without them the village runs on rules and still has plenty to say.
 - **Three languages:** English, German and Polish.

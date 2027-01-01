@@ -19,7 +19,7 @@ import {
   initNext, loadLand, showNext, // [What comes next]
   onGodAuth, sendSpeed, // [Password hardening]
 } from "./ui3d.ts";
-import { models as fetchModels, scenes as fetchScenes } from "./spaeter.ts"; import { isEntwKind } from "./three/models/arten.ts"; // [Smaller download]
+import { models as fetchModels, scenes as fetchScenes, town as fetchTown } from "./spaeter.ts"; import { isEntwKind, isTown, isTownKind } from "./three/models/arten.ts"; // [Smaller download]
 import type { Scenes } from "./three/szenen.ts";
 import { clamp } from "./util.ts";
 import { addZeitung, initZeitung, setZeitung } from "./zeitung.ts"; // [Knowledge & Chronicle] Dorfzeitung
@@ -61,7 +61,11 @@ const wildFx = new WildFx(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?
 const animals = new Animals(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0); // [Villagers] dogs, cats, horses, pigs, geese, bird flocks
 /** [Smaller download] everything the first picture does not need; it is on its way while the ground is being built */
 let scenes: Scenes | undefined, goal: typeof import("./three/szenen.ts").entwTarget | undefined;
-void fetchScenes().then((m) => { if (m) { goal = m.entwTarget; scenes = new m.Scenes(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0, (x, z) => world.terrain?.waterLevelAt(x, z) ?? 0); } void loadLand(); });
+void fetchScenes().then((m) => { if (m) { goal = m.entwTarget; scenes = new m.Scenes(world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0, (x, z) => world.terrain?.waterLevelAt(x, z) ?? 0); joinTown(); } void loadLand(); });
+/** the part a grown town needs: fetched as soon as the village has something in it, and only then */
+let townPart: typeof import("./three/stadt.ts") | undefined, townOnItsWay: Promise<void> | undefined, townAsked = 0;
+const joinTown = () => { if (townPart) scenes?.townHere(townPart.TownFx, world.scene, (x, z) => world.terrain?.heightAt(x, z) ?? 0, (x, z) => world.terrain?.waterLevelAt(x, z) ?? 0); };
+const needTown = () => townOnItsWay ??= fetchTown().then((m) => { if (m) { townPart = m; joinTown(); world.townHere(m.buildTown); } });
 const modelsHere = fetchModels().then((m) => { if (m) world.modelsHere(m); });
 const cc = world.camCtl;
 setCamAdapter({
@@ -175,8 +179,8 @@ let initialised = false, drawable = false;
 /** [Loading] the graphics card prepares its programs in the background, then the first picture is drawn and the loading screen goes */
 async function firstPicture() {
   loadText("loadPicture"); progress(60, 78); await new Promise((r) => setTimeout(r, 0));
-  if (S.buildings.some((b) => isEntwKind(b.kind))) await modelsHere; // a grown town waits for its models, a village does not
-await ready(world.renderer, world.scene, cc.cam);
+  await Promise.all([S.buildings.some((b) => isEntwKind(b.kind)) && modelsHere, S.buildings.some((b) => isTownKind(b.kind)) && needTown()]); // a grown town waits for its models, a village does not
+  await ready(world.renderer, world.scene, cc.cam);
   drawable = true;
 }
 let clockBase = { minute: 0, at: 0, speed: 1 };
@@ -445,8 +449,9 @@ function frame(now: number) {
     wildFx.update(dt, { map: S.map, wild: S.stats?.wild, agents: S.agents, cam: cc.target, night: world.sky?.state.night ?? 0 });
   }
   if (world.terrain && t) scenes?.update(S.stats, S.map ?? undefined, S.buildings, S.agents, world.terrain.plaza, { now: now / 1000, dt, total: ((t.year - 1) * 360 + t.day - 1) * 1440 + minute, minute, day: ov.day ?? t.day, clock: world.clock, night: world.sky?.state.night ?? 0, season: ov.season ?? t.season, eye: { x: cc.target.x, z: cc.target.z, dist: cc.cdist, cam: cc.cam.position } });
+  if (!townOnItsWay && now > townAsked) { townAsked = now + 2000; if (isTown(S.buildings, S.stats)) void needTown(); }
   if (scenes) world.carry(scenes.werk.carried); // [Moving day]
-  if (t && S.map) updateKlang({ x: cc.cx, z: cc.cz, dist: cc.cdist, minute, season: ov.season ?? t.season, rain: sky.rain + sky.hail + sky.snow > 0.15, wind: sky.wind, perHour: 60 * REAL_SECONDS_PER_VILLAGE_MINUTE / Math.max(0.01, clockBase.speed), buildings: S.buildings, agents: S.agents, river: S.stats?.river, stage: S.stats?.stage, band: S.stats?.band, forest: forestNear(cc.cx, cc.cz), mapW: S.map.width }); // [Sound]
+  if (t && S.map) updateKlang({ x: cc.cx, z: cc.cz, dist: cc.cdist, minute, season: ov.season ?? t.season, rain: sky.rain + sky.hail + sky.snow > 0.15, wind: sky.wind, perHour: 60 * REAL_SECONDS_PER_VILLAGE_MINUTE / Math.max(0.01, clockBase.speed), buildings: S.buildings, agents: S.agents, river: S.stats?.river, stage: S.stats?.stage, band: S.stats?.band, bells: S.stats?.bell?.list, forest: forestNear(cc.cx, cc.cz), mapW: S.map.width }); // [Sound]
   if (world.terrain && S.stats?.entw?.fx) { // [World] roads dirt→gravel→stone, bridge art by level
     const fx = S.stats.entw.fx;
     world.terrain.setRoadGrade(fx.road ?? 0, fx.cx, fx.cy, fx.R);

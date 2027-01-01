@@ -96,6 +96,9 @@ Events you trigger ignore the [gates](gates.md): they strike on the first day an
 | Spring tide | Whales | Rockfall | Eagle year |
 | A horse bolts | Wild herd | Grass fire | Green flush |
 | The pig eats it | Truffle year | | |
+| Teachers quarrel | Bright evening | Beaver flood | Beaver family |
+| Green batch | Rose soap | Weak brine | White gold |
+| Rag thieves | Fine paper | Cracked bell | All bells ring |
 
 There are more buttons for festivals, strangers, caravans, discoveries, projects, guilds, visitors, the higher being and romance.
 

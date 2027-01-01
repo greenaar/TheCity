@@ -63,6 +63,7 @@ Sorted by the day on which a gate can open at the earliest. A year has 360 days.
 | **umbrella** | two people swear that the same umbrella is theirs | 190 – 700 | 73 – 145 | 3.6 – 5 | 7 – 12 |
 | **swim** | somebody gets a cramp in the river and is pulled out | 210 – 840 | 48 – 142 | 3.1 – 4.9 | 4 – 12 |
 | **headcount** | the nursery comes back with one child too few, or one too many | 210 – 720 | 78 – 150 | 3.6 – 5.1 | 7 – 12 |
+| **beaverpond** | the beavers' pond reaches the gardens | 210 – 960 | 52 – 142 | 3.1 – 4.8 | 4 – 12 |
 | **disaster** | floods and failed harvests | 240 – 720 | 75 – 150 | 3.8 – 5.2 | 8 – 14 |
 | **intrigue** | bought votes, and a head of the village who is voted out of office | 240 – 900 | 90 – 180 | 4 – 5.5 | 8 – 14 |
 | **foul** | ditches fill up and the water goes foul | 240 – 900 | 70 – 160 | 3.8 – 5.4 | 6 – 12 |
@@ -83,6 +84,7 @@ Sorted by the day on which a gate can open at the earliest. A year has 360 days.
 | **weather** | a wrong forecast in the harvest | 300 – 1020 | 70 – 160 | 3.6 – 5 | 6 – 12 |
 | **dairy** | cheese spoils in the cellar or is stolen | 300 – 1080 | 55 – 150 | 3.3 – 5 | 5 – 13 |
 | **flea** | an heirloom is sold by mistake | 300 – 1080 | 52 – 148 | 3.2 – 5 | 5 – 13 |
+| **twoteachers** | two teachers teach the opposite in the evening classes | 300 – 1140 | 70 – 162 | 3.5 – 5.1 | 7 – 14 |
 | **wrongclock** | the clock on the tower is wrong for days, and everybody believes it | 320 – 980 | 88 – 165 | 3.7 – 5.1 | 8 – 14 |
 | **barber** | a haircut goes wrong | 330 – 1110 | 58 – 152 | 3.3 – 5 | 6 – 13 |
 | **mixup** | the vet's patients go home with the wrong people | 340 – 1020 | 94 – 172 | 3.8 – 5.2 | 8 – 14 |
@@ -102,6 +104,7 @@ Sorted by the day on which a gate can open at the earliest. A year has 360 days.
 | **fashion** | moths in the cloth and quarrels over colours | 360 – 1080 | 80 – 170 | 3.8 – 5.2 | 8 – 14 |
 | **mountain** | people get lost in the fog, avalanches bury the hut | 360 – 1140 | 70 – 165 | 3.6 – 5.2 | 7 – 13 |
 | **toys** | the puppets offend somebody | 360 – 1140 | 62 – 155 | 3.4 – 5 | 6 – 13 |
+| **greensoap** | a batch of soap turns people green | 360 – 1200 | 76 – 168 | 3.6 – 5.1 | 8 – 14 |
 | **icehouse** | most of the ice in the cellar melts | 400 – 1140 | 58 – 150 | 3.2 – 5 | 5 – 13 |
 | **buried** | nobody remembers where the time capsule was buried | 400 – 1200 | 93 – 170 | 3.8 – 5.2 | 9 – 15 |
 | **sea** | shipwrecks and storm surges at the harbour | 420 – 1200 | 80 – 170 | 3.8 – 5.2 | 9 – 15 |
@@ -133,6 +136,7 @@ Sorted by the day on which a gate can open at the earliest. A year has 360 days.
 | **tooth** | the wrong tooth is pulled | 540 – 1380 | 94 – 190 | 3.9 – 5.4 | 9 – 18 |
 | **tunnel** | rock comes down behind the crew in the tunnel | 540 – 1500 | 95 – 200 | 4 – 5.6 | 11 – 17 |
 | **hedge** | somebody is still in the maze at supper time | 540 – 1440 | 113 – 208 | 4 – 5.5 | 11 – 17 |
+| **brine** | the salt spring runs weak for a season | 540 – 1440 | 92 – 186 | 3.9 – 5.3 | 10 – 17 |
 | **vine** | a plant climbs out of the palm house and takes the street | 560 – 1500 | 120 – 215 | 4.1 – 5.6 | 11 – 18 |
 | **wrongman** | the detective accuses the wrong person | 580 – 1540 | 124 – 220 | 4.2 – 5.6 | 11 – 18 |
 | **print** | rumours in print and forbidden pamphlets | 600 – 1500 | 110 – 220 | 4.2 – 5.8 | 15 – 21 |
@@ -142,6 +146,7 @@ Sorted by the day on which a gate can open at the earliest. A year has 360 days.
 | **bike** | somebody rides into the market stalls | 600 – 1440 | 75 – 175 | 3.7 – 5.2 | 9 – 16 |
 | **likeness** | the statue looks nothing like the person | 600 – 1560 | 123 – 218 | 4.2 – 5.6 | 12 – 18 |
 | **vat** | a vat of chocolate runs over, and the street is sticky for days | 660 – 1680 | 133 – 228 | 4.3 – 5.7 | 13 – 19 |
+| **rags** | rag thieves raid the washing lines | 660 – 1620 | 112 – 210 | 4.1 – 5.5 | 12 – 19 |
 | **ruin** | bankruptcies and bank runs | 720 – 1620 | 150 – 250 | 4.4 – 6 | 13 – 19 |
 | **circus** | the lion gets out, the tent comes down, somebody runs away with the circus | 720 – 1560 | 70 – 165 | 3.6 – 5.1 | 7 – 13 |
 | **lens** | a great discovery turns out to be a fly on the lens | 720 – 1800 | 132 – 235 | 4.4 – 5.8 | 14 – 21 |
@@ -150,6 +155,7 @@ Sorted by the day on which a gate can open at the earliest. A year has 360 days.
 | **zoo** | an animal gets out of the zoo | 780 – 1620 | 90 – 185 | 3.9 – 5.3 | 9 – 16 |
 | **boat** | a rowing boat in the park tips over | 780 – 1680 | 122 – 222 | 4.3 – 5.8 | 13 – 22 |
 | **pipe** | a water pipe bursts; in winter the street becomes an ice rink | 780 – 1860 | 153 – 255 | 4.6 – 6 | 16 – 23 |
+| **crackedbell** | a bell cracks at its first ring | 780 – 1800 | 132 – 232 | 4.3 – 5.7 | 14 – 21 |
 | **steam** | a burst boiler and strikes | 840 – 1800 | 125 – 230 | 4.4 – 5.8 | 18 – 26 |
 | **gondola** | the cable car stops halfway in the wind | 860 – 2000 | 173 – 285 | 4.7 – 6.1 | 17 – 24 |
 

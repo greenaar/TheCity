@@ -10,7 +10,7 @@ import { Patcher } from "../shared/karte.ts"; // [Small updates]
 import { ROOT, args, DATA, SAVE, FRESH_FLAG, port, savedWorld, saveError, WORLD_LANG, newGame, NEWGAME_FILE } from "./config.ts"; // must stay the first import: it fixes the world language
 import { bundle, type Part } from "./buendel.ts"; // [Smaller download]
 import { lage, lageText } from "./lage.ts"; // [Village check]
-import { isEntwKind } from "../client/three/models/arten.ts";
+import { isEntwKind, isTown } from "../client/three/models/arten.ts";
 import { copyFileSync, mkdirSync, existsSync, readFileSync, writeFileSync, renameSync, unlinkSync, statSync, readdirSync } from "node:fs";
 import { createHash, timingSafeEqual } from "node:crypto"; // [password hardening]
 import { promisify } from "node:util";
@@ -142,7 +142,7 @@ function save() {
 // fingerprint, versioned by content hash in the HTML, and served with immutable caching; the
 // linked source map is a separate lazy request only devtools asks for.
 type BuiltFile = { js: string; jsGz: Buffer; jsBr?: Uint8Array; map?: string; mapGz?: Buffer; hash: string };
-type BuiltClient = BuiltFile & { parts: Map<string, BuiltFile>; first: string[]; models: string[] };
+type BuiltClient = BuiltFile & { parts: Map<string, BuiltFile>; first: string[]; models: string[]; town: string[] };
 /** the whole village as text. Positions of trees and stones to a thousandth of a tile (always rounded down, so nothing changes its tile): saves half of the message */
 const down = (x: number) => Math.floor(x * 1000) / 1000;
 function initText(m: ServerMsg): string { return JSON.stringify(m.type === "init" ? { ...m, map: { ...m.map, props: m.map.props.map((q) => ({ ...q, x: down(q.x), y: down(q.y), ...(q.v === undefined ? {} : { v: down(q.v) }) })) } } : m); }
@@ -181,7 +181,7 @@ function buildClientBundle(file: string): Promise<BuildResult> {
       const js = p.js.replace(/\/\/# sourceMappingURL=.*$/m, `//# sourceMappingURL=/${name}.map`), res: BuiltFile = { js, jsGz: gzipSync(Buffer.from(js), { level: 6 }), map: p.map, mapGz: p.map ? gzipSync(Buffer.from(p.map), { level: 6 }) : undefined, hash: createHash("sha256").update(js).digest("hex").slice(0, 12) };
       addBrotli(res); return res;
     };
-    return { ...pack(out.entry, file === "main3d.ts" ? "main.js" : "main2d.js"), parts: new Map([...out.parts].map(([name, p]) => [name, pack(p, name)])), first: out.first, models: out.models };
+    return { ...pack(out.entry, file === "main3d.ts" ? "main.js" : "main2d.js"), parts: new Map([...out.parts].map(([name, p]) => [name, pack(p, name)])), first: out.first, models: out.models, town: out.town };
   })();
   clientCache.set(file, { fp, promise });
   promise.then((r) => { if ("error" in r) clientCache.delete(file); }); // retry on the next request after a build error
@@ -261,7 +261,7 @@ async function serveHtml(req: Request, path: string, entry: "main3d.ts" | "main.
     console.error("[build] Error:\n" + built.error);
   } else {
     const script = entry === "main3d.ts" ? "/main.js" : "/main2d.js";
-    html = html.replace(`src="${script}"`, `src="${script}?v=${built.hash}"`).replace("@PROGRAM", `${script}?v=${built.hash}`).replace("@PARTS", [...built.first, ...(sim.buildings.some((b) => isEntwKind(b.kind)) ? built.models : [])].map((n) => `/${n}`).join(" "));
+    html = html.replace(`src="${script}"`, `src="${script}?v=${built.hash}"`).replace("@PROGRAM", `${script}?v=${built.hash}`).replace("@PARTS", [...built.first, ...(sim.buildings.some((b) => isEntwKind(b.kind)) ? built.models : []), ...(isTown(sim.buildings) ? built.town : [])].map((n) => `/${n}`).join(" "));
   }
   html = html.replace("@PROGRAM", "/main.js").replace("@PARTS", ""); // build error: the script itself reports it
   const etag = `"${createHash("sha256").update(html).digest("hex").slice(0, 12)}"`;

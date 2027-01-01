@@ -168,6 +168,18 @@ export const GATES = {
   mushroom: { day: [180, 960], people: [45, 140], density: [3.1, 4.9], learned: [3, 11] },
   /** cheese spoils or is stolen */
   dairy: { day: [300, 1080], people: [55, 150], density: [3.3, 5], learned: [5, 13] },
+  /** [Evening classes] two teachers teach the opposite */
+  twoteachers: { day: [300, 1140], people: [70, 162], density: [3.5, 5.1], learned: [7, 14] },
+  /** [Beavers] the pond reaches the gardens */
+  beaverpond: { day: [210, 960], people: [52, 142], density: [3.1, 4.8], learned: [4, 12] },
+  /** [Soap maker] a batch that turns everybody green */
+  greensoap: { day: [360, 1200], people: [76, 168], density: [3.6, 5.1], learned: [8, 14] },
+  /** [Salt works] the spring runs weak for a season */
+  brine: { day: [540, 1440], people: [92, 186], density: [3.9, 5.3], learned: [10, 17] },
+  /** [Paper mill] thieves on the washing lines */
+  rags: { day: [660, 1620], people: [112, 210], density: [4.1, 5.5], learned: [12, 19] },
+  /** [Bell foundry] the bell cracks at its first ring */
+  crackedbell: { day: [780, 1800], people: [132, 232], density: [4.3, 5.7], learned: [14, 21] },
   /** the puppets offend somebody */
   toys: { day: [360, 1140], people: [62, 155], density: [3.4, 5], learned: [6, 13] },
   /** the operator listens in, a storm silences the lines */

@@ -5,8 +5,8 @@ import type { Building, ZooAnimal } from "../../shared/protocol.ts";
 import type { AgentView } from "../state.ts";
 import { Mx, box, cyl, merged, type Part } from "./bits.ts";
 
-type H = (x: number, z: number) => number;
-const WOOD = 0x9a7a54, DARK = 0x5e4028, IRON = 0x3a3a40, ball = (r: number, a = 10, b = 7) => new THREE.SphereGeometry(r, a, b), PAPER = [0xff8a4a, 0xffd060, 0xff6a6a, 0x9ad8ff, 0xb8f090];
+export type H = (x: number, z: number) => number;
+export const WOOD = 0x9a7a54, DARK = 0x5e4028, IRON = 0x3a3a40, ball = (r: number, a = 10, b = 7) => new THREE.SphereGeometry(r, a, b), PAPER = [0xff8a4a, 0xffd060, 0xff6a6a, 0x9ad8ff, 0xb8f090];
 const eye = (x: number, y: number, z: number, r = 0.009): Part => [ball(r, 6, 5), 0x18120e, Mx(x, y, z)];
 /** animals, feet on the ground, looking to +x */
 export const BEASTS: Record<ZooAnimal["k"], () => Part[]> = {
@@ -43,7 +43,7 @@ export class Bees {
 /** the cluster of bees in a tree, a basket below */
 export function cluster(): Part[] { return [[cyl(0.03, 0.045, 0.9, 7), DARK, Mx(-0.2, 0.45, 0)], [cyl(0.014, 0.022, 0.5, 6), DARK, Mx(-0.02, 0.84, 0, 0, 0, -1.35)], [ball(0.22, 10, 8), 0x5a8a3a, Mx(-0.26, 1.02, 0)], [ball(0.16, 10, 8), 0x6a9a48, Mx(-0.06, 1.06, 0.06)], [ball(0.075, 10, 8).scale(0.9, 1.7, 0.9), 0x6a4a18, Mx(0.12, 0.76, 0)], [cyl(0.12, 0.09, 0.14, 12), 0xc8a05a, Mx(0.14, 0.07, 0.16)]]; }
 /** where a pole can stand: on an ellipse round the square, moved in or out where a building is in the way */
-function spot(cx: number, cz: number, a: number, rx: number, rz: number, B: Building[]): [number, number] {
+export function spot(cx: number, cz: number, a: number, rx: number, rz: number, B: Building[]): [number, number] {
   let x = cx, z = cz; for (const k of [1, 0.9, 1.1, 0.8, 1.2, 0.7, 0.6]) { x = cx + Math.cos(a) * rx * k; z = cz + Math.sin(a) * rz * k; if (!B.some((b) => x > b.x - 0.2 && x < b.x + b.w + 0.2 && z > b.y - 0.2 && z < b.y + b.h + 0.2)) break; } return [x, z];
 }
 /** strings between eight poles round the square (`ropes`), the paper lanterns on them (`lamps`, they glow) */
@@ -60,8 +60,4 @@ export class Wishes {
     if (!at) { if (this.m) this.m.visible = false; return; } const N = 46; if (!this.m) { this.m = new THREE.InstancedMesh(merged([[cyl(0.075, 0.055, 0.15, 9), 0xffc070, Mx()], [cyl(0.03, 0.075, 0.03, 9), 0xffe0a0, Mx(0, 0.09, 0)]]), new THREE.MeshBasicMaterial({ vertexColors: true }), N); this.m.frustumCulled = false; this.scene.add(this.m); } this.m.visible = true;
     for (let i = 0; i < N; i++) { const k = (t * 0.02 + i * 0.618) % 1, a = i * 2.4, r = 0.6 + (i % 7) * 0.42 + k * 3; this.o.position.set(at.x + Math.cos(a) * r + k * 5, at.y + 0.5 + k * 13, at.z + Math.sin(a) * r + Math.sin(t * 0.3 + i) * 0.3); this.o.scale.setScalar(Math.min(1, k * 12, (1 - k) * 6)); this.o.updateMatrix(); this.m.setMatrixAt(i, this.o.matrix); } this.m.instanceMatrix.needsUpdate = true;
   }
-}
-/** arc lamps round the square: masts with a curved arm (`masts`), the bulbs (`bulbs`, white hot) */
-export function arcs(cx: number, cz: number, n: number, h: H, B: Building[]): { masts: Part[]; bulbs: Part[] } {
-  const masts: Part[] = [], bulbs: Part[] = []; for (let i = 0; i < n; i++) { const a = (i + 0.5) * Math.PI / 4, [x, z] = spot(cx, cz, a, 4.1, 3.4, B), y = h(x, z), M = Mx(x, y, z, 0, Math.PI - a), at = (m: THREE.Matrix4) => M.clone().multiply(m); masts.push([cyl(0.05, 0.075, 0.16, 10), IRON, at(Mx(0, 0.08, 0))], [cyl(0.02, 0.034, 1.9, 9), IRON, at(Mx(0, 1.02, 0))], [new THREE.TorusGeometry(0.17, 0.014, 6, 14, Math.PI), IRON, at(Mx(0.17, 1.96, 0))], [cyl(0.03, 0.1, 0.07, 12), 0x2f4a42, at(Mx(0.34, 1.93, 0))]); bulbs.push([ball(0.062, 12, 9), 0xffffff, at(Mx(0.34, 1.85, 0))]); } return { masts, bulbs };
 }

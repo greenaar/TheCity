@@ -63,6 +63,7 @@ Sortiert nach dem Tag, an dem sich eine Schwelle frühestens öffnen kann. Ein J
 | **Schirm** (`umbrella`) | zwei Leute schwören, dass derselbe Schirm ihnen gehört | 190 – 700 | 73 – 145 | 3,6 – 5 | 7 – 12 |
 | **Baden** (`swim`) | jemand bekommt im Fluss einen Krampf und wird herausgezogen | 210 – 840 | 48 – 142 | 3,1 – 4,9 | 4 – 12 |
 | **Abzählen** (`headcount`) | die Kinderstube kommt mit einem Kind zu wenig zurück, oder mit einem zu viel | 210 – 720 | 78 – 150 | 3,6 – 5,1 | 7 – 12 |
+| **Biberteich** (`beaverpond`) | der Biberteich reicht in die Gärten | 210 – 960 | 52 – 142 | 3,1 – 4,8 | 4 – 12 |
 | **Unheil** (`disaster`) | Hochwasser und Missernten | 240 – 720 | 75 – 150 | 3,8 – 5,2 | 8 – 14 |
 | **Ränke** (`intrigue`) | gekaufte Stimmen und eine Amtsenthebung an der Spitze des Dorfes | 240 – 900 | 90 – 180 | 4 – 5,5 | 8 – 14 |
 | **Fäulnis** (`foul`) | Gräben verdrecken, das Wasser wird faulig | 240 – 900 | 70 – 160 | 3,8 – 5,4 | 6 – 12 |
@@ -83,6 +84,7 @@ Sortiert nach dem Tag, an dem sich eine Schwelle frühestens öffnen kann. Ein J
 | **Vorhersage** (`weather`) | eine falsche Vorhersage in der Ernte | 300 – 1020 | 70 – 160 | 3,6 – 5 | 6 – 12 |
 | **Käserei** (`dairy`) | Käse verdirbt im Keller oder wird gestohlen | 300 – 1080 | 55 – 150 | 3,3 – 5 | 5 – 13 |
 | **Flohmarkt** (`flea`) | ein Erbstück wird versehentlich verkauft | 300 – 1080 | 52 – 148 | 3,2 – 5 | 5 – 13 |
+| **Zwei Lehrende** (`twoteachers`) | zwei lehren im Abendkurs das Gegenteil | 300 – 1140 | 70 – 162 | 3,5 – 5,1 | 7 – 14 |
 | **Falsche Uhr** (`wrongclock`) | die Turmuhr geht tagelang falsch, und alle glauben ihr | 320 – 980 | 88 – 165 | 3,7 – 5,1 | 8 – 14 |
 | **Barbier** (`barber`) | ein Haarschnitt geht schief | 330 – 1110 | 58 – 152 | 3,3 – 5 | 6 – 13 |
 | **Verwechslung** (`mixup`) | in der Tierarztpraxis werden Tiere vertauscht | 340 – 1020 | 94 – 172 | 3,8 – 5,2 | 8 – 14 |
@@ -102,6 +104,7 @@ Sortiert nach dem Tag, an dem sich eine Schwelle frühestens öffnen kann. Ein J
 | **Mode** (`fashion`) | Motten im Tuch und Streit um Farben | 360 – 1080 | 80 – 170 | 3,8 – 5,2 | 8 – 14 |
 | **Berg** (`mountain`) | Leute verirren sich im Nebel, Lawinen verschütten die Hütte | 360 – 1140 | 70 – 165 | 3,6 – 5,2 | 7 – 13 |
 | **Spielzeug** (`toys`) | die Puppen beleidigen jemanden | 360 – 1140 | 62 – 155 | 3,4 – 5 | 6 – 13 |
+| **Grüne Seife** (`greensoap`) | eine Ladung Seife färbt Leute grün | 360 – 1200 | 76 – 168 | 3,6 – 5,1 | 8 – 14 |
 | **Eiskeller** (`icehouse`) | das meiste Eis im Keller schmilzt | 400 – 1140 | 58 – 150 | 3,2 – 5 | 5 – 13 |
 | **Vergraben** (`buried`) | niemand weiß mehr, wo die Zeitkapsel vergraben ist | 400 – 1200 | 93 – 170 | 3,8 – 5,2 | 9 – 15 |
 | **See** (`sea`) | Schiffbruch und Sturmflut am Hafen | 420 – 1200 | 80 – 170 | 3,8 – 5,2 | 9 – 15 |
@@ -133,6 +136,7 @@ Sortiert nach dem Tag, an dem sich eine Schwelle frühestens öffnen kann. Ein J
 | **Zahn** (`tooth`) | der falsche Zahn wird gezogen | 540 – 1380 | 94 – 190 | 3,9 – 5,4 | 9 – 18 |
 | **Tunnel** (`tunnel`) | hinter dem Trupp im Tunnel stürzt Gestein herunter | 540 – 1500 | 95 – 200 | 4 – 5,6 | 11 – 17 |
 | **Hecke** (`hedge`) | zum Abendessen ist noch jemand im Irrgarten | 540 – 1440 | 113 – 208 | 4 – 5,5 | 11 – 17 |
+| **Sole** (`brine`) | die Salzquelle fließt eine Zeit lang schwach | 540 – 1440 | 92 – 186 | 3,9 – 5,3 | 10 – 17 |
 | **Ranke** (`vine`) | eine Pflanze klettert aus dem Palmenhaus und übernimmt die Straße | 560 – 1500 | 120 – 215 | 4,1 – 5,6 | 11 – 18 |
 | **Falsche Person** (`wrongman`) | die Detektei beschuldigt die falsche Person | 580 – 1540 | 124 – 220 | 4,2 – 5,6 | 11 – 18 |
 | **Druck** (`print`) | gedruckte Gerüchte und verbotene Schriften | 600 – 1500 | 110 – 220 | 4,2 – 5,8 | 15 – 21 |
@@ -142,6 +146,7 @@ Sortiert nach dem Tag, an dem sich eine Schwelle frühestens öffnen kann. Ein J
 | **Rad** (`bike`) | jemand fährt in die Marktstände | 600 – 1440 | 75 – 175 | 3,7 – 5,2 | 9 – 16 |
 | **Ähnlichkeit** (`likeness`) | die Statue sieht der Person überhaupt nicht ähnlich | 600 – 1560 | 123 – 218 | 4,2 – 5,6 | 12 – 18 |
 | **Kessel** (`vat`) | ein Kessel Schokolade läuft über, und die Straße klebt tagelang | 660 – 1680 | 133 – 228 | 4,3 – 5,7 | 13 – 19 |
+| **Lumpen** (`rags`) | Lumpendiebe plündern die Wäscheleinen | 660 – 1620 | 112 – 210 | 4,1 – 5,5 | 12 – 19 |
 | **Ruin** (`ruin`) | Bankrott und Ansturm auf die Bank | 720 – 1620 | 150 – 250 | 4,4 – 6 | 13 – 19 |
 | **Zirkus** (`circus`) | der Löwe ist los, das Zelt stürzt ein, jemand brennt mit dem Zirkus durch | 720 – 1560 | 70 – 165 | 3,6 – 5,1 | 7 – 13 |
 | **Linse** (`lens`) | eine große Entdeckung ist eine Fliege auf der Linse | 720 – 1800 | 132 – 235 | 4,4 – 5,8 | 14 – 21 |
@@ -150,6 +155,7 @@ Sortiert nach dem Tag, an dem sich eine Schwelle frühestens öffnen kann. Ein J
 | **Zoo** (`zoo`) | ein Tier entkommt aus dem Zoo | 780 – 1620 | 90 – 185 | 3,9 – 5,3 | 9 – 16 |
 | **Boot** (`boat`) | ein Ruderboot im Park kippt um | 780 – 1680 | 122 – 222 | 4,3 – 5,8 | 13 – 22 |
 | **Rohr** (`pipe`) | ein Wasserrohr platzt; im Winter wird die Straße zur Eisbahn | 780 – 1860 | 153 – 255 | 4,6 – 6 | 16 – 23 |
+| **Gesprungene Glocke** (`crackedbell`) | eine Glocke springt beim ersten Läuten | 780 – 1800 | 132 – 232 | 4,3 – 5,7 | 14 – 21 |
 | **Dampf** (`steam`) | ein geplatzter Kessel und Streiks | 840 – 1800 | 125 – 230 | 4,4 – 5,8 | 18 – 26 |
 | **Gondel** (`gondola`) | die Seilbahn bleibt im Wind auf halber Strecke stehen | 860 – 2000 | 173 – 285 | 4,7 – 6,1 | 17 – 24 |
 

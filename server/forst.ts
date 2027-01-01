@@ -98,6 +98,11 @@ export class Forst {
       this.felled++; this.changed();
     }
   }
+  /** [Beavers] the nearest grown tree within `reach` is gnawed through */
+  gnaw(x: number, y: number, reach: number): boolean {
+    let best: Prop | undefined, bd = reach; for (const p of this.s.map.props) { if (!isTree(p) || (p.g ?? 1) < 0.5) continue; const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = p; } }
+    if (!best) return false; best.kind = "stump"; delete best.g; this.changed(); return true;
+  }
   private sapling(p: Prop) { p.kind = this.rng.chance(this.s.map.elevation[Math.floor(p.y) * this.s.map.width + Math.floor(p.x)]! > 0.55 ? 0.3 : 0.75) ? "tree_oak" : "tree_pine"; p.g = 0.12; this.changed(); }
   private changed() { this.changes++; this.cache = undefined; }
 

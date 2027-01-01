@@ -2,7 +2,7 @@
 
 # Features
 
-Everything here is in the game now and runs without any AI model: the base game and 163 expansions, sorted by theme. **Starts when** is what has to be true before something can begin; nothing has to be switched on, except petitions. Whatever can hurt the village also waits for its [gate](gates.md). In the game, the **Land** tab of the overview shows how far each of them is.
+Everything here is in the game now and runs without any AI model: the base game and 169 expansions, sorted by theme. **Starts when** is what has to be true before something can begin; nothing has to be switched on, except petitions. Whatever can hurt the village also waits for its [gate](gates.md). In the game, the **Land** tab of the overview shows how far each of them is.
 
 - [The base game](#the-base-game)
 - [Land and nature](#land-and-nature)
@@ -76,6 +76,7 @@ How the map grows, and what lives on it.
 | **Hot springs** | an explorer finds a steaming pool; people bathe there, later in a bath house with guests from other towns, and the sick recover faster | an explorer, day 260 and 12 % of the map explored; the bath house 85 inhabitants and "Lined water stays pure"; a dry spring: gate "spring" |
 | **Mushroom season** | on damp autumn mornings a group goes into the woods with baskets; good places stay a secret that is whispered to a child or goes to the grave; soup on the square, a prize for the biggest one | 30 inhabitants, autumn; the wrong mushroom: gate "mushroom" |
 | **Stork nest** | a pair of storks nests on a roof every spring, raises two to four young and leaves in autumn. As long as they are there, the village insists that they bring the babies | 30 inhabitants; a nest on the chimney, or a year without storks: gate "nest" |
+| **Beavers** | a family dams up a pond beside the river, fells a few trees and has young; people lie in the grass in the evening and watch. The council decides: leave them, carry them to a quieter place in baskets, or open the dam | 40 inhabitants and a river, from day 50; the pond reaches the gardens: gate "beaverpond" |
 | **Signs in the sky** | shooting stars every summer, now and then an eclipse at noon, rarely a comet for two weeks; whoever studies the paths of the sky can say when the next one comes | from the start, eclipses and comets after more than a year; panic and false prophets: gate "omens" |
 | **Message in a bottle** | now and then a bottle lies on the bank; whoever finds it answers, and a slow friendship by letter begins. After five letters the writer sometimes turns up and stays | 35 inhabitants; a letter meant for somebody else: gate "letter" |
 
@@ -153,6 +154,7 @@ Families, health, order, and what gets lost on the way.
 | **Generations** | masters make heirlooms that pass from hand to hand and remember whose they were; children take over workshops, grow a little like those who raise them and learn their trade; families have a reputation that outlives them | from the start; disputes in court: gate "estates" |
 | **Growing up** | children make friends and rivals, dare each other, help at home; they dream of a trade, sometimes against their parents' wish; a feast for everybody who turns fifteen; some leave for a while and come home with a skill, ideas or somebody at their side | from the start; wandering years from day 120 and 60 inhabitants; running away and dares that end badly: gate "youth" |
 | **Day nursery** | somebody looks after the children between one and six on workdays, and parents get more done; at ten all of them walk through town in single file on one rope | 75 inhabitants and a school; one child too few or too many: gate "headcount" |
+| **Evening classes** | on three evenings a week adults learn a second trade by lamplight, first of all one that is short of hands; when a trade is missing people, somebody who has learnt it steps in, and the old trade is not forgotten | 60 inhabitants, a school and a teacher, and the council pays for the lamps; two teachers teach the opposite: gate "twoteachers" |
 | **School trips** | the teacher takes the class to the forest, the river, a meadow, the smithy, the mine or the station; they come home with drawings, questions and sometimes a find | 30 inhabitants, a teacher and four children; a child that gets lost: gate "trip" |
 | **Foster families and old age** | orphans are taken in by relatives, friends or, if nobody wants to, a family paid by the council; brothers and sisters stay together; the frail are looked after by children, neighbours or paid carers, or are left alone; old masters teach | foster care from the start; care of the old: gate "care" |
 | **A day in a life** | open anybody's day: what they did, whom they met, what they hope for and a diary page written at night; "Through their eyes" walks along in first person | from the start |
@@ -188,6 +190,10 @@ What people build for themselves, and what they build together.
 <td width="50%"><img src="images/moving-day.jpg" alt="A small house on tree trunks, pulled with ropes across the street"><br><sub>Moving day. The house keeps its flower boxes, the street has to wait</sub></td>
 <td width="50%"><img src="images/salvage-yard.jpg" alt="Colourful doors around a small shed beside the river"><br><sub>The salvage yard. Every door has a story, and one of them was yours</sub></td>
 </tr>
+<tr>
+<td width="50%"><img src="images/bell-casting.jpg" alt="People stand round a glowing pit beside a brick foundry"><br><sub>Casting day at the bell foundry. Nobody may sneeze</sub></td>
+<td width="50%"><img src="images/beavers.jpg" alt="A pond with a dam of branches, a lodge and three swimming beavers"><br><sub>The beavers' pond. They did not ask the council</sub></td>
+</tr>
 </table>
 
 | Feature | What it adds | Starts when |
@@ -206,6 +212,7 @@ What people build for themselves, and what they build together.
 | **Water tower and taps** | pipes are laid from the tower outwards, one house after the other; whoever has a tap carries no more water in the morning, and people stay healthier | 150 inhabitants and the steam engine; a burst pipe: gate "pipe" |
 | **Water works** | a ditch leads the river under every mill wheel and back; a canal dug step by step from the river to the fields, with footbridges and later a lock for barges; fish pond and mill pond; the canal silts up and has to be cleared | "Fall of water"; the fish pond 70 inhabitants, canal and mill pond 100, the lock 120 and "The lock", the canal a river near the fields; broken banks and quarrels over water: gate "dam" |
 | **Church upgrades** | side aisles of stone, then the Great Church with a transept and a high tower, with visible progress | 80 inhabitants and lime mortar; 140 inhabitants and vaulting; a council vote each |
+| **Bell foundry** | people bring pots and spoons until there is metal enough, and on casting day everybody stands round the glowing pit. The bell cools, is hauled up into the church and rings the hours with its own note; three hang there, the next ones go to the towns | 120 inhabitants; a bell cracks at its first ring: gate "crackedbell" |
 | **Great works** | the cathedral, the stone bridge and the town wall take months to years, one at a time, with a master builder and three stages that have to be paid; a finished cathedral draws pilgrims | the cathedral: 130 inhabitants, "The vault" and the stone church; collapses and rising costs: gate "scaffold" |
 | **Clock tower** | a clockmaker winds the clock and mends watches; at noon small figures come out. As long as the clock is right, work goes a little better | 80 inhabitants; the clock is wrong and everybody believes it: gate "wrongclock" |
 | **Signal tower** | a tall tower at the edge of town whose keeper sees fire and high water early, so both are a third rarer; the light turns at night. By the sea the lighthouse does this work | 100 inhabitants, inland only; the lamp goes out: gate "lamp" |
@@ -261,6 +268,7 @@ Crafts, shops and the question of who owes whom.
 | **Pottery** | a potter digs clay and turns pots, in which food keeps longer | 60 inhabitants and "The potter's wheel" |
 | **Craft quality** | very good craftspeople slowly make a name for themselves; their goods fetch more, and towns send for them by name | from the start; commissions from 60 inhabitants with a known neighbour town |
 | **Deep mine** | the ore pit becomes a shaft with a winding tower: more ore, one more miner, now and then a vein of copper or silver; ground water has to be bailed out until a pump engine does it | an ore pit, 75 inhabitants and "Timbered galleries"; the engine needs "The piston pump"; cave-ins and flooding: gate "shaft" |
+| **Salt works** | an explorer finds a spring that tastes of the sea; beside it brine steams in long pans. Salted meat and fish last through the winter, and neighbour towns pay well for a sack | 80 inhabitants and a salt spring (from day 220, once a tenth of the country is explored); the spring runs weak for a season: gate "brine" |
 | **Lending and debt** | neighbours lend each other money and pay it back week by week, or don't; later a guild bank takes savings and lends at interest | loans from the start; the bank with the town charter and "Double-entry books"; bankruptcies and bank runs: gate "ruin" |
 | **Mutual fund** | people pay in every week, whoever has more pays more; the fund pays the sick, the old, those left behind and families with small children, sends winter parcels, gets a share of a full village chest and hands out a bonus after a good year | year 4, 60 inhabitants and double-entry books; a run on the fund and holes in the books: gate "fund" |
 | **The great fair** | four days every autumn with stalls, jugglers and guests from all known towns, wrestling, a prize for the finest animal and a dance | 70 inhabitants and day 150; pickpockets, false coins and brawls: gate "fair" |
@@ -270,6 +278,7 @@ Crafts, shops and the question of who owes whom.
 | **Steam shovel** | it has a name and a driver, digs two and a half times as fast as the crew alone and always has an audience | 175 inhabitants, the engine house and "Digging with steam"; it digs in the wrong garden: gate "wrongdig" |
 | **Night market** | every nine to fourteen days in summer there are paper lanterns over the square, food stalls and stories until ten; two people who like each other like each other more afterwards | 40 inhabitants and day 120; lantern fires: gate "lantern" |
 | **Dyes and fashion** | a dye house with plants from the meadows; somebody starts a colour, others follow and the clothes you see change | 70 inhabitants and "The mordant"; moths: gate "fashion" |
+| **Soap maker** | soap from ash and tallow, with another scent every season: wash day takes two thirds of the time, people fall ill less often, and a scented bar is a present people like to make | 65 inhabitants and "Soap from ash and tallow"; a batch turns everybody green for some days: gate "greensoap" |
 | **Toy maker and puppet stage** | every child gets a toy, drags it along on a string and passes it on; on Sundays puppets make fun of people from the chronicle | 55 inhabitants; somebody is offended: gate "toys" |
 | **Department store** | three floors, shop windows with hats and lamps, sales and the first lift; whoever has no money looks at the windows | 180 inhabitants and electric light; the lift stops: gate "lift" |
 | **Grand hotel** | guests come by train, look at the sights, spend money and write in the guest book; too many of them tire the village | an open railway, and a theatre or a museum; bed bugs and quarrels: gate "hotel" |
@@ -295,6 +304,7 @@ From debates on the square to brass tubes over the roofs.
 | **Academy** | the council chooses what the village researches next; people work on it, and then comes an experiment that can fail | 90 inhabitants and a schoolhouse; quarrels and made-up results: gate "academy" |
 | **Inventors** | a workshop where somebody builds a kite, a music box, spectacles, a fire engine, a town clock and again and again a flying machine; most attempts fail, what works changes daily life | 80 inhabitants and "The spring"; the clock 100 inhabitants; explosions, ruin and fear of machines: gate "invent" |
 | **Printing press** | a printer, pamphlets about discoveries, songs and satire, an almanac that helps the farmers; printed knowledge spreads faster | 100 inhabitants and "Movable type"; rumours in print and forbidden pamphlets: gate "print" |
+| **Paper mill** | children collect rags from door to door, and the mill turns them into paper with the village's own watermark, for school, letters, printing house and newspaper; towns order the rest | 100 inhabitants, a river and "Paper from rags"; rag thieves raid the washing lines: gate "rags" |
 | **Newspaper office** | a sheet every day with a headline from yesterday's chronicle; two children sell it on the square and shout | 140 inhabitants and the printing house; a made-up headline, and half the town packs: gate "falsehood" |
 | **Lending library** | a cart with books in front of the school, later in front of the scholars' library; people borrow, read on the square or at home, bring back late, and find a new hobby on page 12 | 65 inhabitants and a school; somebody recognises themselves in a novel: gate "book" |
 | **Beneath the grass** | somebody hits a wall that nobody built: a dig that uncovers walls, a mosaic, a bell and tablets in a lost script; read over years, they tell one of three stories in five parts | 45 inhabitants and day 60; grave robbers and a curse: gate "curse" |

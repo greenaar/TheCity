@@ -3,10 +3,7 @@ import * as THREE from "three";
 import type { Building, WorldMap } from "../../shared/protocol.ts";
 import { Mx, box, cyl, type Part } from "./bits.ts";
 
-/** the lamp in the local frame of the signal tower */
-export const LAMP = { x: -0.28, y: 2.62, z: -0.22 };
 const WOOD = 0x9a7a54, DARK = 0x5e4028, WHITE = [0xfaf8f0, 0xf0ece0, 0xe8eef4], PINK = [0xf4a8b8, 0xf0909c, 0xf8c0c8], CLOTH = [0x4a6a9a, 0xb8483a, 0x6a8a4a, 0xd8a840, 0x7a5a8a];
-
 /** four long lines with sheets, shirts and socks; the origin is the middle. A red sock hangs there, too */
 export function washing(pink: boolean): Part[] {
   const P: Part[] = [], L = 3.1; for (let r = 0; r < 4; r++) {
@@ -28,11 +25,6 @@ export function sweepThings(h: number): Part[] {
 }
 /** a kite that has caught on something: tilted, its tail wound round the spire */
 export function caught(): Part[] { const P: Part[] = [], g = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array([0, 0.3, 0, -0.2, 0.06, 0.02, 0, 0, 0.04, 0, 0.3, 0, 0, 0, 0.04, 0.2, 0.06, 0.02, -0.2, 0.06, 0.02, 0, -0.32, 0, 0, 0, 0.04, 0, 0, 0.04, 0, -0.32, 0, 0.2, 0.06, 0.02]), 3)); P.push([g, 0xe04a3a, Mx(0, 0, 0, 0, 0, 0.5)]); for (let i = 0; i < 7; i++) P.push([box(0.075, 0.035, 0.01), i % 2 ? 0xf0c848 : 0x3a7ac8, Mx(0.17 + Math.sin(i * 1.1) * 0.08, -0.32 - i * 0.075, 0.02 + Math.cos(i * 1.1) * 0.05, 0, i * 0.5, i * 0.7)]); return P; }
-/** the beam of the signal tower: two long cones that turn */
-export function beam(): THREE.Mesh {
-  const g = new THREE.BufferGeometry(), V: number[] = [], A: number[] = [], N = 12, L = 9, r0 = 0.07, r1 = 0.75; for (const s of [-1, 1]) for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, b = (i + 1) / N * Math.PI * 2, p = (r: number, t: number, x: number) => [s * x, Math.sin(t) * r, Math.cos(t) * r]; const q = [p(r0, a, 0.16), p(r0, b, 0.16), p(r1, b, L), p(r0, a, 0.16), p(r1, b, L), p(r1, a, L)]; q.forEach((v, k) => { V.push(...v); const e = k === 0 || k === 1 || k === 3 ? 0.085 : 0; A.push(1, 0.82, 0.5, e); }); }
-  g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(V), 3)); g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(A), 4)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); m.frustumCulled = false; m.renderOrder = 4; return m;
-}
 /** free tiles as near as possible for the lines: four by three, or three by two for short ones (`k` = size), not on `rails` (x, y, x, y …) and not across a fence */
 export function dryGround(m: WorldMap, B: Building[], x: number, y: number, rails: number[] = []): { x: number; z: number; k: number } | undefined {
   const W = m.width, no = new Map<number, boolean>(); for (let i = 0; i + 1 < rails.length; i += 2) no.set(rails[i + 1]! * W + rails[i]!, true); const fence = new Set((m.fences?.edges ?? []).map((e) => e >> 2));

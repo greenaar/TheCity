@@ -79,7 +79,8 @@ export class Transport {
   }
   private nearBuilding(x: number, y: number, w: number, h: number, margin: number, except?: Building) {
     return this.s.buildings.some((b) => b !== except && b.kind !== "graveyard" && x < b.x + b.w + margin && x + w + margin > b.x && y < b.y + b.h + margin && y + h + margin > b.y)
-      || this.s.buildings.some((b) => b.kind === "graveyard" && x < b.x + b.w && x + w > b.x && y < b.y + b.h && y + h > b.y);
+      || this.s.buildings.some((b) => b.kind === "graveyard" && x < b.x + b.w && x + w > b.x && y < b.y + b.h && y + h > b.y)
+      || [this.s.therme?.keep(), this.s.biber?.keep(), this.s.saline?.keep()].some((k) => k && x < k[0] + k[2] && x + w > k[0] && y < k[1] + k[3] && y + h > k[1]); // [Hot springs] [Beavers] [Salt works] not on the water
   }
   private reachable(from: Pt, to: Pt) {
     const W = this.s.map.width;
